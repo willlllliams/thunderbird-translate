@@ -43,7 +43,7 @@ describe("offline engine of the background page", () => {
     const detect = vi.fn(async () => ({ isReliable: true, languages: [{ language: "de", percentage: 97 }] }))
     const { bergamot, getBergamot, translate, workers } = await browserApis([...triple("de", "en"), ...triple("en", "zh-Hans")], detect)
     expect(getBergamot()).toBe(bergamot)
-    expect((await bergamot.listPairs()).map((p) => `${p.src}>${p.tgt}:${p.installed}`)).toEqual(["de>en:false", "en>zh-Hans:false"])
+    expect((await bergamot.list()).items.map((p) => `${p.src}>${p.tgt}:${p.installed}`)).toEqual(["de>en:false", "en>zh-Hans:false"])
 
     const progress: number[] = []
     await bergamot.install("de", "en", (done) => progress.push(done))
@@ -57,7 +57,7 @@ describe("offline engine of the background page", () => {
 
     await bergamot.remove("de", "en")
     expect(await bergamot.installedKeys()).toEqual(new Set())
-    expect((await bergamot.listPairs(true)).every((p) => !p.installed)).toBe(true)
+    expect((await bergamot.list({ refresh: true })).items.every((p) => !p.installed)).toBe(true)
   })
 
   it("detects every paragraph on its own, translates each language in one request and keeps the order", async () => {

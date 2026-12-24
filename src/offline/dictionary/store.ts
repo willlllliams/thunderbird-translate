@@ -7,8 +7,8 @@
  * its detail.
  */
 
-import { LocalizedError } from "../../shared/errors"
 import { idbCommit, idbRequest, lazyDatabase } from "../../shared/idb"
+import { failingWith } from "../stored"
 
 export interface InstalledPack {
   /** pairKey(src, tgt). */
@@ -29,14 +29,7 @@ const DB_NAME = "tt-dictionary"
 const META = "packs"
 const DATA = "data"
 
-/** The work of `operation`, failing with dictionaryStorageFailed. */
-async function stored<T>(operation: () => Promise<T>): Promise<T> {
-  try {
-    return await operation()
-  } catch (error) {
-    throw new LocalizedError("dictionaryStorageFailed", [], error instanceof Error ? error.message || error.name : String(error))
-  }
-}
+const stored = failingWith("dictionaryStorageFailed")
 
 export class DictionaryStore {
   private readonly open: () => Promise<IDBDatabase>

@@ -330,7 +330,7 @@ describe("BergamotManager", () => {
     const files = [...triple("en", "zh-Hans"), ...triple("de", "en")]
     const { manager } = makeManager(files)
     await manager.install("en", "zh-CN")
-    const pairs = await manager.listPairs()
+    const { items: pairs } = await manager.list()
     expect(pairs.map((p) => [p.src, p.tgt, p.installed])).toEqual([
       ["de", "en", false],
       ["en", "zh-Hans", true],
@@ -384,13 +384,13 @@ describe("BergamotManager", () => {
     const files = triple("en", "fr")
     const a = makeManager(files)
     a.server.setOffline(true)
-    await expect(a.manager.listPairs()).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
+    await expect(a.manager.list()).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
 
     const b = makeManager(files)
-    await b.manager.listPairs()
+    await b.manager.list()
     const offlineManager = new BergamotManager({ store: b.store, fetch: b.server.fetch, serverUrl: b.server.SERVER, createWorker: () => new FakeWorker() })
     b.server.setOffline(true)
-    expect((await offlineManager.listPairs()).map((p) => p.tgt)).toEqual(["fr"])
+    expect((await offlineManager.list()).items.map((p) => p.tgt)).toEqual(["fr"])
   })
 
   it("removes a pair without touching the pairs that share English", async () => {

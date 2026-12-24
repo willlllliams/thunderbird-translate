@@ -2,6 +2,7 @@
 import { IDBFactory } from "fake-indexeddb"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { BergamotEngine, EngineError } from "../src/offline/bergamot/engine"
+import { LocalizedError } from "../src/shared/errors"
 import { idbCommit, lazyDatabase } from "../src/shared/idb"
 import { normalizeBergamotLang } from "../src/shared/languages"
 import type { WorkerRequest } from "../src/offline/bergamot/protocol"
@@ -49,7 +50,7 @@ describe("model list", () => {
   it("rejects a list without a data array", async () => {
     const { manager, server } = makeManager([])
     server.mock.mockImplementation(async (input) => (String(input) === RECORDS_URL ? Response.json({ records: [] }) : Response.json({})))
-    const error = await manager.listPairs().catch((e) => e)
+    const error = await manager.list().catch((e) => e)
     expect(key(error)).toBe("bergamotRecordsFailed")
     expect(error.i18nText.detail).toBe("the model list has no data array")
   })
@@ -57,29 +58,29 @@ describe("model list", () => {
   it("keeps the list for the session when it cannot be saved", async () => {
     const { manager, store } = makeManager(triple("en", "fr"))
     vi.spyOn(store, "setMeta").mockRejectedValue(new Error("quota"))
-    expect((await manager.listPairs()).map((p) => p.tgt)).toEqual(["fr"])
+    expect((await manager.list()).items.map((p) => p.tgt)).toEqual(["fr"])
   })
 
   it("shares one download between callers and asks again after six hours", async () => {
     let now = 0
     const { manager, server } = makeManager(triple("en", "fr"), { now: () => now })
-    await Promise.all([manager.listPairs(), manager.listPairs()])
+    await Promise.all([manager.list(), manager.list()])
     const count = () => server.calls.filter((u) => u === RECORDS_URL).length
     expect(count()).toBe(1)
     now = 6 * 60 * 60 * 1000 - 1
-    await manager.listPairs()
+    await manager.list()
     expect(count()).toBe(1)
     now += 1
-    await manager.listPairs()
+    await manager.list()
     expect(count()).toBe(2)
   })
 
   it("fails a forced refresh without the network, keeping the list in memory for later", async () => {
     const { manager, server } = makeManager(triple("en", "fr"))
-    await manager.listPairs()
+    await manager.list()
     server.setOffline(true)
-    await expect(manager.listPairs(true)).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
-    expect((await manager.listPairs()).map((p) => p.tgt)).toEqual(["fr"])
+    await expect(manager.list({ refresh: true })).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
+    expect((await manager.list()).items.map((p) => p.tgt)).toEqual(["fr"])
   })
 
   it("L5: after a failed read asks Mozilla again only 10 minutes later, answering with the saved copy or nothing meanwhile", async () => {
@@ -103,7 +104,7 @@ describe("model list", () => {
     for (let i = 0; i < 5; i++) expect(await manager.catalog()).toEqual(new Set(["en>fr"]))
     expect(count()).toBe(3)
     // The user's refresh asks at once.
-    await expect(manager.listPairs(true)).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
+    await expect(manager.list({ refresh: true })).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
     expect(count()).toBe(4)
     now += 10 * 60 * 1000
     server.setOffline(false)
@@ -113,10 +114,10 @@ describe("model list", () => {
 
   it("L5: answers with the copy of an earlier session after a failed refresh", async () => {
     const first = makeManager(triple("en", "fr"))
-    await first.manager.listPairs()
+    await first.manager.list()
     const { manager, server } = makeManager(triple("en", "fr"), { store: first.store })
     server.setOffline(true)
-    await expect(manager.listPairs(true)).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
+    await expect(manager.list({ refresh: true })).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
     expect(await manager.catalog()).toEqual(new Set(["en>fr"]))
     expect(server.calls.filter((u) => u === RECORDS_URL)).toHaveLength(1)
   })
@@ -125,7 +126,7 @@ describe("model list", () => {
     const { manager, server, store } = makeManager(triple("en", "fr"))
     server.setOffline(true)
     vi.spyOn(store, "getMeta").mockRejectedValue(new Error("db gone"))
-    await expect(manager.listPairs()).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
+    await expect(manager.list()).rejects.toMatchObject({ i18nText: { key: "bergamotRecordsFailed" } })
   })
 
   it("lists installed pairs Mozilla no longer offers, and updates", async () => {
@@ -134,21 +135,19 @@ describe("model list", () => {
     await manager.install("en", "fr")
     files.splice(0, 3, ...triple("en", "fr", "3.1"), ...triple("de", "en"))
     await manager.getRecords(true)
-    expect(await manager.listPairs()).toEqual([
+    expect((await manager.list()).items).toEqual([
       expect.objectContaining({ src: "de", tgt: "en", installed: false }),
       expect.objectContaining({ src: "en", tgt: "fr", version: "3.1", installed: true, installedVersion: "3.0" }),
     ])
     files.length = 0
     await manager.getRecords(true)
-    expect(await manager.listPairs()).toEqual([expect.objectContaining({ src: "en", tgt: "fr", version: "3.0", installed: true })])
-    // As an offline manager (offline/manager.ts): the same pairs; a list that fails rejects instead of naming an error.
-    expect(await manager.list()).toEqual({ items: await manager.listPairs() })
+    expect((await manager.list()).items).toEqual([expect.objectContaining({ src: "en", tgt: "fr", version: "3.0", installed: true })])
   })
 
   it("reports a storage failure while listing", async () => {
     const { manager, store } = makeManager(triple("en", "fr"))
-    vi.spyOn(store, "listPairs").mockRejectedValue(new Error("db gone"))
-    await expect(manager.listPairs()).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed", detail: "db gone" } })
+    vi.spyOn(store, "listPairs").mockRejectedValue(new LocalizedError("bergamotStorageFailed", [], "db gone"))
+    await expect(manager.list()).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed", detail: "db gone" } })
     await expect(manager.translate(["Hello"], "en", "fr")).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed" } })
   })
 })
@@ -204,7 +203,7 @@ describe("installation", () => {
   it("L1: gives up on a model list that does not arrive in time", async () => {
     const { manager, server } = makeManager(triple("en", "fr"), { listTimeoutMs: 50 })
     server.mock.mockImplementation((_input, init) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason))))
-    const error = await manager.listPairs().catch((e) => e)
+    const error = await manager.list().catch((e) => e)
     expect(error.i18nText).toMatchObject({ key: "bergamotRecordsFailed" })
     expect(error.i18nText.detail).toContain("no answer within")
   })
@@ -262,9 +261,9 @@ describe("installation", () => {
 
   it("reports storage failures when saving and removing", async () => {
     const { manager, store } = makeManager(triple("en", "fr"))
-    vi.spyOn(store, "putPair").mockRejectedValueOnce(new Error("quota exceeded"))
+    vi.spyOn(store, "putPair").mockRejectedValueOnce(new LocalizedError("bergamotStorageFailed", [], "quota exceeded"))
     await expect(manager.install("en", "fr")).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed", detail: "quota exceeded" } })
-    vi.spyOn(store, "deletePair").mockRejectedValueOnce(new Error("locked"))
+    vi.spyOn(store, "deletePair").mockRejectedValueOnce(new LocalizedError("bergamotStorageFailed", [], "locked"))
     await expect(manager.remove("en", "fr")).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed", detail: "locked" } })
   })
 })
@@ -499,7 +498,7 @@ describe("BergamotStore edge cases", () => {
     ["blocked", "IndexedDB open blocked"],
   ] as const)("opens again after an open %s", async (event, message) => {
     const store = new BergamotStore(failingFactory(event))
-    await expect(store.listPairs()).rejects.toThrow(message)
+    await expect(store.listPairs()).rejects.toMatchObject({ i18nText: { key: "bergamotStorageFailed", detail: message } })
     expect(await store.listPairs()).toEqual([])
   })
 

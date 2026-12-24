@@ -13,6 +13,7 @@ import { type Catalog, pairNeeds } from "../../shared/offline-needs"
 import { retryable } from "../../shared/retryable"
 import { CatalogCache } from "../catalog-cache"
 import type { ListOptions, OfflineListing, OfflineManager } from "../manager"
+import { errorText } from "../stored"
 import { BergamotEngine, type EngineOptions, type WorkerLike } from "./engine"
 import { type ModelFileType, type ModelRecord, type PairFiles, selectPairs } from "./records"
 import type { BergamotStore, StoredFile, StoredPair } from "./store"
@@ -37,11 +38,6 @@ export interface ManagerDeps {
   /** A model file download fails when nothing arrives for this long. */
   idleTimeoutMs?: number
   engine?: Partial<Pick<EngineOptions, "maxModels" | "idleMs" | "timeoutMs" | "loadTimeoutMs" | "pauseMs" | "now" | "setTimer" | "clearTimer">>
-}
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message || error.name
-  return String(error)
 }
 
 /** The model list as it is saved; a copy saved before 3.0.0 also has the time it was read, which nothing reads. */
@@ -72,7 +68,7 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
   /** The model list: read again after six hours, after a failed read not before ten minutes, the copy of an earlier session when Mozilla cannot be reached. */
   private readonly records: CatalogCache<CachedRecords>
   /** Hash of the installed pairs and their versions. */
-  private readonly installed = retryable(async () => hashText((await this.listInstalled()).map((p) => `${p.key}@${p.version}`).sort().join(",")))
+  private readonly installed = retryable(async () => hashText((await this.deps.store.listPairs()).map((p) => `${p.key}@${p.version}`).sort().join(",")))
   private readonly serverUrl: string
   private readonly now: () => number
 
@@ -148,9 +144,9 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
     return selectPairs((await this.getRecords(forceRefresh)).records)
   }
 
-  /** Pairs offered by Mozilla plus installed pairs, sorted by source then target. */
-  async listPairs(forceRefresh = false): Promise<BergamotPairInfo[]> {
-    const [available, installed] = await Promise.all([this.availablePairs(forceRefresh), this.listInstalled()])
+  /** Pairs offered by Mozilla plus installed pairs, sorted by source then target; fails when the model list cannot be read. */
+  async list({ refresh = false }: ListOptions = {}): Promise<OfflineListing<BergamotPairInfo>> {
+    const [available, installed] = await Promise.all([this.availablePairs(refresh), this.deps.store.listPairs()])
     const installedByKey = new Map(installed.map((p) => [p.key, p]))
     const out: BergamotPairInfo[] = []
     for (const [key, p] of available) {
@@ -170,20 +166,7 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
       if (available.has(p.key)) continue
       out.push({ src: p.src, tgt: p.tgt, version: p.version, architecture: p.architecture, bytes: p.bytes, rawBytes: p.rawBytes, installed: true })
     }
-    return out.sort((a, b) => a.src.localeCompare(b.src) || a.tgt.localeCompare(b.tgt))
-  }
-
-  /** The pairs of listPairs(); fails when the model list cannot be read. */
-  async list({ refresh = false }: ListOptions = {}): Promise<OfflineListing<BergamotPairInfo>> {
-    return { items: await this.listPairs(refresh) }
-  }
-
-  private async listInstalled(): Promise<StoredPair[]> {
-    try {
-      return await this.deps.store.listPairs()
-    } catch (e) {
-      throw new LocalizedError("bergamotStorageFailed", [], errorText(e))
-    }
+    return { items: out.sort((a, b) => a.src.localeCompare(b.src) || a.tgt.localeCompare(b.tgt)) }
   }
 
   /* ---------- install / remove ---------- */
@@ -266,8 +249,6 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
     }
     try {
       await this.deps.store.putPair(stored, files)
-    } catch (e) {
-      throw new LocalizedError("bergamotStorageFailed", [], errorText(e))
     } finally {
       this.installed.reset()
     }
@@ -280,8 +261,6 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
     await this.engine.forget(key).catch(() => {})
     try {
       await this.deps.store.deletePair(key)
-    } catch (e) {
-      throw new LocalizedError("bergamotStorageFailed", [], errorText(e))
     } finally {
       this.installed.reset()
     }
@@ -293,15 +272,9 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
   }
 
   private async loadPair(key: string) {
-    let pair: StoredPair | undefined
-    let files: Awaited<ReturnType<BergamotStore["readFiles"]>>
-    try {
-      pair = await this.deps.store.getPair(key)
-      if (!pair) throw new Error(`${key} is not installed`)
-      files = await this.deps.store.readFiles(pair)
-    } catch (e) {
-      throw new LocalizedError("bergamotStorageFailed", [], errorText(e))
-    }
+    const pair = await this.deps.store.getPair(key)
+    if (!pair) throw new LocalizedError("bergamotStorageFailed", [], `${key} is not installed`)
+    const files = await this.deps.store.readFiles(pair)
     return { src: pair.src, tgt: pair.tgt, files: files.map((f) => ({ fileType: f.fileType, name: f.name, bytes: f.bytes })) }
   }
 
@@ -309,7 +282,7 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
 
   /** Keys of the installed pairs ("en>zh-Hans"). */
   async installedKeys(): Promise<Set<string>> {
-    return new Set((await this.listInstalled()).map((p) => p.key))
+    return new Set((await this.deps.store.listPairs()).map((p) => p.key))
   }
 
   /** Keys of the pairs Mozilla offers, read again when the list is older than six hours; null when the list cannot be read. */
