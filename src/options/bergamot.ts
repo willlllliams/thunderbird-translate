@@ -14,7 +14,7 @@ import { type ListItem, megabytes, OfflineList, type OfflineListDeps } from "./o
 
 type PairItem = BergamotPairInfo & ListItem
 
-export interface BergamotSectionDeps extends OfflineListDeps {
+interface BergamotSectionDeps extends OfflineListDeps {
   /** Where the needed directions are named; settings page only. */
   needed?: HTMLElement
 }

@@ -268,10 +268,6 @@ button.primary {
   gap: 4px;
 }
 
-.lang-sources .tag {
-  font-size: 11px;
-}
-
 /* A selected offline service lacks its data: the selector and its statement under the selectors, in red and in words. */
 select.missing,
 option.missing,
@@ -348,6 +344,7 @@ select.missing option:not(.missing) {
 
 .test-result {
   font-size: 12px;
+  white-space: pre-line;
   overflow-wrap: anywhere;
   user-select: text;
   cursor: text;

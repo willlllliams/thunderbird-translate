@@ -13,7 +13,7 @@ import { type ListItem, megabytes, OfflineList, type OfflineListDeps } from "./o
 
 type PackItem = DictionaryPackInfo & ListItem
 
-export interface DictionarySectionDeps extends OfflineListDeps {
+interface DictionarySectionDeps extends OfflineListDeps {
   /** Release tag of the settings, as edited on the page. */
   tag: () => string
 }

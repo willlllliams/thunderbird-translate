@@ -21,7 +21,6 @@
 
 import { offlineServiceOf } from "./offline-needs"
 import { getPreset } from "./providers"
-import type { ResolvedProvider } from "./settings"
 
 /** Free route of Microsoft Translator, the one the Edge browser uses. */
 export const MS_EDGE_TRANSLATE_URL = "https://edge.microsoft.com/translate/translatetext"
@@ -96,8 +95,15 @@ export function patternHost(pattern: string): string {
   return pattern.replace(/^[a-z]+:\/\//, "").replace(/\/\*$/, "")
 }
 
+/** What the address of a service depends on; part of ResolvedProvider (settings.ts, which imports this module). */
+interface Endpoint {
+  id: string
+  mode: string
+  baseURL: string
+}
+
 /** The URL that requests of a service go to; null for the offline services. */
-export function requestUrl(provider: ResolvedProvider): string | null {
+export function requestUrl(provider: Endpoint): string | null {
   const kind = getPreset(provider.id)?.kind
   if (kind === undefined || offlineServiceOf(provider.id)) return null
   if (kind === "microsoft" && provider.mode !== "key") return MS_EDGE_TRANSLATE_URL
@@ -105,7 +111,7 @@ export function requestUrl(provider: ResolvedProvider): string | null {
 }
 
 /** The host permission a service needs, as a match pattern; null for the offline services and for an endpoint that is not a URL. */
-export function providerOrigin(provider: ResolvedProvider): string | null {
+export function providerOrigin(provider: Endpoint): string | null {
   const url = requestUrl(provider)
   return url ? originPattern(url) : null
 }

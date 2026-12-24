@@ -29,7 +29,7 @@ export function fillLanguageControls(settings: Settings): void {
   fillSelect($<HTMLSelectElement>("targetLang"), languageOptions(i18n), settings.targetLang)
 }
 
-export interface SettingsPage {
+interface SettingsPage {
   session: SettingsSession
   settings: Settings
   dictionaries: DictionarySection
@@ -55,7 +55,7 @@ export async function openSettingsPage(page: {
   session.onSaved = showSaved
   session.onSaveError = showSaveError
   const { dictionaries, bergamot } = offlineSections(() => settings, page.offline)
-  const prompts = page.kinds ? new PromptEditor($("promptEditor"), session, page.kinds) : new PromptEditor($("promptEditor"), session)
+  const prompts = new PromptEditor($("promptEditor"), session, page.kinds)
   mountStyleControls($("styleControls"), session, page.stylePreview)
   await Promise.all([loadExtensionI18n(settings.uiLanguage), loadSystemLanguages()])
   const followLanguage = followUiLanguage(settings.uiLanguage, page.applyLanguage)

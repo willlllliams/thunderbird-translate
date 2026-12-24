@@ -77,7 +77,7 @@ export interface SummarySettings {
 }
 
 /** How the images of a message are translated: not at all, after a click on the button under each image, or by themselves. */
-export const IMAGE_MODES = ["off", "ask", "auto"] as const
+const IMAGE_MODES = ["ask", "off", "auto"] as const
 export type ImageMode = (typeof IMAGE_MODES)[number]
 
 /** The text in the images of a message (Settings.image). Precise translation and a service that reads images are needed. */
@@ -304,7 +304,7 @@ function normalizeImage(stored: unknown): ImageSettings {
   return {
     ...d,
     ...(numbers as Pick<ImageSettings, keyof typeof IMAGE_RANGES>),
-    mode: oneOf(s.mode, ["ask", "off", "auto"]),
+    mode: oneOf(s.mode, IMAGE_MODES),
     provider: isAiProvider(getPreset(String(s.provider))) ? (s.provider as string) : null,
     model: typeof s.model === "string" ? s.model.trim() : "",
     sources: { inline: sources.inline !== false, attachments: sources.attachments !== false },

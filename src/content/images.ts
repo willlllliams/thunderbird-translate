@@ -53,7 +53,7 @@
  * becomes their last child, so the layout of the table or the list stays.
  */
 
-import { type ConsentQuestion, consentText } from "../shared/consent"
+import type { ConsentQuestion } from "../shared/consent"
 import { button, h } from "../shared/dom"
 import { getI18n, t } from "../shared/i18n"
 import { textDirection } from "../shared/locales"
@@ -62,7 +62,7 @@ import { TABLE_HEADER } from "../shared/image-prompt"
 import { markdownFragment } from "../shared/markdown"
 import type { ImageRequest, ImageResponse } from "../shared/messages"
 import type { ConsentNeed, PublicImageSettings } from "../shared/settings"
-import { MessageConsent } from "./consent"
+import { consentBox, MessageConsent } from "./consent"
 import { noticeBox } from "./notice"
 import { CLS_IMAGE, CLS_ORIGINAL, type Unit } from "./paragraphs"
 
@@ -462,7 +462,12 @@ export class ImageTranslator {
       maxLongEdge: s.maxLongEdge,
       format: s.format === "image/png" ? "PNG" : s.format === "image/webp" ? "WebP" : "JPEG",
     }
-    const el = this.consentPanel(question)
+    // "Allow…" hands the question to the popup, "Cancel" answers here.
+    const cancel = () => {
+      this.deps.closed()
+      this.consent?.settle(false)
+    }
+    const el = consentBox(question, { review: () => this.deps.review(question), cancel }, t("tipImageConsentCancel"), "tt-image-consent")
     this.consent = {
       el,
       question,
@@ -479,30 +484,6 @@ export class ImageTranslator {
     entry.slot.replaceChildren(el)
     if (focus) el.focus()
     return answer
-  }
-
-  /**
-   * The panel that asks before images go to a service: what is sent (in "auto" how many images, and the glossary of
-   * the message when it goes along), where to, the data policy of the service; "Allow…" hands the question to the
-   * popup, "Cancel" answers here.
-   */
-  private consentPanel(question: Extract<ConsentQuestion, { kind: "image" }>): HTMLElement {
-    const text = consentText(question)
-    const cancel = () => {
-      this.deps.closed()
-      this.consent?.settle(false)
-    }
-    return noticeBox(
-      "div",
-      "tt-consent tt-image-consent",
-      text.title,
-      { tabindex: "-1" },
-      h("strong", { text: text.title }),
-      ...text.before.map((line) => h("p", { text: line })),
-      h("ul", {}, ...text.services.map((line) => h("li", { text: line }))),
-      ...text.after.map((line) => h("p", { text: line })),
-      h("div", { className: "tt-notice-actions" }, button(t("consentReview"), () => this.deps.review(question), true, t("tipConsentReview")), button(t("consentCancel"), cancel, false, t("tipImageConsentCancel"))),
-    )
   }
 
   private showButton(entry: Entry): void {

@@ -11,7 +11,7 @@ import { type ContentClient, connectContent } from "../content/client"
 import { sampleRenderer } from "../content/render"
 import { ext } from "../shared/ext"
 import { getI18n, t } from "../shared/i18n"
-import { $, bindRadios, fillSelect, fillTierSelects, onTierChange, showSameLanguage as showSameLanguagePage, showVisionUnsupported, tierOptions } from "../shared/page"
+import { $, bindRadios, fillSelect, fillTierSelects, onTierChange, showSameLanguage, showVisionUnsupported, tierOptions } from "../shared/page"
 import { PROMPT_KINDS } from "../shared/prompts"
 import { getPreset, type Tier } from "../shared/providers"
 import { addProvidersInUse, type DisplayMode, type ImageMode, imageStatus, type Settings } from "../shared/settings"
@@ -138,10 +138,6 @@ const exit = () => leave({ step })
 const finish = () => leave({ step, finished: true })
 
 /* ---------- step 1: languages ---------- */
-
-function showSameLanguage(): void {
-  showSameLanguagePage(settings)
-}
 
 /* ---------- step 2: display mode ---------- */
 
@@ -295,7 +291,7 @@ function remoteChanged(before: Settings): void {
   if (settings.uiLanguage !== before.uiLanguage) return void changeUiLanguage(settings.uiLanguage)
   fillTierSelects(settings, true)
   renderStepList()
-  showSameLanguage()
+  showSameLanguage(settings)
   const section = document.querySelector(`section[data-step="${step}"]`)
   const shown = (s: Settings) => JSON.stringify([s.tiers, s.mode, s.style, s.sourceLang, s.targetLang])
   // Redraw the step unless the user is typing in it.
@@ -320,10 +316,10 @@ async function main(): Promise<void> {
   for (const id of ["sourceLang", "targetLang"] as const) {
     session.bind(id, "change", (el) => (el.value = settings[id]), (el) => {
       settings[id] = el.value
-      showSameLanguage()
+      showSameLanguage(settings)
     })
   }
-  showSameLanguage()
+  showSameLanguage(settings)
 
   // Step 2
   showModes = bindRadios<DisplayMode>("mode", () => settings.mode, (mode) => {

@@ -33,7 +33,7 @@ export function styleVars(style: Settings["style"]): Record<string, string> {
 }
 
 /** The variables of styleVars() on `el`, for the translations inside it. */
-export function setStyleVars(el: HTMLElement, style: Settings["style"]): void {
+function setStyleVars(el: HTMLElement, style: Settings["style"]): void {
   el.style.removeProperty("--tt-text-color")
   for (const [name, value] of Object.entries(styleVars(style))) el.style.setProperty(name, value)
 }

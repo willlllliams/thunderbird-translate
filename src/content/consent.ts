@@ -13,13 +13,30 @@
  * refuses such requests as well. The offline tiers need no consent.
  */
 
-import { consentText, mergeTextUses, type TextUse } from "../shared/consent"
+import { type ConsentQuestion, consentText, mergeTextUses, type TextUse } from "../shared/consent"
 import { button, h } from "../shared/dom"
 import { t } from "../shared/i18n"
 import { type ConsentNeed, consentKey } from "../shared/settings"
 import { noticeBox } from "./notice"
 
-const CLS_CONSENT = "tt-consent"
+/**
+ * The panel that asks `question`, of the text of a message or of its images: what is sent, where to, and the buttons
+ * "Allow…" and "Cancel" with the tooltip `cancelTip`; `extra`: a class of its own.
+ */
+export function consentBox(question: ConsentQuestion, on: { review: () => void; cancel: () => void }, cancelTip: string, extra = ""): HTMLElement {
+  const text = consentText(question)
+  return noticeBox(
+    "div",
+    `tt-consent${extra && ` ${extra}`}`,
+    text.title,
+    { tabindex: "-1" },
+    h("strong", { text: text.title }),
+    ...text.before.map((line) => h("p", { text: line })),
+    h("ul", {}, ...text.services.map((line) => h("li", { text: line }))),
+    ...text.after.map((line) => h("p", { text: line })),
+    h("div", { className: "tt-notice-actions" }, button(t("consentReview"), on.review, true, t("tipConsentReview")), button(t("consentCancel"), on.cancel, false, cancelTip)),
+  )
+}
 
 /**
  * The services allowed in a consent panel of this message, each with the host the panel named, before the settings
@@ -134,25 +151,10 @@ export class ConsentPanel {
   }
 
   private render(needs: ConsentNeed[], uses: TextUse[]): HTMLElement {
-    const text = consentText({ kind: "text", needs, uses })
-    const allow = button(t("consentReview"), () => {
+    const review = () => {
       this.reviewed = true
       this.deps.review(this.needs, this.uses)
-    }, true, t("tipConsentReview"))
-    const cancel = button(t("consentCancel"), () => {
-      this.deps.closed()
-      this.settle(false)
-    }, false, t("tipConsentCancel"))
-    return noticeBox(
-      "div",
-      CLS_CONSENT,
-      text.title,
-      { tabindex: "-1" },
-      h("strong", { text: text.title }),
-      ...text.before.map((line) => h("p", { text: line })),
-      h("ul", {}, ...text.services.map((line) => h("li", { text: line }))),
-      ...text.after.map((line) => h("p", { text: line })),
-      h("div", { className: "tt-notice-actions" }, allow, cancel),
-    )
+    }
+    return consentBox({ kind: "text", needs, uses }, { review, cancel: () => this.clear() }, t("tipConsentCancel"))
   }
 }
