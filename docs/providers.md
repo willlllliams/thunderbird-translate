@@ -280,6 +280,8 @@ Image translation ([settings.md](settings.md#image-translation)) needs a model t
 
 GLM-4V-Flash takes no base64 image, the only form the extension sends, and counts as "no".
 
+On OpenRouter the suggested `deepseek/deepseek-v4.1-flash` reads images: the [model list of OpenRouter](https://openrouter.ai/api/v1/models) gives it the input modalities text and image.
+
 ### How an image is sent
 
 The image goes as a file part of the AI SDK with its media type (`{ type: "file", mediaType: "image/jpeg", data: { type: "data", data } }`); version 7.0.137 of `ai` deprecates the image part. The packages of the AI SDK turn it into the form of each API:

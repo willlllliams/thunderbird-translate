@@ -34,6 +34,7 @@ const BY_SERVICE: Record<string, VisionRule[]> = {
     { models: /^deepseek-flash/, vision: "yes" },
   ],
   mistral: [{ models: /^mistral-(?:small|medium)/, vision: "yes" }],
+  openrouter: [{ models: /^deepseek\/deepseek-v4\.1-flash/, vision: "yes" }],
   // GLM-4V-Flash takes no base64 image, the only form the extension sends.
   zhipu: [{ models: /^glm-4v-flash$|^glm-4-(?:flash|air|plus)|^glm-4\.5-air|^glm-4\.7-flash/i, vision: "no" }],
   siliconflow: [{ models: /^Qwen\/Qwen2\.5-\d+B-Instruct$|^deepseek-ai\/DeepSeek-V3$|^THUDM\/(?:glm-4-9b-chat|GLM-4-9B-0414)$/, vision: "no" }],
