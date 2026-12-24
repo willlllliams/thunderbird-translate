@@ -22,17 +22,14 @@ import { createMailContext } from "../src/shared/mail-context"
 import type { TranslateRequest, TranslateResponse } from "../src/shared/messages"
 import type { Tier } from "../src/shared/providers"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
-import { asFetch, chatCompletion, createService, fakeDictionary, jsonResponse, translateOne, until, useFakeTimers } from "./helpers"
-
-/** The texts of the q parameters of a Google request. */
-const queries = (init?: RequestInit) => new URLSearchParams(String(init?.body)).getAll("q")
+import { asFetch, chatCompletion, createService, fakeDictionary, googleAnswer, googleQueries, jsonResponse, translateOne, until, useFakeTimers } from "./helpers"
 
 /** Google endpoint answering G(<text>) for every q of the batch. */
-const echo = async (_url: string | URL | Request, init?: RequestInit) => jsonResponse(queries(init).map((q) => [`G(${q})`, "en"]))
+const echo = async (_url: string | URL | Request, init?: RequestInit) => googleAnswer(init, (q) => `G(${q})`)
 const googleEcho = () => vi.fn(echo)
 
 /** The texts sent to Google, piece by piece. */
-const sent = (fetchFn: ReturnType<typeof googleEcho>) => fetchFn.mock.calls.flatMap(([, init]) => queries(init))
+const sent = (fetchFn: ReturnType<typeof googleEcho>) => fetchFn.mock.calls.flatMap(([, init]) => googleQueries(init))
 
 /** The AI SDK on the fetch of the service, instead of a stand-in. */
 const sdkLlm: Partial<LlmImpl> = { batch: llmTranslateBatch, single: llmTranslateSingle, analyze: llmAnalyzeMail }
@@ -331,7 +328,7 @@ describe("paragraphs longer than a batch", () => {
   })
 
   it("are joined without spaces for Chinese, and keep their line breaks", async () => {
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => jsonResponse(queries(init).map((q, i) => [`句${q.length}-${i}。`, "en"])))
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q, i) => `句${q.length}-${i}。`))
     const { service } = setup((s) => (s.batch.maxCharsPerBatch = 200), { fetchFn: asFetch(fetchFn) })
     const line = "A sentence that is long enough to need a piece of its own, more or less. ".repeat(3).trim()
     const out = await translateOne(service, { text: `${line}\n${line}`, providerId: "google-free" })

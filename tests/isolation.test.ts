@@ -20,7 +20,7 @@ import { WELCOME_KEY } from "../src/welcome/steps"
 import { stubBackgroundApi } from "./fixtures/background-api"
 import { SETTLE_TURNS, settle, stubBrowser } from "./fixtures/browser"
 import { openPage } from "./fixtures/pages"
-import { jsonResponse, nextTask, until, useFakeTimers } from "./helpers"
+import { googleAnswer, nextTask, until, useFakeTimers } from "./helpers"
 
 /** What reached a new fake API: requests to the background script and writes to storage.local. */
 async function reached(run: () => Promise<unknown> | void) {
@@ -91,7 +91,7 @@ describe("a background script left running by a test", { shuffle: false }, () =>
   afterAll(() => vi.useRealTimers())
 
   it("leaves a translation in the cache, to be written a second later", async () => {
-    const google = async (_url: string, init?: RequestInit) => jsonResponse(new URLSearchParams(String(init?.body)).getAll("q").map((q) => [`G(${q})`, "en"]))
+    const google = async (_url: string, init?: RequestInit) => googleAnswer(init, (q) => `G(${q})`)
     const bg = stubBackgroundApi({ stored: { [SETTINGS_KEY]: createDefaultSettings() }, fetchUrl: google })
     vi.resetModules()
     await import("../src/background/index")

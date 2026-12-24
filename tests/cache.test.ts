@@ -4,7 +4,7 @@ import { IDBFactory } from "fake-indexeddb"
 import { CACHE_STORAGE_KEY, cacheKey, idbCacheStore, LruCache, PersistentCache } from "../src/background/cache"
 import { hashText } from "../src/shared/hash"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
-import { createService, fakeDictionary, memoryCacheStore, memoryStorage, translateOne, until, useFakeTimers } from "./helpers"
+import { createService, fakeDictionary, googleAnswer, memoryCacheStore, memoryStorage, translateOne, until, useFakeTimers } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
 
@@ -206,9 +206,7 @@ describe("cache keys of the translation service", () => {
     settings.tiers.ai = "openai"
     settings.providers.openai.apiKey = "sk"
     settings.providers.openai.model = "gpt-test"
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) =>
-      Response.json(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`G(${q})`, "de"])),
-    )
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `G(${q})`, "de"))
     const llm = { batch: vi.fn(), single: vi.fn(async () => "AI"), analyze: vi.fn(async () => null) }
     const store = memoryCacheStore()
     const { service, settings: s } = createService(settings, { fetchFn: fetchFn as unknown as typeof fetch, llm, cache: new PersistentCache(memoryStorage(), 100, 0, store) })

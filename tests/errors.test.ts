@@ -9,7 +9,8 @@ import { errorContext } from "../src/background/requests"
 import { HttpError } from "../src/shared/http"
 import { googleTranslateBatch } from "../src/background/translators/google"
 import { createDefaultSettings, resolveProviderConfig } from "../src/shared/settings"
-import { asFetch, createService, openPage, translateOne, until, useFakeTimers } from "./helpers"
+import { openPage } from "./fixtures/pages"
+import { asFetch, createService, translateOne, until, useFakeTimers } from "./helpers"
 
 const sources = readLocaleSources()
 const zh = new I18n("zh_CN", compileMessagesJson(toMessagesJson(sources.zh_CN)))

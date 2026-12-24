@@ -6,8 +6,8 @@ import { describeError } from "../src/shared/errors"
 import { ENGLISH } from "../src/shared/i18n"
 import type { BackgroundRequest } from "../src/shared/messages"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
-import { flushSave } from "./fixtures/pages"
-import { openPage, until, useFakeTimers } from "./helpers"
+import { flushSave, openPage } from "./fixtures/pages"
+import { until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())

@@ -10,7 +10,7 @@ import { IDLE_TAB_STATE, type PortPush, type TranslateRequest } from "../src/sha
 import { createDefaultSettings, SETTINGS_KEY, type Settings, toPublicSettings } from "../src/shared/settings"
 import { localeText, stubBackgroundApi } from "./fixtures/background-api"
 import { packEntry, releaseServer, tsv } from "./fixtures/dictionary"
-import { asFetch, chatCompletion, jsonResponse, until, useFakeTimers } from "./helpers"
+import { asFetch, chatCompletion, googleAnswer, jsonResponse, until, useFakeTimers } from "./helpers"
 
 beforeEach(() => useFakeTimers())
 afterEach(() => {
@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 /** Google endpoint answering G(<text>). */
-const google = vi.fn(async (_url: string, init?: RequestInit) => jsonResponse(new URLSearchParams(String(init?.body)).getAll("q").map((q) => [`G(${q})`, "en"])))
+const google = vi.fn(async (_url: string, init?: RequestInit) => googleAnswer(init, (q) => `G(${q})`))
 
 /** Load the background script over a fake API and wait until its settings are read. */
 async function start(options: Parameters<typeof stubBackgroundApi>[0] = {}) {

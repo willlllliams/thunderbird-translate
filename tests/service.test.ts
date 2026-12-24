@@ -12,7 +12,7 @@ import { createMailContext } from "../src/shared/mail-context"
 import type { TranslateRequest, TranslateResponse } from "../src/shared/messages"
 import type { Tier } from "../src/shared/providers"
 import { createDefaultSettings, DEFAULT_DEEPL, type ResolvedProvider, type Settings } from "../src/shared/settings"
-import { allowed, asFetch, chatCompletion, createService, jsonResponse, memoryCacheStore, memoryStorage, translateOne, until } from "./helpers"
+import { allowed, asFetch, chatCompletion, createService, googleAnswer, googleQueries, jsonResponse, memoryCacheStore, memoryStorage, translateOne, until } from "./helpers"
 
 function setup(over: (s: Settings) => void = () => {}, extra: { llm?: Partial<LlmImpl>; fetchFn?: unknown; cache?: PersistentCache } = {}) {
   const settings = createDefaultSettings()
@@ -73,7 +73,7 @@ describe("LRU cache", () => {
 
 describe("TranslationService with Google", () => {
   it("BG4: asks the cache once for a paragraph of the highest tier that it does not hold", async () => {
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`ZH(${q})`, "en"])))
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `ZH(${q})`))
     const { service, cache } = setup(() => {}, { fetchFn })
     const get = vi.spyOn(cache, "get")
     expect(await translateOne(service, { text: "Hello", targetLang: "zh-CN", providerId: "google-free" })).toBe("ZH(Hello)")
@@ -84,9 +84,8 @@ describe("TranslationService with Google", () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      const qs = new URLSearchParams(String(init.body)).getAll("q")
-      if (qs.includes("Blocker")) await gate
-      return jsonResponse(qs.map((q) => [`ZH(${q})`, "en"]))
+      if (googleQueries(init).includes("Blocker")) await gate
+      return googleAnswer(init, (q) => `ZH(${q})`)
     })
     const { service } = setup((s) => (s.batch.concurrency = 1), { fetchFn })
     const ask = (text: string, signal: AbortSignal) => {
@@ -104,7 +103,7 @@ describe("TranslationService with Google", () => {
     await blocker
     expect(await second).toEqual({ ok: true, text: "ZH(P)" })
     expect((await first).ok).toBe(false)
-    expect(fetchFn.mock.calls.filter(([, init]) => new URLSearchParams(String(init.body)).getAll("q").includes("P"))).toHaveLength(1)
+    expect(fetchFn.mock.calls.filter(([, init]) => googleQueries(init).includes("P"))).toHaveLength(1)
   })
 
   it("B7: names an endpoint that is no URL, without a request and without retries", async () => {
@@ -123,7 +122,7 @@ describe("TranslationService with Google", () => {
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
       await gate
-      return jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`ZH(${q})`, "en"]))
+      return googleAnswer(init, (q) => `ZH(${q})`)
     })
     const { service } = setup((s) => (s.batch.concurrency = 1), { fetchFn })
     const ask = (text: string, signal: AbortSignal) => {
@@ -136,7 +135,7 @@ describe("TranslationService with Google", () => {
     const first = ask("One", kept.signal)
     gone.abort()
     await until(() => expect(fetchFn).toHaveBeenCalledTimes(1))
-    expect(new URLSearchParams(String(fetchFn.mock.calls[0][1].body)).getAll("q")).toEqual(["One"])
+    expect(googleQueries(fetchFn.mock.calls[0][1])).toEqual(["One"])
     // Waiting for the only slot: dropped when its page goes, kept while another page waits for the same paragraph.
     const waiting = ask("Two", gone.signal)
     const shared = [ask("Three", other.signal), ask("Three", kept.signal)]
@@ -149,7 +148,7 @@ describe("TranslationService with Google", () => {
       { ok: true, text: "ZH(Three)" },
     ])
     expect([(await dropped).ok, (await waiting).ok]).toEqual([false, false])
-    expect(fetchFn.mock.calls.map(([, init]) => new URLSearchParams(String(init.body)).getAll("q"))).toEqual([["One"], ["Three"]])
+    expect(fetchFn.mock.calls.map(([, init]) => googleQueries(init))).toEqual([["One"], ["Three"]])
   })
 
   it("B9: sends nothing to a service whose endpoint moved to a host the user did not allow", async () => {
@@ -192,7 +191,7 @@ describe("TranslationService with Google", () => {
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
       await gate
-      return jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`ZH(${q})`, "en"]))
+      return googleAnswer(init, (q) => `ZH(${q})`)
     })
     const { service, settings } = setup((s) => ((s.batch.concurrency = 1), (s.batch.maxItemsPerBatch = 1)), { fetchFn })
     const first = translateOne(service, { text: "One", providerId: "google-free" })
@@ -208,10 +207,7 @@ describe("TranslationService with Google", () => {
   })
 
   it("merges paragraphs from one window into one request and caches them", async () => {
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      const qs = new URLSearchParams(String(init.body)).getAll("q")
-      return jsonResponse(qs.map((q) => [`ZH(${q})`, "en"]))
-    })
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `ZH(${q})`))
     const { service } = setup(() => {}, { fetchFn })
     const out = await Promise.all(["One", "Two", "Three"].map((t) => translateOne(service, { text: t, targetLang: "zh-CN", providerId: "google-free" })))
     expect(out).toEqual(["ZH(One)", "ZH(Two)", "ZH(Three)"])
@@ -223,21 +219,14 @@ describe("TranslationService with Google", () => {
   })
 
   it("deduplicates identical paragraphs in flight", async () => {
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      const qs = new URLSearchParams(String(init.body)).getAll("q")
-      return jsonResponse(qs.map((q) => [`ZH(${q})`, "en"]))
-    })
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `ZH(${q})`))
     const { service } = setup(() => {}, { fetchFn })
     await Promise.all([translateOne(service, { text: "Same", targetLang: "zh-CN", providerId: "google-free" }), translateOne(service, { text: "Same", targetLang: "zh-CN", providerId: "google-free" })])
-    const body = new URLSearchParams(String(fetchFn.mock.calls[0][1].body))
-    expect(body.getAll("q")).toEqual(["Same"])
+    expect(googleQueries(fetchFn.mock.calls[0][1])).toEqual(["Same"])
   })
 
   it("splits into several requests when maxItemsPerBatch is small", async () => {
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      const qs = new URLSearchParams(String(init.body)).getAll("q")
-      return jsonResponse(qs.map((q) => [q, "en"]))
-    })
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => q))
     const { service } = setup((s) => (s.batch.maxItemsPerBatch = 2), { fetchFn })
     await Promise.all(["a1", "a2", "a3", "a4", "a5"].map((t) => translateOne(service, { text: t, targetLang: "zh-CN", providerId: "google-free" })))
     expect(fetchFn).toHaveBeenCalledTimes(3)
@@ -362,7 +351,7 @@ describe("TranslationService with an LLM", () => {
 
 describe("TranslationService: tiers, caps and precise mode details", () => {
   const googleEcho = () =>
-    vi.fn(async (_url: string, init: RequestInit) => jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`G(${q})`, "en"])))
+    vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `G(${q})`))
   const page = (tiers: Tier[]): TranslateRequest => ({ text: "Hello", sourceLang: "auto", targetLang: "zh-CN", tiers })
 
   it("reports an unknown service per tier and asks nothing when no tier is requested", async () => {
@@ -387,7 +376,7 @@ describe("TranslationService: tiers, caps and precise mode details", () => {
   ])("caps %s: %i paragraphs of %i characters, user cap %i items → %i requests", async (id, n, chars, maxItems, requests) => {
     const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
       if (url.includes("microsoft")) return jsonResponse((JSON.parse(String(init.body)) as string[]).map((text) => ({ translations: [{ text }] })))
-      return jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [q, "en"]))
+      return googleAnswer(init, (q) => q)
     })
     const { service } = setup((s) => {
       s.batch.maxItemsPerBatch = maxItems
@@ -616,7 +605,7 @@ describe("retranslation (bypassCache)", () => {
     return vi.fn(async (_url: string, init: RequestInit) => {
       const round = ++n
       if (round === 1 && gate) await gate
-      return jsonResponse(new URLSearchParams(String(init.body)).getAll("q").map((q) => [`R${round}(${q})`, "en"]))
+      return googleAnswer(init, (q) => `R${round}(${q})`)
     })
   }
   const google = (text: string, bypassCache?: boolean) => ({ text, targetLang: "zh-CN", providerId: "google-free", ...(bypassCache ? { bypassCache } : {}) })

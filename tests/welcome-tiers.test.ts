@@ -5,8 +5,8 @@ import { ENGLISH } from "../src/shared/i18n"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
 import { DEMO_TIMES, TierDemo } from "../src/welcome/demo"
 import { WELCOME_KEY } from "../src/welcome/steps"
-import { flushSave } from "./fixtures/pages"
-import { openPage, until, useFakeTimers } from "./helpers"
+import { flushSave, openPage } from "./fixtures/pages"
+import { until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())

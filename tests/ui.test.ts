@@ -11,8 +11,8 @@ import { DEFAULT_PROMPTS, PROMPT_KINDS } from "../src/shared/prompts"
 import { ADD_SERVICE } from "../src/shared/page"
 import { createDefaultSettings } from "../src/shared/settings"
 import { bergamotStandIn } from "./fixtures/offline"
-import { flushSave } from "./fixtures/pages"
-import { jsonResponse, nextTask, openPage, until, useFakeTimers } from "./helpers"
+import { flushSave, openPage } from "./fixtures/pages"
+import { jsonResponse, nextTask, until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())

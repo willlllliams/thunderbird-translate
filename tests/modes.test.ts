@@ -10,7 +10,7 @@ import type { TranslateRequest, TranslateResponse } from "../src/shared/messages
 import { DEFAULT_PROMPTS } from "../src/shared/prompts"
 import type { Tier } from "../src/shared/providers"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
-import { anthropicMessage, asFetch, createService, fakeDictionary, jsonResponse, type OneRequest, translateOne, until, useFakeTimers } from "./helpers"
+import { anthropicMessage, asFetch, createService, fakeDictionary, googleAnswer, jsonResponse, type OneRequest, translateOne, until, useFakeTimers } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
 
@@ -24,8 +24,7 @@ function deferred() {
 function googleFetch(gate?: Promise<void>) {
   return vi.fn(async (_url: string, init: RequestInit) => {
     await gate
-    const qs = new URLSearchParams(String(init.body)).getAll("q")
-    return jsonResponse(qs.map((q) => [`G(${q})`, "en"]))
+    return googleAnswer(init, (q) => `G(${q})`)
   })
 }
 

@@ -6,7 +6,8 @@ import { ENGLISH } from "../src/shared/i18n"
 import { IDLE_TAB_STATE, type TabState } from "../src/shared/messages"
 import { createDefaultSettings } from "../src/shared/settings"
 import { REFRESH_AFTER_ACTION_MS, REFRESH_INTERVAL_MS } from "../src/popup/timing"
-import { nextTask, openPage, until, useFakeTimers } from "./helpers"
+import { openPage } from "./fixtures/pages"
+import { nextTask, until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())

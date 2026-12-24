@@ -1,11 +1,10 @@
 /** Fake WebExtension API for loading the background script (src/background/index.ts). */
 import { onTestFinished, vi } from "vitest"
 import type { BackgroundRequest } from "../../src/shared/messages"
-import { backgroundPort, type BackgroundPort, settle, stubBrowser } from "./browser"
+import { backgroundPort, settle, stubBrowser } from "./browser"
 import { packagedFetch } from "./locales"
 
 export { localeText } from "./locales"
-export type FakePort = BackgroundPort
 
 /**
  * Stub `browser` with storage.local holding `stored` (storage changes are

@@ -10,8 +10,8 @@ import { ENGLISH } from "../src/shared/i18n"
 import { type BackgroundRequest, IDLE_TAB_STATE } from "../src/shared/messages"
 import { createDefaultSettings, defaultImageSettings, type Settings } from "../src/shared/settings"
 import { WELCOME_KEY } from "../src/welcome/steps"
-import { flushSave } from "./fixtures/pages"
-import { nextTask, openPage, until, useFakeTimers } from "./helpers"
+import { flushSave, openPage } from "./fixtures/pages"
+import { nextTask, until, useFakeTimers } from "./helpers"
 
 beforeEach(() => useFakeTimers())
 afterEach(() => vi.useRealTimers())

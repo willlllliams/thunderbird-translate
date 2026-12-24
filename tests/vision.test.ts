@@ -44,6 +44,22 @@ describe("models that read images", () => {
     for (const p of PROVIDER_PRESETS.filter((preset) => preset.kind === "llm")) expect([p.id, visionSupport(p.id, p.defaultModel)]).toEqual([p.id, expected[p.id]])
   })
 
+  /** Suggested models of which the table says nothing, as "<preset> <model>", each with the reason. */
+  const UNKNOWN_SUGGESTIONS: Record<string, string> = {
+    "mistral mistral-large-latest": "Mistral's model overview names no model behind the alias",
+    "fireworks accounts/fireworks/models/deepseek-v4p1-flash-1017": "no model page of Fireworks states its input",
+    "perplexity perplexity/sonar": "Perplexity documents images for its Agent API only",
+    "dashscope qwen3.8-flash": "the DashScope rule names Qwen3.7 Plus and Qwen4 Max only",
+    "siliconflow deepseek-ai/DeepSeek-V4.1-Flash": "SiliconFlow's list of models that read images leaves it out",
+    "lmstudio qwen2.5-7b-instruct": "no rule for LM Studio",
+  }
+
+  it("knows of every suggested model whether it reads images, apart from those listed", () => {
+    const suggested = [...PROVIDER_PRESETS.flatMap((p) => p.models.map((model) => [p.id, model])), ...Object.entries(SUGGESTED_VISION_MODELS)]
+    const unknown = suggested.filter(([id, model]) => visionSupport(id, model) === "unknown").map(([id, model]) => `${id} ${model}`)
+    expect(unknown.sort()).toEqual(Object.keys(UNKNOWN_SUGGESTIONS).sort())
+  })
+
   it("never refuses the model it suggests, and names one for the services whose default does not read images", () => {
     for (const [id, model] of Object.entries(SUGGESTED_VISION_MODELS)) expect([id, visionSupport(id, model)]).not.toEqual([id, "no"])
     for (const id of ["zhipu", "siliconflow", "ollama", "groq", "cerebras"]) expect(SUGGESTED_VISION_MODELS[id]).toBeTruthy()
@@ -67,6 +83,7 @@ describe("models that read images", () => {
     ["custom", "my-own-model", "unknown"],
     ["lmstudio", "gemma-3-12b", "yes"],
     ["openrouter", "anthropic/claude-haiku-4.5", "yes"],
+    ["openrouter", "deepseek/deepseek-v4.1-flash", "yes"],
     ["openai", "o4-mini", "yes"],
   ])("%s %s: %s", (id, model, support) => {
     expect(visionSupport(id, model)).toBe(support)

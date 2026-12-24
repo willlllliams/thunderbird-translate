@@ -17,7 +17,8 @@ import { createDefaultSettings, toPublicSettings } from "../src/shared/settings"
 import { WELCOME_KEY } from "../src/welcome/steps"
 import { pagePort } from "./fixtures/browser"
 import { bergamotStandIn } from "./fixtures/offline"
-import { jsonResponse, openPage, until, useFakeTimers } from "./helpers"
+import { openPage } from "./fixtures/pages"
+import { jsonResponse, until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())

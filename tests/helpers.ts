@@ -37,6 +37,13 @@ export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
 }
 
+/** The texts a request to Google asks to translate: the q parameters of its body. */
+export const googleQueries = (init?: RequestInit) => new URLSearchParams(String(init?.body)).getAll("q")
+
+/** The answer of translate.googleapis.com to a request: wrap(text) for every text, each read as `detected`. */
+export const googleAnswer = (init: RequestInit | undefined, wrap: (text: string, index: number) => string, detected = "en") =>
+  jsonResponse(googleQueries(init).map((q, i) => [wrap(q, i), detected]))
+
 /** Chat Completions answer (OpenAI and compatible APIs). */
 export const chatCompletion = (content: string, finishReason = "stop") =>
   jsonResponse({
@@ -148,6 +155,3 @@ export async function translateOne(service: TranslationService, { providerId, ..
 
 /** The text of an element as it shows: without the hidden originals of translation-only units (render.ts). */
 export const shownText = (el: Node): string => Array.from(el.childNodes, (node) => ((node as Element).classList?.contains("tt-original") ? "" : node.nodeType === 1 ? shownText(node) : (node.textContent ?? ""))).join("")
-
-/** Moved to tests/fixtures/pages.ts; imported from here until the test files import it from there. */
-export { openPage } from "./fixtures/pages"

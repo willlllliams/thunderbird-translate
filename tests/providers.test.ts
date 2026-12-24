@@ -1,16 +1,27 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { generateText } from "ai"
 import { describe, expect, it, vi } from "vitest"
 import { buildProviderSettings, createLanguageModel } from "../src/background/providers/factory"
 import { modelRejectsTemperature, outputLimit, supportsThinkingControl, thinkingOptions } from "../src/shared/thinking"
 import { llmAnalyzeMail, llmTranslateBatch, llmTranslateSingle } from "../src/background/translators/llm"
 import { BatchParseError } from "../src/background/translators/common"
-import { getPreset, PROVIDER_PRESETS } from "../src/shared/providers"
+import { getPreset, PROVIDER_PRESETS, providerDisplayName } from "../src/shared/providers"
 import { createDefaultSettings, DEFAULT_DEEPL, resolveProvider, resolveProviderConfig } from "../src/shared/settings"
 import { ENGLISH } from "../src/shared/i18n"
 import { SUGGESTED_VISION_MODELS } from "../src/shared/vision"
 import { anthropicMessage, chatCompletion, jsonResponse, useFakeTimers } from "./helpers"
 
 const LLM_PRESETS = PROVIDER_PRESETS.filter((p) => p.kind === "llm")
+
+const read = (path: string) => readFileSync(join(__dirname, "..", path), "utf8")
+
+/** The date in the CHANGELOG.md heading of the version in package.json; today while that heading has none. */
+function releaseDate(): Date {
+  const { version } = JSON.parse(read("package.json")) as { version: string }
+  const date = read("CHANGELOG.md").match(new RegExp(`^## ${version.replaceAll(".", "\\.")} - (\\d{4}-\\d{2}-\\d{2})`, "m"))?.[1]
+  return date ? new Date(date) : new Date()
+}
 
 /** Minimal successful responses for each API family. */
 function fakeResponse(url: string): Response {
@@ -104,7 +115,7 @@ describe("provider presets", () => {
   ]
 
   it("P1–P5: suggests no model that stops answering within 90 days of the release, and no listed model as default", () => {
-    const release = new Date("2026-12-24")
+    const release = releaseDate()
     const limit = new Date(release.getTime() + 90 * 86_400_000).toISOString().slice(0, 10)
     for (const preset of LLM_PRESETS) {
       const retired = RETIRED.filter(([id]) => id === preset.id)
@@ -113,6 +124,15 @@ describe("provider presets", () => {
       // Nor as the model for images.
       expect([preset.id, retired.filter(([, model]) => model === SUGGESTED_VISION_MODELS[preset.id])]).toEqual([preset.id, []])
     }
+  })
+
+  it("docs/providers.md lists every AI preset with its SDK package, endpoint, default model and need of a key", () => {
+    const section = read("docs/providers.md").split(/^## AI providers$/m)[1].split(/^## /m)[0]
+    // The rows of the table without its header and separator, without the column of the links.
+    const rows = section.match(/^\|.*\|$/gm)!.slice(2).map((line) => line.split("|").slice(1, 6).map((cell) => cell.trim().replaceAll("`", "")))
+    expect(rows).toEqual(
+      LLM_PRESETS.map((p) => [providerDisplayName(p, ENGLISH), `@ai-sdk/${p.sdk}`, p.defaultBaseURL || "Must be filled in", p.defaultModel || "Must be filled in", p.requiresKey ? "Yes" : "No"]),
+    )
   })
 
   it("A9: marks the servers on this computer as local, which the request timeouts read, not by the name of the preset", () => {
