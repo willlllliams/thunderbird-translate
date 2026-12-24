@@ -169,14 +169,14 @@ Endpoint, API key, model and temperature can be changed for every provider. The 
 | Mistral AI | `@ai-sdk/mistral` | `https://api.mistral.ai/v1` | `mistral-small-latest` | Yes | [console.mistral.ai](https://console.mistral.ai/api-keys) |
 | Ollama (local) | `@ai-sdk/openai-compatible` | `http://localhost:11434/v1` | `qwen2.5:7b` | No | [ollama.com](https://ollama.com/) |
 | OpenRouter | `@ai-sdk/openai-compatible` | `https://openrouter.ai/api/v1` | `openai/gpt-6-luna` | Yes | [openrouter.ai](https://openrouter.ai/keys) |
-| Together AI | `@ai-sdk/togetherai` | `https://api.together.xyz/v1` | `Qwen/Qwen3.8-Flash` | Yes | [api.together.ai](https://api.together.ai/settings/api-keys) |
+| Together AI | `@ai-sdk/togetherai` | `https://api.together.xyz/v1` | `deepseek-ai/DeepSeek-V4.1-Flash` | Yes | [api.together.ai](https://api.together.ai/settings/api-keys) |
 | Fireworks AI | `@ai-sdk/fireworks` | `https://api.fireworks.ai/inference/v1` | `accounts/fireworks/models/glm-5p3-flash` | Yes | [fireworks.ai](https://fireworks.ai/account/api-keys) |
 | DeepInfra | `@ai-sdk/deepinfra` | `https://api.deepinfra.com/v1` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | Yes | [deepinfra.com](https://deepinfra.com/dash/api_keys) |
 | Cerebras | `@ai-sdk/cerebras` | `https://api.cerebras.ai/v1` | `gpt-oss-120b` | Yes | [cloud.cerebras.ai](https://cloud.cerebras.ai/) |
 | Perplexity | `@ai-sdk/perplexity` | `https://api.perplexity.ai` | `perplexity/sonar` | Yes | [perplexity.ai](https://www.perplexity.ai/settings/api) |
 | Moonshot / Kimi | `@ai-sdk/moonshotai` | `https://api.moonshot.cn/v1` | `kimi-k3.1-pro` | Yes | [platform.moonshot.cn](https://platform.moonshot.cn/console/api-keys) |
 | 智谱 GLM (Zhipu) | `@ai-sdk/openai-compatible` | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.7-flash` | Yes | [open.bigmodel.cn](https://open.bigmodel.cn/usercenter/apikeys) |
-| 通义千问 / 阿里云百炼 (DashScope) | `@ai-sdk/alibaba` | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | Yes | [bailian.console.aliyun.com](https://bailian.console.aliyun.com/) |
+| 通义千问 / 阿里云百炼 (DashScope) | `@ai-sdk/alibaba` | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus` | Yes | [bailian.console.aliyun.com](https://bailian.console.aliyun.com/) |
 | 硅基流动 SiliconFlow | `@ai-sdk/openai-compatible` | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` | Yes | [cloud.siliconflow.cn](https://cloud.siliconflow.cn/account/ak) |
 | 火山引擎豆包 (Volcengine Ark) | `@ai-sdk/openai-compatible` | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-0-mini-260428` | Yes | [console.volcengine.com](https://console.volcengine.com/ark) |
 | Azure OpenAI | `@ai-sdk/azure` | Must be filled in | `gpt-5.6-luna` | Yes | [Azure OpenAI documentation](https://learn.microsoft.com/azure/ai-services/openai/) |
@@ -185,7 +185,7 @@ Endpoint, API key, model and temperature can be changed for every provider. The 
 
 The "Get a key / docs" link next to the key field of the settings page opens the same address.
 
-The default models and the suggestions of the model field were checked on 2026-11-04 against the model lists and deprecation pages of the services: [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations), [Gemini deprecations](https://aistudio.google.com/docs/deprecations), [Groq deprecations](https://console.groq.com/docs/deprecations), [Kimi models](https://platform.kimi.ai/docs/models), [Cerebras models](https://inference-docs.cerebras.ai/models/overview), [Together AI deprecations](https://docs.together.ai/docs/deprecations), [Fireworks changelog](https://docs.fireworks.ai/updates/changelog), [OpenRouter models](https://openrouter.ai/models), [Zhipu model overview](https://docs.bigmodel.cn/cn/guide/start/model-overview) (checked on 2026-11-05: the default `glm-4.7-flash` and the suggestions `glm-4.5-air` and `glm-4-flash-250414` are listed there; the undated `glm-4-flash`, `glm-4-air` and `glm-4-plus` are not). Google gives the 2.5 models only to projects that used them before, so `gemini-2.5-flash-lite` stays among the suggestions for those projects and is no longer the default.
+The default models and the suggestions of the model field were checked on 2026-12-24 against the model lists and deprecation pages of the services: [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations), [Gemini deprecations](https://aistudio.google.com/docs/deprecations), [Groq deprecations](https://console.groq.com/docs/deprecations), [Kimi models](https://platform.kimi.ai/docs/models), [Cerebras models](https://inference-docs.cerebras.ai/models/overview), [Together AI deprecations](https://docs.together.ai/docs/deprecations), [Fireworks changelog](https://docs.fireworks.ai/updates/changelog), [DashScope retirements](https://help.aliyun.com/zh/model-studio/model-depreciation), [SiliconFlow notices](https://api-docs.siliconflow.cn/docs/release-notes/overview), [Mistral models](https://docs.mistral.ai/getting-started/models/models_overview/), [OpenRouter models](https://openrouter.ai/models), [Zhipu model overview](https://docs.bigmodel.cn/cn/guide/start/model-overview) (checked on 2026-11-05: the default `glm-4.7-flash` and the suggestions `glm-4.5-air` and `glm-4-flash-250414` are listed there; the undated `glm-4-flash`, `glm-4-air` and `glm-4-plus` are not). Google gives the 2.5 models only to projects that used them before, so `gemini-2.5-flash-lite` stays among the suggestions for those projects and is no longer the default.
 
 ## Provider notes
 
@@ -238,7 +238,7 @@ Every provider spells the switch differently, and within one provider only some 
 | | `gpt-oss` | `"low"` | `"medium"` | same |
 | Moonshot / Kimi | `kimi-k2.5`, `kimi-k2.6` | `moonshotai.thinking: { type: "disabled" }` | `{ type: "enabled" }` | [Kimi thinking models](https://platform.kimi.com/docs/guide/use-kimi-k2-thinking-model) |
 | | `kimi-k3` | `moonshotai.reasoningEffort: "low"` | `"high"` | same |
-| DashScope | Qwen3, `qwen-plus`, `qwen-flash`, `qwen-turbo` | `alibaba.enableThinking: false` | `true` | [Deep thinking](https://help.aliyun.com/zh/model-studio/deep-thinking) |
+| DashScope | Qwen3, Qwen4, `qwen-plus`, `qwen-flash`, `qwen-turbo` | `alibaba.enableThinking: false` | `true` | [Deep thinking](https://help.aliyun.com/zh/model-studio/deep-thinking) |
 | Ollama | all | `ollama.reasoningEffort: "none"` | `"medium"` | [OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility) |
 | OpenRouter | models that always reason (`o*`, `gpt-5`, `gpt-oss`, `grok-4`, Claude Opus 5, Gemini 2.5 Pro and 3) | `openrouter.reasoning: { effort: "low" }` | `{ enabled: true }` | [Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) |
 | | all others (ignored by models without reasoning) | `{ enabled: false }` | `{ enabled: true }` | same |
@@ -267,14 +267,14 @@ Image translation ([settings.md](settings.md#image-translation)) needs a model t
 | OpenRouter | `openai/gpt-6-luna` | yes | the default |
 | Volcengine Doubao | `doubao-seed-2-0-mini-260428` | yes | the default |
 | Zhipu GLM | `glm-4.7-flash` | no | `glm-4.6v-flash` (free) |
-| DashScope (Qwen) | `qwen-plus` | unknown | `qwen3-vl-plus` |
-| SiliconFlow | `Qwen/Qwen2.5-7B-Instruct` | no | `Qwen/Qwen2.5-VL-72B-Instruct` |
+| DashScope (Qwen) | `qwen3.7-plus` | yes | the default |
+| SiliconFlow | `Qwen/Qwen2.5-7B-Instruct` | no | `Qwen/Qwen3-VL-32B-Instruct` |
 | Moonshot / Kimi | `kimi-k3.1-pro` | yes | the default |
 | Ollama | `qwen2.5:7b` | no | `qwen3-vl:8b` |
 | Groq | `openai/gpt-oss-120b` | no | `qwen/qwen3.8-27b` (at most 3 images per request) |
 | Cerebras | `gpt-oss-120b` | no | `qwen-3.8-27b` |
 | Fireworks AI | `accounts/fireworks/models/glm-5p3-flash` | yes | the default |
-| Together AI | `Qwen/Qwen3.8-Flash` | unknown | `Qwen/Qwen3.5-9B` |
+| Together AI | `deepseek-ai/DeepSeek-V4.1-Flash` | yes | the default |
 | DeepInfra | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | no | one you choose |
 | Azure OpenAI, LM Studio, custom | the name of the deployment or model | by the name: `gpt-4o`, `gpt-4.1`, `gpt-5`, `gpt-6`, `claude-`, `gemini-`, `-vl`, `vision`, `llava`, `gemma3` and similar names read images | one you choose |
 

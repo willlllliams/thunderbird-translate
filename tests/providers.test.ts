@@ -7,6 +7,7 @@ import { BatchParseError } from "../src/background/translators/common"
 import { getPreset, PROVIDER_PRESETS } from "../src/shared/providers"
 import { createDefaultSettings, DEFAULT_DEEPL, resolveProvider, resolveProviderConfig } from "../src/shared/settings"
 import { ENGLISH } from "../src/shared/i18n"
+import { SUGGESTED_VISION_MODELS } from "../src/shared/vision"
 import { anthropicMessage, chatCompletion, jsonResponse, useFakeTimers } from "./helpers"
 
 const LLM_PRESETS = PROVIDER_PRESETS.filter((p) => p.kind === "llm")
@@ -88,18 +89,29 @@ describe("provider presets", () => {
     ["togetherai", "meta-llama/Llama-3.3-70B-Instruct-Turbo", "2026-10-22", "https://docs.together.ai/docs/deprecations"],
     ["togetherai", "Qwen/Qwen2.5-72B-Instruct-Turbo", "2026-02-06", "https://docs.together.ai/docs/deprecations"],
     ["togetherai", "deepseek-ai/DeepSeek-V3", "2026-05-14", "https://docs.together.ai/docs/deprecations"],
+    ["togetherai", "openai/gpt-oss-120b", "2026-12-09", "https://docs.together.ai/docs/deprecations"],
+    ["togetherai", "Qwen/Qwen3.8-Flash", "2027-01-04", "https://docs.together.ai/docs/deprecations"],
     ["fireworks", "accounts/fireworks/models/llama-v3p3-70b-instruct", "2026-05-14", "https://docs.fireworks.ai/updates/changelog"],
     ["dashscope", "qwen-turbo", "2026-10-10", "https://help.aliyun.com/zh/model-studio/model-depreciation"],
+    ["dashscope", "qwen-plus", "2027-03-01", "https://help.aliyun.com/zh/model-studio/model-depreciation"],
+    ["dashscope", "qwen-flash", "2027-03-01", "https://help.aliyun.com/zh/model-studio/model-depreciation"],
+    ["dashscope", "qwen-max", "2027-03-01", "https://help.aliyun.com/zh/model-studio/model-depreciation"],
+    ["dashscope", "qwen3-vl-plus", "2027-03-01", "https://help.aliyun.com/zh/model-studio/model-depreciation"],
+    ["mistral", "mistral-medium-latest", "2027-04-30", "https://docs.mistral.ai/getting-started/models/models_overview/"],
+    ["siliconflow", "Qwen/Qwen2.5-VL-72B-Instruct", "2026-04-29", "https://api-docs.siliconflow.cn/docs/release-notes/overview"],
+    ["siliconflow", "deepseek-ai/DeepSeek-V3", "2027-01-08", "https://api-docs.siliconflow.cn/docs/release-notes/overview"],
     ["siliconflow", "THUDM/glm-4-9b-chat", "2026-03-17", "https://api-docs.siliconflow.cn/docs/release-notes/overview"],
   ]
 
   it("P1–P5: suggests no model that stops answering within 90 days of the release, and no listed model as default", () => {
-    const release = new Date("2026-11-04")
+    const release = new Date("2026-12-24")
     const limit = new Date(release.getTime() + 90 * 86_400_000).toISOString().slice(0, 10)
     for (const preset of LLM_PRESETS) {
       const retired = RETIRED.filter(([id]) => id === preset.id)
       expect([preset.id, retired.filter(([, model]) => model === preset.defaultModel)]).toEqual([preset.id, []])
       expect([preset.id, retired.filter(([, model, shutdown]) => preset.models.includes(model) && shutdown < limit)]).toEqual([preset.id, []])
+      // Nor as the model for images.
+      expect([preset.id, retired.filter(([, model]) => model === SUGGESTED_VISION_MODELS[preset.id])]).toEqual([preset.id, []])
     }
   })
 
@@ -228,6 +240,9 @@ describe("thinking switch", () => {
     ["moonshot", "kimi-k2-turbo-preview", undefined, undefined],
     ["moonshot", "kimi-k2.6", { moonshotai: { thinking: { type: "disabled" } } }, { moonshotai: { thinking: { type: "enabled" } } }],
     ["dashscope", "qwen-plus", { alibaba: { enableThinking: false } }, { alibaba: { enableThinking: true } }],
+    ["dashscope", "qwen3.7-plus", { alibaba: { enableThinking: false } }, { alibaba: { enableThinking: true } }],
+    ["dashscope", "qwen4-max", { alibaba: { enableThinking: false } }, { alibaba: { enableThinking: true } }],
+    ["togetherai", "deepseek-ai/DeepSeek-V4.1-Flash", { togetherai: { reasoning: { enabled: false } } }, { togetherai: { reasoning: { enabled: true } } }],
     ["ollama", "qwen3:8b", { ollama: { reasoningEffort: "none" } }, { ollama: { reasoningEffort: "medium" } }],
     ["openrouter", "openai/gpt-4.1-mini", { openrouter: { reasoning: { enabled: false } } }, { openrouter: { reasoning: { enabled: true } } }],
     ["openrouter", "openai/gpt-5-mini", { openrouter: { reasoning: { effort: "low" } } }, { openrouter: { reasoning: { enabled: true } } }],

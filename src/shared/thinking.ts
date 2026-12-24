@@ -148,7 +148,7 @@ const CONTROLS: Record<string, ThinkingControl> = {
   },
   dashscope: {
     namespace: "alibaba",
-    rules: [{ models: /qwen3|qwen-plus|qwen-flash|qwen-turbo/, off: { enableThinking: false }, on: { enableThinking: true } }],
+    rules: [{ models: /qwen[34]|qwen-plus|qwen-flash|qwen-turbo/, off: { enableThinking: false }, on: { enableThinking: true } }],
   },
   ollama: {
     namespace: "ollama",

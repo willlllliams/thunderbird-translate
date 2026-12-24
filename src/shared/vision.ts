@@ -44,8 +44,9 @@ const BY_SERVICE: Record<string, VisionRule[]> = {
   ],
   togetherai: [
     { models: /^openai\/gpt-oss/, vision: "no" },
-    { models: /^Qwen\/Qwen3\.5-9B$/, vision: "yes" },
+    { models: /^Qwen\/Qwen3\.5-9B$|^deepseek-ai\/DeepSeek-V4\.1-Flash/, vision: "yes" },
   ],
+  dashscope: [{ models: /^qwen(?:3\.7-plus|4-max)/, vision: "yes" }],
   fireworks: [{ models: /\/glm-5p3-flash$/, vision: "yes" }],
   deepinfra: [{ models: /Llama-3\.3-70B-Instruct-Turbo$|Qwen2\.5-72B-Instruct$|DeepSeek-V3$/, vision: "no" }],
   cerebras: [
@@ -57,8 +58,8 @@ const BY_SERVICE: Record<string, VisionRule[]> = {
 /** A model that reads images, for the services whose default model does not or may not. */
 export const SUGGESTED_VISION_MODELS: Record<string, string> = {
   zhipu: "glm-4.6v-flash",
-  dashscope: "qwen3-vl-plus",
-  siliconflow: "Qwen/Qwen2.5-VL-72B-Instruct",
+  dashscope: "qwen3.7-plus",
+  siliconflow: "Qwen/Qwen3-VL-32B-Instruct",
   moonshot: "kimi-k3",
   ollama: "qwen3-vl:8b",
   groq: "qwen/qwen3.8-27b",
