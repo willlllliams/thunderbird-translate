@@ -90,7 +90,7 @@ jobs:
       fail-fast: false
       matrix:
         # 128 and 140: older ESR still in use; 153: current ESR; 157: latest release.
-        thunderbird: [128.14.0esr, 140.17.0esr, 153.4.0esr, 157.0.1]
+        thunderbird: [128.14.0esr, 140.17.0esr, 153.9.0esr, 162.0]
     name: e2e (Thunderbird ${{ matrix.thunderbird }})
     steps:
       - uses: actions/checkout@v5

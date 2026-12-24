@@ -61,7 +61,7 @@ const runCommand = (command: string, tab?: browser.tabs.Tab) => commandRunner(co
 const settings = createSettingsState({
   storage,
   // Test build (npm run e2e): settings and dictionary pack of the local mock server, before anything is translated.
-  beforeRead: beforeSettingsRead && (() => beforeSettingsRead!({ storage, dictionary, runCommand, tabs })),
+  beforeRead: beforeSettingsRead && (() => beforeSettingsRead!({ storage, dictionary, runCommand, tabs: () => tabs })),
   onAdopt: (s) => {
     cache.configure(s.cache.enabled, s.cache.maxEntries)
     // The AI SDK is a chunk of its own (scripts/build.mjs), loaded once the AI tier is in use; a failure shows with the first AI request.

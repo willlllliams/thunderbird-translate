@@ -2,6 +2,7 @@
 import { IDBFactory } from "fake-indexeddb"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CACHE_STORAGE_KEY } from "../src/background/cache"
+import type { BackgroundHookDeps } from "../src/hooks/background"
 import { installPack } from "../src/offline/dictionary/download"
 import { DictionaryStore } from "../src/offline/dictionary/store"
 import { createMailContext } from "../src/shared/mail-context"
@@ -15,6 +16,7 @@ beforeEach(() => useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   vi.doUnmock("../src/offline/bergamot")
+  vi.doUnmock("../src/hooks/background")
   vi.resetModules()
 })
 
@@ -36,6 +38,17 @@ const stored = (s: Settings) => ({ [SETTINGS_KEY]: structuredClone(s) })
 const allowed = () => Object.assign(createDefaultSettings(), { onlineConsent: ["google-free"] })
 const settingsWrites = (bg: Awaited<ReturnType<typeof start>>) => bg.api.storage.local.set.mock.calls.filter(([v]) => SETTINGS_KEY in v)
 const request = (text: string): TranslateRequest => ({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] })
+
+describe("hook of the e2e build", () => {
+  it("runs before the settings are read and reaches the tabs, which are created after it was called", async () => {
+    const beforeSettingsRead = vi.fn(async (_deps: BackgroundHookDeps) => {})
+    vi.doMock("../src/hooks/background", () => ({ beforeSettingsRead }))
+    const bg = await start()
+    expect(beforeSettingsRead).toHaveBeenCalledTimes(1)
+    expect(beforeSettingsRead.mock.invocationCallOrder[0]).toBeLessThan(bg.api.storage.local.get.mock.invocationCallOrder[0])
+    expect(beforeSettingsRead.mock.calls[0][0].tabs().stateOf(1)).toEqual(IDLE_TAB_STATE)
+  })
+})
 
 describe("settings", () => {
   it("stores the settings of a fresh installation", async () => {

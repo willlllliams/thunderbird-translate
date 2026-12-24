@@ -145,7 +145,7 @@ Environment variables:
 
 To run it locally, install Thunderbird 128 or later and run `THUNDERBIRD_BIN=/path/to/thunderbird npm run e2e`. The exit code is 1 on any failure.
 
-In CI the job `e2e` of `.github/workflows/release.yml` runs the same command on Ubuntu against four Thunderbird versions: 128.14.0esr and 140.17.0esr (older ESR still in use), 153.4.0esr (current ESR) and 157.0.1 (latest release). It downloads each version from `ftp.mozilla.org` and installs the libraries Thunderbird needs.
+In CI the job `e2e` of `.github/workflows/release.yml` runs the same command on Ubuntu against four Thunderbird versions: 128.14.0esr and 140.17.0esr (older ESR still in use), 153.9.0esr (current ESR) and 162.0 (latest release). It downloads each version from `ftp.mozilla.org` and installs the libraries Thunderbird needs.
 
 ## Project structure
 

@@ -12,8 +12,8 @@ export interface BackgroundHookDeps {
   dictionary: DictionaryManager
   /** Runs a keyboard command as if it was pressed in `tab`. */
   runCommand: (command: string, tab?: browser.tabs.Tab) => Promise<void>
-  /** The tabs: the probe answers the consent questions in place of the popup, which names the question it shows. */
-  tabs: Pick<TabRegistry, "stateOf" | "answerConsent">
+  /** The tabs, which do not exist yet when the hook is called: the probe answers the consent questions in place of the popup, which names the question it shows. */
+  tabs: () => Pick<TabRegistry, "stateOf" | "answerConsent">
 }
 
 /**
