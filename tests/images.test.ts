@@ -11,7 +11,7 @@ import { HeldImages } from "../src/background/remote-images"
 import { browserCodec, encodeAttempts, type ImageDeps, ImageService, readImageAnswer } from "../src/background/images"
 import { dataBytes, imageSize, isAnimated, sniffImageType } from "../src/background/image-format"
 import { createHandlers } from "../src/background/router"
-import { displayedMessageId, messagePart } from "../src/background/displayed"
+import { displayedMessage, messagePart } from "../src/background/displayed"
 import { createTabRegistry } from "../src/background/tabs"
 import { type ImageAnswer, type ImageInput, llmReadImage } from "../src/background/translators/llm"
 import type { LlmCallOptions } from "../src/background/translators/llm"
@@ -201,6 +201,9 @@ function fakeCodec(size = { width: 400, height: 200 }, bytes: (width: number, qu
   return codec
 }
 
+/** The message the tab shows, as messageDisplay gives it (displayed.ts). */
+const shownMessage = (id: number, headerMessageId = `${id}@example.com`) => ({ id, headerMessageId })
+
 /** The image service over `settings`, a message whose part "1.2" is `file`, and a model that answers `answer`. */
 function service({ settings = settingsWithImages(), file = new File([png()], "chart.png", { type: "image/png" }), answer = async () => ({ text: TABLE, usage: { input: 1036, output: 80 }, truncated: false }), codec = fakeCodec(), deps = {} }: { settings?: Settings; file?: File; answer?: (image: ImageInput, text: string, opts: LlmCallOptions) => Promise<ImageAnswer>; codec?: ReturnType<typeof fakeCodec>; deps?: Partial<ImageDeps> } = {}) {
   const cache = new PersistentCache(memoryStorage(), 100, 10)
@@ -208,7 +211,7 @@ function service({ settings = settingsWithImages(), file = new File([png()], "ch
   const part = vi.fn(async (_message: number, _part: string) => file)
   const recordConsent = vi.fn(async (ids: string[]) => void (settings.imageConsent = [...settings.imageConsent, ...allowed(settings, ...ids)]))
   const glossary = vi.fn(async (_context: string) => [{ source: "Umsatz", target: "Revenue" }])
-  const images = new ImageService({ getSettings: () => settings, cache, read, displayed: async () => 42, part, recordConsent, glossary, codec, sleep: async () => {}, ...deps })
+  const images = new ImageService({ getSettings: () => settings, cache, read, displayed: async () => shownMessage(42), part, recordConsent, glossary, codec, sleep: async () => {}, ...deps })
   const ask = (over: Partial<ImageRequest> = {}, session = "s1") => images.request(session, 3, { source: { part: "1.2" }, width: 400, height: 200, index: 1, action: "translate", round: 1, ...over })
   return { images, settings, cache, read, part, codec, recordConsent, glossary, ask }
 }
@@ -713,7 +716,7 @@ describe("the session of a content script", () => {
 
   it("M3: reads the parts of the message it was opened for only, while the tab shows it, and only under the name of their address", async () => {
     let shown = 42
-    const s = service({ deps: { displayed: async () => shown } })
+    const s = service({ deps: { displayed: async () => shownMessage(shown) } })
     s.images.open("s1", 3)
     shown = 43
     expect(await s.ask()).toEqual({ status: "skipped", reason: ENGLISH.t("imageUnreadable") })
@@ -922,11 +925,12 @@ describe("the Port and the other requests", () => {
 
   it("reads the id of the displayed message and a part of it through the mail APIs", async () => {
     const file = new File(["x"], "a.png", { type: "image/png" })
-    const getDisplayedMessage = vi.fn(async (tabId: number) => (tabId === 1 ? { id: 42 } : null))
+    const getDisplayedMessage = vi.fn(async (tabId: number) => [null, { id: 42, headerMessageId: "a@example.com" }, { id: 7 }][tabId] ?? null)
     const getAttachmentFile = vi.fn(async () => file)
     vi.stubGlobal("browser", { messageDisplay: { getDisplayedMessage }, messages: { getAttachmentFile } })
-    expect(await displayedMessageId(1)).toBe(42)
-    expect(await displayedMessageId(2)).toBeNull()
+    expect(await displayedMessage(1)).toEqual({ id: 42, headerMessageId: "a@example.com" })
+    expect(await displayedMessage(2)).toEqual({ id: 7, headerMessageId: "" })
+    expect(await displayedMessage(3)).toBeNull()
     expect(await messagePart(42, "1.2")).toBe(file)
     expect(getAttachmentFile).toHaveBeenCalledWith(42, "1.2")
   })
@@ -1036,7 +1040,7 @@ describe("a remote image", () => {
     expect(await other.askRemote(URL_A, { action: "peek" })).toEqual(unreadable)
     expect(other.remoteFetch).not.toHaveBeenCalled()
     let shown = 42
-    const moved = remote({ deps: { displayed: async () => shown } })
+    const moved = remote({ deps: { displayed: async () => shownMessage(shown) } })
     moved.images.open("s1", 3)
     shown = 43
     expect(await moved.askRemote(URL_A, { action: "peek" })).toEqual(unreadable)
@@ -1116,12 +1120,28 @@ describe("a remote image", () => {
     expect(await peek(URL_A, { round: 3, fresh: true })).toEqual({ status: "ready" })
     expect(await peek(URL_A, { round: 3 })).toEqual({ status: "ready" })
     bytes = png(6000)
-    const other = remote({ mode: "ask", deps: { displayed: async () => 43 } })
+    const other = remote({ mode: "ask", deps: { displayed: async () => shownMessage(43) } })
     expect(await other.askRemote(URL_A, { action: "peek" })).toEqual({ status: "ready" })
     // A message that is gone has no result either.
     const gone = remote({ mode: "ask", deps: { displayed: async () => null } })
     expect(await gone.askRemote(URL_A, { action: "peek" })).toEqual({ status: "ready" })
     expect([other.remoteFetch.mock.calls.length, gone.remoteFetch.mock.calls.length]).toEqual([0, 0])
+  })
+
+  it("B2: in mode ask finds the result at the address by the Message-ID, which stays when Thunderbird restarts; a message without one keeps nothing", async () => {
+    let shown = shownMessage(42)
+    const s = remote({ mode: "ask", deps: { displayed: async () => shown } })
+    expect((await s.askRemote(URL_A)).status).toBe("done")
+    // After a restart the message has another id.
+    shown = shownMessage(97, shown.headerMessageId)
+    s.images.open("s2", 3)
+    const peek = (session: string) => s.images.request(session, 3, { source: { url: URL_A }, width: 400, height: 200, index: 1, action: "peek", round: 1 })
+    expect(await peek("s2")).toMatchObject({ status: "done", cached: true })
+    const bare = remote({ mode: "ask", deps: { displayed: async () => shownMessage(42, "") } })
+    expect((await bare.askRemote(URL_A)).status).toBe("done")
+    bare.images.open("s2", 3)
+    expect(await bare.images.request("s2", 3, { source: { url: URL_A }, width: 400, height: 200, index: 1, action: "peek", round: 1 })).toEqual({ status: "ready" })
+    expect(s.remoteFetch).toHaveBeenCalledTimes(1)
   })
 
   it("IM1: after the server answered with other bytes the next request reads the image anew; a request that failed is tried again with the bytes kept", async () => {

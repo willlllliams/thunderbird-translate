@@ -48,10 +48,11 @@ import { getLanguage } from "../shared/languages"
 import type { ImageRequest, ImageResponse } from "../shared/messages"
 import { promptText } from "../shared/prompts"
 import { getPreset, providerDisplayName } from "../shared/providers"
-import { allowsRequest, asVisionProvider, consentKey, hostOf, imageGlossary, imageStatus, type ImageSettings, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, resolveVisionProvider, type Settings } from "../shared/settings"
+import { allowsRequest, asVisionProvider, consentKey, hostOf, imageGlossary, imageResultInputs, imageStatus, type ImageSettings, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, type Settings } from "../shared/settings"
 import { outputLimit } from "../shared/thinking"
-import { imageDetailOptions, uploadFormat } from "../shared/vision"
+import { imageDetailOptions } from "../shared/vision"
 import { cacheKey, LruCache, type PersistentCache } from "./cache"
+import type { DisplayedMessage } from "./displayed"
 import { buildImageSystem, buildImageUserText, imageOutputTokens } from "../shared/image-prompt"
 import { RequestQueue } from "./queue/request-queue"
 import { LAZY_LLM } from "./translators/lazy-llm"
@@ -174,7 +175,7 @@ const newLedger = (): Ledger => ({ uploads: 0, bytes: 0, running: new Map() })
  */
 interface Session {
   tabId: number
-  message: Promise<number | null>
+  message: Promise<DisplayedMessage | null>
   consent: Promise<void>
   allowed: Set<string>
   round: number
@@ -214,8 +215,8 @@ export interface ImageDeps {
   fetchFn?: typeof fetch
   /** Reads an image with the AI SDK (translators/llm.ts); by default the SDK loaded on first use. */
   read?: (image: ImageInput, text: string, opts: LlmCallOptions) => Promise<ImageAnswer>
-  /** The id of the message displayed in a tab; null without one. */
-  displayed: (tabId: number) => Promise<number | null>
+  /** The message displayed in a tab; null without one. */
+  displayed: (tabId: number) => Promise<DisplayedMessage | null>
   /** A part of a message (messages.getAttachmentFile()). */
   part: (messageId: number, partName: string) => Promise<File>
   /** The addresses of the images of the HTML of a message (remote-images.ts); without it no remote image is read. */
@@ -375,9 +376,9 @@ export class ImageService {
   private async bytesOf(session: Session, req: ImageRequest, signal: AbortSignal): Promise<{ bytes: Uint8Array; type: string } | "large" | null> {
     if ("data" in req.source) return dataBytes(req.source.data)
     const message = await session.message
-    if (message === null || (await this.deps.displayed(session.tabId)) !== message) return null
-    if ("url" in req.source) return session.remote.bytes(message, req.source.url, signal)
-    const file = await this.deps.part(message, req.source.part)
+    if (message === null || (await this.deps.displayed(session.tabId))?.id !== message.id) return null
+    if ("url" in req.source) return session.remote.bytes(message.id, req.source.url, signal)
+    const file = await this.deps.part(message.id, req.source.part)
     // The part number of the address must name an image part of the message, the one the address names.
     if (!file.type.startsWith("image/")) return null
     const name = partFileName(file)
@@ -460,9 +461,12 @@ export class ImageService {
     return cacheKey(`image:${plan.id}`, plan.provider.model, `auto>${plan.settings.targetLang}`, sha, plan.variant)
   }
 
-  /** The entry of the cache that ties a remote image of message `message` to the SHA-256 of the bytes translated last at its address. */
-  private remoteIndex(message: number, url: string): string {
-    return cacheKey("image-remote", "", String(message), url)
+  /**
+   * The entry of the cache that ties a remote image of `message` to the SHA-256 of the bytes translated last at its
+   * address: by the Message-ID, which stays when Thunderbird restarts or the message moves; null for a message without one.
+   */
+  private remoteIndex(message: DisplayedMessage | null, url: string): string | null {
+    return message?.headerMessageId ? cacheKey("image-remote", "", "", `${message.headerMessageId}\n${url}`) : null
   }
 
   /** An image request of the content script `sessionId` in tab `tabId`. */
@@ -501,16 +505,11 @@ export class ImageService {
 
   /** What the result of an image depends on besides its bytes: the service, the prompts, the upload, the glossary of the message. */
   private plan(settings: Settings, id: string, req: ImageRequest): Plan {
-    const s = settings.image
-    const provider = resolveVisionProvider(settings, id)
+    const { provider, systemPrompt, format, parts } = imageResultInputs(settings, id)
     const service = providerDisplayName(getPreset(id)!, this.i18n)
-    const systemPrompt = buildImageSystem(promptText(settings.prompts, "image"), getLanguage(settings.targetLang).english, s)
-    const format = uploadFormat(id, `image/${s.format}`)
     // The glossary holds words of the message text: only for a service the user allowed to receive that text.
     const context = req.context && imageGlossary(settings, id) ? req.context : ""
-    // The output rules are part of the system prompt.
-    const variant = hashText([provider.baseURL, systemPrompt, s.maxLongEdge, format, s.quality, s.detail, s.maxOutputTokens, provider.temperature, context].join("\n"))
-    return { settings, id, provider, service, systemPrompt, format, context, variant }
+    return { settings, id, provider, service, systemPrompt, format, context, variant: hashText([...parts, context].join("\n")) }
   }
 
   /** The bytes of the image read once per session, and the filters on them; a skipped answer for an image they leave out. */
@@ -532,8 +531,8 @@ export class ImageService {
    * at its address in this message, when the cache still holds both; "ready" otherwise.
    */
   private async peekRemote(session: Session, url: string, req: ImageRequest, plan: Plan): Promise<ImageResponse> {
-    const message = await session.message
-    const sha = message === null ? undefined : await this.deps.cache.get(this.remoteIndex(message, url))
+    const index = this.remoteIndex(await session.message, url)
+    const sha = index === null ? undefined : await this.deps.cache.get(index)
     return sha === undefined ? { status: "ready" } : this.peeked(req, plan, sha)
   }
 
@@ -584,8 +583,8 @@ export class ImageService {
   private async settled(session: Session, req: ImageRequest, sha: string): Promise<void> {
     if (!("url" in req.source)) return
     session.remote.release(req.source.url)
-    const message = await session.message
-    if (message !== null) await this.deps.cache.set(this.remoteIndex(message, req.source.url), sha)
+    const index = this.remoteIndex(await session.message, req.source.url)
+    if (index !== null) await this.deps.cache.set(index, sha)
   }
 
   /** An answer of the model, or a cached one, as the content script gets it; usage only for an answer that just came. */

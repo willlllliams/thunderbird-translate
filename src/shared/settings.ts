@@ -1,7 +1,8 @@
 import { LocalizedError } from "./errors"
 import { hashText } from "./hash"
 import { patternHost, providerOrigin } from "./hosts"
-import { appLang, LANGUAGES, languageTag } from "./languages"
+import { buildImageSystem } from "./image-prompt"
+import { appLang, getLanguage, LANGUAGES, languageTag } from "./languages"
 import { normalizeUiLanguageSetting, type UiLanguageSetting } from "./locales"
 import { offlineServiceOf } from "./offline-needs"
 import { DEFAULT_PROMPTS, PROMPT_NAMES, type PromptKind, type PromptName, promptText, REPLACED_PROMPTS } from "./prompts"
@@ -743,6 +744,20 @@ export const asVisionProvider = (provider: ResolvedProvider, model: string): Res
 /** The service `id` as image requests use it, with the image model of the settings. */
 export const resolveVisionProvider = (settings: Settings, id: string): ResolvedProvider => asVisionProvider(resolveProvider(settings, id), settings.image.model)
 
+/**
+ * What the result of an image read by the service `id` depends on besides its bytes and the glossary of its message:
+ * the service as image requests use it, the system prompt with the rules of the output, the upload format, and in
+ * `parts` all of them that shape the answer. The cache key of a result (background/images.ts) and the signature the
+ * content script compares are made of these parts.
+ */
+export function imageResultInputs(settings: Settings, id: string) {
+  const s = settings.image
+  const provider = resolveVisionProvider(settings, id)
+  const systemPrompt = buildImageSystem(promptText(settings.prompts, "image"), getLanguage(settings.targetLang).english, s)
+  const format = uploadFormat(id, `image/${s.format}`)
+  return { provider, systemPrompt, format, parts: [provider.baseURL, systemPrompt, s.maxLongEdge, format, s.quality, s.detail, s.maxOutputTokens, provider.temperature] }
+}
+
 /** Whether the images of a message are translated, and by which service and model. */
 export interface ImageStatus {
   /** The vision service; null without an AI service. */
@@ -839,9 +854,10 @@ export interface PublicImageSettings {
 function publicImageSettings(settings: Settings, hostAccess: number): PublicImageSettings {
   const status = imageStatus(settings)
   const s = settings.image
-  const format = status.id ? uploadFormat(status.id, `image/${s.format}`) : "image/jpeg"
-  const provider = status.id ? resolveVisionProvider(settings, status.id) : null
-  const parts = [status.id, status.model, provider?.baseURL, promptText(settings.prompts, "image"), settings.targetLang, s.output, s.noText, s.showSource, s.useContext, s.maxLongEdge, format, s.quality, s.detail, s.minKB, s.animated, s.maxImageKB, s.maxMessageMB, s.maxOutputTokens]
+  const inputs = status.id ? imageResultInputs(settings, status.id) : null
+  const format = inputs?.format ?? "image/jpeg"
+  // A custom image prompt without {{to}} leaves the target language out of the system prompt.
+  const parts = [status.id, status.model, ...(inputs?.parts ?? []), settings.targetLang, s.showSource, s.useContext, s.minKB, s.animated, s.maxImageKB, s.maxMessageMB]
   return {
     mode: status.active ? s.mode : "off",
     sources: { ...s.sources },

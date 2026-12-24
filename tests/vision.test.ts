@@ -369,6 +369,7 @@ describe("image settings", () => {
       (x: Settings) => (x.prompts.image = "Read {{to}}."),
       (x: Settings) => (x.targetLang = "ja"),
       (x: Settings) => (x.providers.openai.baseURL = "https://proxy.example/v1"),
+      (x: Settings) => (x.providers.openai.temperature = 0.2),
     ]) {
       const t = structuredClone(s)
       change(t)

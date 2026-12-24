@@ -7,6 +7,8 @@
 /** A message as the messages API describes it (MessageHeader): the fields the extension reads. */
 export interface MessageHeader {
   id: number
+  /** The Message-ID header without its angle brackets; may be missing or empty. */
+  headerMessageId?: string
   subject: string
   author: string
   /** A Date in the background script; a structured clone of it elsewhere. */

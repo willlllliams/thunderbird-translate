@@ -20,7 +20,7 @@ import { createLocaleTables } from "./locale-tables"
 import { createOfflineStatus } from "./offline-status"
 import { createDispatch, createHandlers } from "./router"
 import { createSettingsState } from "./settings-state"
-import { displayedHeader, displayedMessageId, messageImageAddresses, messagePart } from "./displayed"
+import { displayedHeader, displayedMessage, messageImageAddresses, messagePart } from "./displayed"
 import { ImageService } from "./images"
 import { offerRemoteAccess } from "./remote-images"
 import { openOptionsAt } from "../shared/options-tab"
@@ -103,7 +103,7 @@ const openPopup = (windowId: number | undefined) => ext.messageDisplayAction.ope
 const images = new ImageService({
   getSettings: () => settings.current(),
   cache,
-  displayed: displayedMessageId,
+  displayed: displayedMessage,
   part: messagePart,
   imageUrls: messageImageAddresses,
   // Test build (npm run e2e): the remote images of the local mock server; any other build reads public hosts only.

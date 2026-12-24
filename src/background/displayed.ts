@@ -31,9 +31,16 @@ export async function displayedHeader(tabId: number): Promise<MailHeader | null>
   return { author: message.author, date: Number.isNaN(date.getTime()) ? "" : localIso(date), subject: message.subject }
 }
 
-/** The id of the message on screen in `tabId`; null without a message. */
-export async function displayedMessageId(tabId: number): Promise<number | null> {
-  return (await browser.messageDisplay.getDisplayedMessage(tabId))?.id ?? null
+/** A message on screen: its id, valid while Thunderbird runs, and its Message-ID header, "" for a message without one. */
+export interface DisplayedMessage {
+  id: number
+  headerMessageId: string
+}
+
+/** The message on screen in `tabId`; null without a message. */
+export async function displayedMessage(tabId: number): Promise<DisplayedMessage | null> {
+  const message = await browser.messageDisplay.getDisplayedMessage(tabId)
+  return message ? { id: message.id, headerMessageId: message.headerMessageId ?? "" } : null
 }
 
 /**

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file, with the date of each version. It lists what users of the extension notice. The record up to 1.12.0 with the internal changes is kept in [docs/archive/CHANGELOG-full.md](docs/archive/CHANGELOG-full.md). Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Image translation
+
+- A new temperature of the service that reads the images translates the images of an open message again, as every other setting of their result already did.
+- In the image mode "Ask", the button under a remote image shows its earlier result also after Thunderbird restarted or the message moved to another folder. The cache notes the image under the Message-ID of the message; before this version it used the number Thunderbird gives a message, which changes at every start.
+- On OpenRouter, the suggested `deepseek/deepseek-v4.1-flash` counts as a model that reads images, and the settings page no longer calls it unknown.
+
+### Settings page
+
+- An error of "Test image" or of the offline lists that has several lines shows them on separate lines.
+
 ## 3.1.2 - 2026-12-24
 
 ### Consent
