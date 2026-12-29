@@ -62,7 +62,7 @@ jobs:
 
       # The build, thunderbird-translate-<version>.xpi, and the source archive.
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: thunderbird-translate-${{ steps.version.outputs.version }}-${{ steps.version.outputs.sha }}
           path: |
@@ -76,7 +76,7 @@ jobs:
         run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" release-notes.md
 
       - name: Upload release notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes-${{ steps.version.outputs.version }}-${{ steps.version.outputs.sha }}
           path: release-notes.md
@@ -128,7 +128,7 @@ jobs:
       # The screenshots the test build took: the message window with its translation, its summary and the text of its images.
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-screenshots-${{ matrix.thunderbird }}
           path: .cache/e2e/screenshots/*.png
@@ -147,13 +147,13 @@ jobs:
       SHA: ${{ needs.build.outputs.sha }}
     steps:
       - name: Download build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: thunderbird-translate-${{ needs.build.outputs.version }}-${{ needs.build.outputs.sha }}
           path: web-ext-artifacts
 
       - name: Download release notes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-notes-${{ needs.build.outputs.version }}-${{ needs.build.outputs.sha }}
           path: release-notes

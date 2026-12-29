@@ -116,7 +116,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           du -sh "$RUNNER_TEMP/dict-cache" "$RUNNER_TEMP/dicts"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dicts
           path: ${{ runner.temp }}/dicts
@@ -130,7 +130,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dicts
           path: ${{ runner.temp }}/dicts
