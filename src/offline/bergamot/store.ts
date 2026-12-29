@@ -8,7 +8,7 @@
  *   hashes it uses; removing a pair deletes files no other pair lists.
  * - meta:  { key, value } entries, e.g. the model list from Remote Settings.
  *
- * A failure of the database fails with the localized error bergamotStorageFailed and the cause as its detail.
+ * A failed read or write of pairs and files fails with the localized error bergamotStorageFailed and the cause as its detail.
  */
 
 import { idbCommit, idbRequest, lazyDatabase } from "../../shared/idb"
@@ -46,6 +46,12 @@ export interface StoredFile {
   hash: string
   /** zstd-compressed bytes as downloaded. */
   bytes: ArrayBuffer
+}
+
+/** Deletes the files of `pair` that none of the pairs `left` lists. */
+function deleteUnused(files: IDBObjectStore, pair: StoredPair, left: StoredPair[]): void {
+  const used = new Set(left.flatMap((p) => p.files.map((f) => f.hash)))
+  for (const f of pair.files) if (!used.has(f.hash)) files.delete(f.hash)
 }
 
 export class BergamotStore {
@@ -101,13 +107,9 @@ export class BergamotStore {
       // Requests are issued from promise continuations of earlier requests, so the transaction stays active.
       const all = await idbRequest(pairs.getAll() as IDBRequest<StoredPair[]>)
       const previous = all.find((p) => p.key === pair.key)
-      const others = all.filter((p) => p.key !== pair.key)
       for (const f of files) fileStore.put(f)
       pairs.put(pair)
-      if (previous) {
-        const keep = new Set([...others, pair].flatMap((p) => p.files.map((f) => f.hash)))
-        for (const f of previous.files) if (!keep.has(f.hash)) fileStore.delete(f.hash)
-      }
+      if (previous) deleteUnused(fileStore, previous, [...all.filter((p) => p !== previous), pair])
       await idbCommit(tx)
     })
   }
@@ -125,9 +127,8 @@ export class BergamotStore {
         await idbCommit(tx)
         return false
       }
-      const keep = new Set(all.filter((p) => p.key !== key).flatMap((p) => p.files.map((f) => f.hash)))
       pairs.delete(key)
-      for (const f of target.files) if (!keep.has(f.hash)) fileStore.delete(f.hash)
+      deleteUnused(fileStore, target, all.filter((p) => p !== target))
       await idbCommit(tx)
       return true
     })

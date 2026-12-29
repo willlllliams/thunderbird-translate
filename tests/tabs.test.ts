@@ -1,13 +1,13 @@
 /** The content scripts connected to the background script, by tab (background/tabs.ts): ports, tab states, badges, messages. */
 import { describe, expect, it, vi } from "vitest"
-import { createTabRegistry } from "../src/background/tabs"
 import { createMailContext } from "../src/shared/mail-context"
 import { IDLE_TAB_STATE, type TranslateRequest, type TranslateResponse } from "../src/shared/messages"
 import type { Tier } from "../src/shared/providers"
 import { createDefaultSettings, toPublicSettings } from "../src/shared/settings"
 import type { SummaryResponse } from "../src/shared/summary"
-import { backgroundPort, stubBrowser } from "./fixtures/browser"
+import { stubBrowser } from "./fixtures/browser"
 import { localeText } from "./fixtures/locales"
+import { connectPort, tabRegistry } from "./fixtures/tabs"
 import { nextTask, until } from "./helpers"
 
 const request = (text: string): TranslateRequest => ({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] })
@@ -22,13 +22,9 @@ function registry({
   const setContext = vi.fn()
   const translateFn = vi.fn(translate ?? (async (req: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void) => onTier("machine", { ok: true, text: `G(${req.text})` })))
   const summarize = vi.fn(async (text: string, tabId: number, fresh: boolean): Promise<SummaryResponse> => ({ ok: true, service: "AI", summary: null, raw: `${text}|${tabId}|${fresh}` }))
-  const tabs = createTabRegistry({ ready: () => ready, publicSettings: () => settings, setContext, translate: translateFn, summarize })
+  const tabs = tabRegistry({ ready: () => ready, publicSettings: () => settings, setContext, translate: translateFn, summarize })
   /** A content script of `tabId` connects; with `url`, a page of that address. */
-  const connect = (tabId: number | undefined, name?: string, url?: string) => {
-    const port = backgroundPort(tabId, name, url)
-    tabs.connect(port as unknown as browser.runtime.Port)
-    return port
-  }
+  const connect = (tabId: number | undefined, name?: string, url?: string) => connectPort(tabs, tabId, name, url)
   return { tabs, connect, setContext, translate: translateFn, summarize, badge: api.messageDisplayAction }
 }
 

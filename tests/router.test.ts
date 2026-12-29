@@ -34,6 +34,7 @@ function router(settings: Settings = createDefaultSettings()) {
       answerConsent: vi.fn(async (_tabId: number, _kind: string, _id: number, _allowed: boolean) => true),
     },
     service: { testProvider: vi.fn(async () => "Hallo"), clearMemory: vi.fn() },
+    images: { test: vi.fn(async () => "42") },
     localeMessages: vi.fn(async () => ({ locale: "de" as const, messages: {} })),
     offlineManager: () => bergamot,
     offlineStatus: vi.fn(async () => ({})),

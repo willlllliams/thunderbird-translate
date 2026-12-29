@@ -23,8 +23,8 @@ import type { TabRegistry } from "./tabs"
 export interface RouterDeps {
   tabs: Pick<TabRegistry, "postToTab" | "stateOf" | "broadcast" | "answerConsent">
   service: Pick<TranslationService, "testProvider" | "clearMemory">
-  /** The test image of the settings page; without it the test fails. */
-  images?: Pick<ImageService, "test">
+  /** The test image of the settings page. */
+  images: Pick<ImageService, "test">
   /** The interface messages of a language for a content script. */
   localeMessages: (setting: unknown) => Promise<LocaleMessages>
   /** The manager of an offline service. */
@@ -50,7 +50,6 @@ export function createHandlers({ tabs, service, images, localeMessages, offlineM
       }
     },
     testVision: async (req) => {
-      if (!images) return { ok: false, error: getI18n().t("errUnknown") }
       try {
         return { ok: true, text: await images.test(req.providerId, req.config, req.model) }
       } catch (error) {

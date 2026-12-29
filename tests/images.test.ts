@@ -12,7 +12,6 @@ import { browserCodec, encodeAttempts, type ImageDeps, ImageService, readImageAn
 import { dataBytes, imageSize, isAnimated, sniffImageType } from "../src/background/image-format"
 import { createHandlers } from "../src/background/router"
 import { displayedMessage, messagePart } from "../src/background/displayed"
-import { createTabRegistry } from "../src/background/tabs"
 import { type ImageAnswer, type ImageInput, llmReadImage } from "../src/background/translators/llm"
 import type { LlmCallOptions } from "../src/background/translators/llm"
 import { ENGLISH } from "../src/shared/i18n"
@@ -20,7 +19,8 @@ import { IMAGE_MAX_BYTES } from "../src/shared/image"
 import { createMailContext } from "../src/shared/mail-context"
 import type { ImageRequest, ImageResponse } from "../src/shared/messages"
 import { createDefaultSettings, defaultImageSettings, resolveProviderConfig, type Settings, toPublicSettings } from "../src/shared/settings"
-import { backgroundPort, stubBrowser } from "./fixtures/browser"
+import { stubBrowser } from "./fixtures/browser"
+import { connectPort, tabRegistry } from "./fixtures/tabs"
 import { allowed, anthropicMessage, chatCompletion, createService, jsonResponse, memoryStorage, nextTask, until } from "./helpers"
 
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0))
@@ -806,16 +806,14 @@ describe("the Port and the other requests", () => {
     const openSession = vi.fn()
     const image = vi.fn(async (session: string, tabId: number, req: ImageRequest): Promise<ImageResponse> => (order.push(`image ${session} ${tabId} ${req.index}`), { status: "ready" }))
     const forgetSession = vi.fn()
-    const tabs = createTabRegistry({ ready: async () => {}, publicSettings: () => toPublicSettings(createDefaultSettings()), setContext: () => {}, translate: async () => {}, summarize: async () => ({ ok: false, error: "" }), openSession, image, forgetSession })
-    const port = backgroundPort(5)
-    tabs.connect(port as unknown as browser.runtime.Port)
+    const tabs = tabRegistry({ openSession, image, forgetSession })
+    const port = connectPort(tabs, 5)
     expect(openSession).toHaveBeenCalledWith("5:1", 5)
     port.send({ type: "image", id: 7, image: { source: { part: "1.2" }, width: 400, height: 200, index: 1, action: "translate", round: 1 } })
     await until(() => expect(port.posted.at(-1)).toEqual({ type: "imageResult", id: 7, result: { status: "ready" } }))
     expect(order).toEqual(["image 5:1 5 1"])
     // A second content script of the tab is a session of its own.
-    const second = backgroundPort(5)
-    tabs.connect(second as unknown as browser.runtime.Port)
+    const second = connectPort(tabs, 5)
     second.send({ type: "image", id: 8, image: { source: { data: "data:image/png;base64,AA==" }, width: 400, height: 200, index: 1, action: "peek", round: 1 } })
     await until(() => expect(second.posted.at(-1)).toMatchObject({ type: "imageResult", id: 8 }))
     expect(image).toHaveBeenLastCalledWith("5:2", 5, expect.objectContaining({ action: "peek" }))
@@ -830,9 +828,8 @@ describe("the Port and the other requests", () => {
     const grantConsent = vi.fn(async (_session: string, _question: unknown) => {})
     const consentAsked = vi.fn()
     const consentOver = vi.fn()
-    const tabs = createTabRegistry({ ready: async () => {}, publicSettings: () => toPublicSettings(createDefaultSettings()), setContext: () => {}, translate: async () => {}, summarize: async () => ({ ok: false, error: "" }), grantConsent, consentAsked, consentOver })
-    const port = backgroundPort(5)
-    tabs.connect(port as unknown as browser.runtime.Port)
+    const tabs = tabRegistry({ grantConsent, consentAsked, consentOver })
+    const port = connectPort(tabs, 5)
     port.send({ type: "consentAsk", question })
     port.send({ type: "consentAsk", question: text })
     expect(consentAsked).toHaveBeenCalledTimes(2)
@@ -874,40 +871,24 @@ describe("the Port and the other requests", () => {
     expect(tabs.stateOf(5).consent).toBeUndefined()
     expect(consentOver).toHaveBeenCalledWith(5)
     // A page of the extension asks nothing, and a question of an unknown kind is dropped.
-    const page = backgroundPort(7, undefined, "moz-extension://test/welcome.html")
-    tabs.connect(page as unknown as browser.runtime.Port)
+    const page = connectPort(tabs, 7, undefined, "moz-extension://test/welcome.html")
     page.send({ type: "consentAsk", question: text })
-    const script = backgroundPort(8)
-    tabs.connect(script as unknown as browser.runtime.Port)
+    const script = connectPort(tabs, 8)
     script.send({ type: "consentAsk", question: { kind: "other" } as never })
     expect([tabs.stateOf(7).consent, tabs.stateOf(8).consent]).toEqual([undefined, undefined])
-    // Without a record, nothing is allowed.
-    const bare = createTabRegistry({ ready: async () => {}, publicSettings: () => toPublicSettings(createDefaultSettings()), setContext: () => {}, translate: async () => {}, summarize: async () => ({ ok: false, error: "" }) })
-    const lone = backgroundPort(9)
-    bare.connect(lone as unknown as browser.runtime.Port)
-    lone.send({ type: "consentAsk", question: text })
-    await bare.answerConsent(9, "text", 1, true)
-    expect(lone.posted.at(-1)).toEqual({ type: "consentAnswer", kind: "text", allowed: false })
   })
 
-  it("answers an image request it cannot serve with an error: a page of the extension, a failing service, no image service", async () => {
+  it("answers an image request it cannot serve with an error: from a page of the extension, or when the service fails", async () => {
     stubBrowser()
     const failing = vi.fn(async (): Promise<ImageResponse> => Promise.reject(new Error("boom")))
-    const deps = { ready: async () => {}, publicSettings: () => toPublicSettings(createDefaultSettings()), setContext: () => {}, translate: async () => {}, summarize: async () => ({ ok: false as const, error: "" }) }
     const request = { type: "image" as const, id: 1, image: { source: { part: "1.2" }, width: 1, height: 1, index: 1, action: "peek" as const, round: 1 } }
-    const tabs = createTabRegistry({ ...deps, image: failing })
-    const page = backgroundPort(5, undefined, "moz-extension://test/welcome.html")
-    tabs.connect(page as unknown as browser.runtime.Port)
+    const tabs = tabRegistry({ image: failing })
+    const page = connectPort(tabs, 5, undefined, "moz-extension://test/welcome.html")
     page.send(request)
-    const script = backgroundPort(6)
-    tabs.connect(script as unknown as browser.runtime.Port)
+    const script = connectPort(tabs, 6)
     script.send(request)
-    const bare = createTabRegistry(deps)
-    const other = backgroundPort(7)
-    bare.connect(other as unknown as browser.runtime.Port)
-    other.send(request)
     const error = { type: "imageResult", id: 1, result: { status: "error", error: ENGLISH.t("errUnknown") } }
-    for (const port of [page, script, other]) await until(() => expect(port.posted.at(-1)).toEqual(error))
+    for (const port of [page, script]) await until(() => expect(port.posted.at(-1)).toEqual(error))
     expect(failing).toHaveBeenCalledTimes(1)
   })
 
@@ -920,7 +901,6 @@ describe("the Port and the other requests", () => {
     expect(test).toHaveBeenCalledWith("openai", req.config, "gpt-4.1")
     test.mockRejectedValueOnce(new Error("The answer does not contain 42"))
     expect(await createHandlers({ ...deps, images: { test } }).testVision(req)).toEqual({ ok: false, error: expect.stringContaining("does not contain 42") })
-    expect(await createHandlers(deps).testVision(req)).toEqual({ ok: false, error: ENGLISH.t("errUnknown") })
   })
 
   it("reads the id of the displayed message and a part of it through the mail APIs", async () => {
@@ -1266,9 +1246,8 @@ describe("the remote images of a tab", () => {
   it("counts the remote images waiting for the access for the popup, and opens it from a click in the message", async () => {
     stubBrowser()
     const remoteAccess = vi.fn()
-    const tabs = createTabRegistry({ ready: async () => {}, publicSettings: () => toPublicSettings(createDefaultSettings()), setContext: () => {}, translate: async () => {}, summarize: async () => ({ ok: false, error: "" }), openSession: () => {}, remoteAccess })
-    const port = backgroundPort(5)
-    tabs.connect(port as unknown as browser.runtime.Port)
+    const tabs = tabRegistry({ remoteAccess })
+    const port = connectPort(tabs, 5)
     expect(tabs.stateOf(5).remoteImages).toBeUndefined()
     port.send({ type: "remoteImages", count: 3 })
     expect(tabs.stateOf(5)).toMatchObject({ connected: true, remoteImages: 3 })
@@ -1278,10 +1257,9 @@ describe("the remote images of a tab", () => {
     port.send({ type: "remoteAccess" })
     expect(remoteAccess).toHaveBeenCalledWith({ id: 5 })
     // The next message of the tab starts without; a page of the extension counts nothing and asks nothing.
-    tabs.connect(backgroundPort(5) as unknown as browser.runtime.Port)
+    connectPort(tabs, 5)
     expect(tabs.stateOf(5).remoteImages).toBeUndefined()
-    const page = backgroundPort(6, undefined, "moz-extension://test/welcome.html")
-    tabs.connect(page as unknown as browser.runtime.Port)
+    const page = connectPort(tabs, 6, undefined, "moz-extension://test/welcome.html")
     page.send({ type: "remoteImages", count: 4 })
     page.send({ type: "remoteAccess" })
     expect(tabs.stateOf(6).remoteImages).toBeUndefined()

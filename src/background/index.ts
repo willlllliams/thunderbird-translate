@@ -149,14 +149,10 @@ const tabs = createTabRegistry({
 async function applyUiLanguage(uiLanguage: string): Promise<void> {
   const i18n = await loadExtensionI18n(uiLanguage)
   if (__DEBUG__) console.info("[thunderbird-translate] interface language", uiLanguage, uiLang, "→", i18n.locale, i18n.t("actionTitle"))
-  try {
-    // Global title of the message header button; the manifest default follows Thunderbird only.
-    // Not awaited: when Thunderbird starts with a message on screen, the call can stay pending
-    // for a long time, and the settings (and with them every translation) must not wait for it.
-    ext.messageDisplayAction.setTitle({ title: i18n.t("actionTitle") }).catch(() => {})
-  } catch {
-    // Not available in this Thunderbird version.
-  }
+  // Global title of the message header button; the manifest default follows Thunderbird only.
+  // Not awaited: when Thunderbird starts with a message on screen, the call can stay pending
+  // for a long time, and the settings (and with them every translation) must not wait for it.
+  ext.messageDisplayAction.setTitle({ title: i18n.t("actionTitle") }).catch(() => {})
   tabs.redrawBadges()
 }
 

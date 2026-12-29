@@ -171,11 +171,6 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
 
   /* ---------- install / remove ---------- */
 
-  /** Download and store a pair. A second request for a running installation is merged by the caller (offline/install-registry.ts), which shares progress and cancellation. */
-  install(src: string, tgt: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<void> {
-    return this.doInstall(normalizeBergamotLang(src), normalizeBergamotLang(tgt), onProgress, signal)
-  }
-
   /** One file; `onProgress` gets the bytes received so far. Fails when nothing arrives for a while, however long the whole download takes. */
   private async download(url: string, name: string, onProgress: (received: number) => void, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
     const request = async (idle: AbortSignal) => {
@@ -192,7 +187,9 @@ export class BergamotManager implements OfflineManager<BergamotPairInfo> {
     }
   }
 
-  private async doInstall(src: string, tgt: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<void> {
+  /** Download and store a pair. A second request for a running installation is merged by the caller (offline/install-registry.ts), which shares progress and cancellation. */
+  async install(from: string, to: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<void> {
+    const [src, tgt] = [normalizeBergamotLang(from), normalizeBergamotLang(to)]
     const key = pairKey(src, tgt)
     const { attachmentsBase, records } = await this.getRecords()
     const pair = selectPairs(records).get(key)

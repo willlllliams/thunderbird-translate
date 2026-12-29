@@ -413,10 +413,11 @@ export class TranslationService {
     await Promise.all(jobs.map(async ([tier, job]) => onTier(tier, await this.settle(job))))
   }
 
-  /** "Clear cache": the summaries and analyses kept in memory go with the stored ones, so the next request asks the service again. */
+  /** "Clear cache": the summaries and analyses kept in memory go with the stored ones, so the next request asks the service again, for both at once where it can. */
   clearMemory(): void {
     this.summaries.clear()
     this.analyses.clear()
+    this.summarized.clear()
   }
 
   /** Translate with an unsaved configuration, bypassing cache and batching. */
@@ -425,8 +426,12 @@ export class TranslationService {
     await this.checkOrigin(provider)
     // DeepL tells the characters used, at no cost.
     if (getPreset(providerId)?.kind === "deepl") {
-      const { used, limit } = await this.queue(provider).run(() => deeplUsage(provider, { fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(provider) }))
-      return (this.i18n).t("testDeeplUsage", [used, limit])
+      try {
+        const { used, limit } = await this.queue(provider).run(() => deeplUsage(provider, { fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(provider) }))
+        return this.i18n.t("testDeeplUsage", [used, limit])
+      } catch (error) {
+        throw new Error(this.errorMessage(error, provider))
+      }
     }
     const sample = "Hello! This is a connection test from Multi Translate for Thunderbird."
     const prompt = promptText(this.deps.getSettings().prompts, "bilingual")

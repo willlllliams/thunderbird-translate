@@ -35,19 +35,19 @@ export interface TabRegistryDeps {
   /** The summary of the message displayed in a tab, of its text; `fresh`: past the cache; `signal` aborts once its Port went away. */
   summarize: (text: string, tabId: number, fresh: boolean, signal: AbortSignal) => Promise<SummaryResponse>
   /** A content script connected in a tab: the session of its images. */
-  openSession?: (session: string, tabId: number) => void
-  /** An image of the message displayed in a tab, for the content script `session`; without it every image request fails. */
-  image?: (session: string, tabId: number, request: ImageRequest) => Promise<ImageResponse>
+  openSession: (session: string, tabId: number) => void
+  /** An image of the message displayed in a tab, for the content script `session`. */
+  image: (session: string, tabId: number, request: ImageRequest) => Promise<ImageResponse>
   /** The popup allowed what a consent panel of the content script `session` asked: recorded before the answer goes to the panel. */
-  grantConsent?: (session: string, question: ConsentQuestion) => Promise<void>
+  grantConsent: (session: string, question: ConsentQuestion) => Promise<void>
   /** "Allow…" in a consent panel of the message in `tab`: the popup of the message opens, which shows the question. */
-  consentAsked?: (tab: browser.tabs.Tab) => void
+  consentAsked: (tab: browser.tabs.Tab) => void
   /** The content script `session` went away. */
-  forgetSession?: (session: string) => void
+  forgetSession: (session: string) => void
   /** The last question of the consent panels of `tabId` is answered, withdrawn or gone with its content script. */
-  consentOver?: (tabId: number) => void
+  consentOver: (tabId: number) => void
   /** A click in the message of `tab` asks for the access to remote images, which only a page of the extension can request. */
-  remoteAccess?: (tab: browser.tabs.Tab) => void
+  remoteAccess: (tab: browser.tabs.Tab) => void
 }
 
 export interface TabRegistry {
@@ -65,6 +65,17 @@ export interface TabRegistry {
   answerConsent(tabId: number, kind: ConsentKind, id: number, allowed: boolean): Promise<boolean>
 }
 
+/** What connected in a tab: the content script of its message, or a page of the extension that translates its own sample text. */
+interface Client {
+  port: browser.runtime.Port
+  tab: browser.tabs.Tab
+  tabId: number
+  /** The content script as a session; none for a page of the extension. */
+  session?: string
+  /** Aborts once the Port went away: what it asked for and is still waiting in a queue is not sent. */
+  signal: AbortSignal
+}
+
 function safePost(port: browser.runtime.Port, msg: PortPush): void {
   try {
     port.postMessage(msg)
@@ -79,8 +90,8 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
   const tabStates = new Map<number, TabState>()
   /** The remote images waiting for the access, by tab. */
   const remoteImages = new Map<number, number>()
-  /** The content scripts with a message, by session, and the questions of their consent panels that wait for the popup. */
   let lastQuestion = 0
+  /** The content scripts, by session, and the questions of their consent panels that wait for the popup. */
   const sessionPorts = new Map<string, { port: browser.runtime.Port; tabId: number; questions: Map<ConsentKind, AskedQuestion> }>()
 
   async function updateBadge(tabId: number): Promise<void> {
@@ -94,40 +105,39 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
   }
 
   /** Tells that no question is left in `tabId`, if none is. */
-  function questionsGone(tabId: number | undefined): void {
-    if (tabId !== undefined && ![...sessionPorts.values()].some((own) => own.tabId === tabId && own.questions.size > 0)) consentOver?.(tabId)
+  function questionsGone(tabId: number): void {
+    if (![...sessionPorts.values()].some((own) => own.tabId === tabId && own.questions.size > 0)) consentOver(tabId)
   }
 
-  /** The requests a Port may send: translations, the message as context, the summary and the images of its tab; images only with a session. */
-  function serve(port: browser.runtime.Port, msg: PortReport, sample: boolean, tabId: number | undefined, signal: AbortSignal, session?: string): void {
+  /** The requests of a client: translations and the message as context; the summary, images and consent panels only of the message on screen. */
+  function serve({ port, tab, tabId, session, signal }: Client, msg: PortReport): void {
+    const noMessage = () => Promise.reject(new Error("no message"))
     switch (msg.type) {
       case "context":
-        setContext(msg.context, msg.bypassCache === true, sample ? undefined : tabId)
+        setContext(msg.context, msg.bypassCache === true, session ? tabId : undefined)
         break
       case "translate":
         // A failure of the translation itself, not of a tier (each tier reports its own): the request still ends.
         void ready()
-          .then(() => translate(msg.request, (tier, result) => safePost(port, { type: "tier", id: msg.id, tier, result }), { sample, signal }))
+          .then(() => translate(msg.request, (tier, result) => safePost(port, { type: "tier", id: msg.id, tier, result }), { sample: !session, signal }))
           .catch(() => {})
           .finally(() => safePost(port, { type: "done", id: msg.id }))
         break
       case "summary": {
-        // Only the message on screen has a summary.
-        const result = sample || tabId === undefined ? Promise.reject(new Error("no message")) : ready().then(() => summarize(msg.text, tabId, msg.bypassCache === true, signal))
+        const result = session ? ready().then(() => summarize(msg.text, tabId, msg.bypassCache === true, signal)) : noMessage()
         void result.catch((): SummaryResponse => ({ ok: false, error: t("errUnknown") })).then((answer) => safePost(port, { type: "summary", id: msg.id, result: answer }))
         break
       }
       case "image": {
-        // Only the message on screen has images.
-        const result = session && tabId !== undefined && image ? ready().then(() => image(session, tabId, msg.image)) : Promise.reject(new Error("no message"))
+        const result = session ? ready().then(() => image(session, tabId, msg.image)) : noMessage()
         void result.catch((): ImageResponse => ({ status: "error", error: t("errUnknown") })).then((answer) => safePost(port, { type: "imageResult", id: msg.id, result: answer }))
         break
       }
       case "consentAsk": {
         const own = session && sessionPorts.get(session)
-        if (!own || !port.sender?.tab || (msg.question?.kind !== "text" && msg.question?.kind !== "image")) break
+        if (!own || (msg.question?.kind !== "text" && msg.question?.kind !== "image")) break
         own.questions.set(msg.question.kind, { ...msg.question, id: ++lastQuestion })
-        consentAsked?.(port.sender.tab)
+        consentAsked(tab)
         break
       }
       case "consentClosed":
@@ -137,10 +147,10 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
         }
         break
       case "remoteImages":
-        if (session && tabId !== undefined) remoteImages.set(tabId, Number.isInteger(msg.count) && msg.count > 0 ? msg.count : 0)
+        if (session) remoteImages.set(tabId, Number.isInteger(msg.count) && msg.count > 0 ? msg.count : 0)
         break
       case "remoteAccess":
-        if (session && port.sender?.tab) remoteAccess?.(port.sender.tab)
+        if (session) remoteAccess(tab)
         break
     }
   }
@@ -153,17 +163,16 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
 
   function connect(port: browser.runtime.Port): void {
     if (port.name !== CONTENT_PORT_NAME) return
-    const tabId = port.sender?.tab?.id
-    if (tabId === undefined) return
-    // A page of the extension translates its own sample message; a content script, the message on screen.
-    const sample = isExtensionPage(port.sender)
-    const session = sample ? undefined : `${tabId}:${++sessions}`
+    const tab = port.sender?.tab
+    const tabId = tab?.id
+    if (!tab || tabId === undefined) return
+    const session = isExtensionPage(port.sender) ? undefined : `${tabId}:${++sessions}`
     if (session) {
-      openSession?.(session, tabId)
+      openSession(session, tabId)
       sessionPorts.set(session, { port, tabId, questions: new Map() })
     }
-    // Aborted when the content script goes away: what it asked for and is still waiting in a queue is not sent.
     const gone = new AbortController()
+    const client = { port, tab, tabId, session, signal: gone.signal }
     if (!ports.has(tabId)) ports.set(tabId, new Set())
     ports.get(tabId)!.add(port)
     tabStates.set(tabId, { ...IDLE_TAB_STATE, connected: true })
@@ -172,7 +181,7 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
 
     port.onMessage.addListener((msg) => {
       if (!isPortReport(msg)) return
-      if (msg.type !== "state") return serve(port, msg, sample, tabId, gone.signal, session)
+      if (msg.type !== "state") return serve(client, msg)
       const wasActive = tabStates.get(tabId)?.active
       tabStates.set(tabId, { connected: true, ...msg.state })
       // Progress reports come many times a second; the badge only shows whether the tab is translated.
@@ -181,7 +190,7 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
     port.onDisconnect.addListener(() => {
       gone.abort()
       if (session) {
-        forgetSession?.(session)
+        forgetSession(session)
         sessionPorts.delete(session)
         questionsGone(tabId)
       }
@@ -212,7 +221,7 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
         if (question?.id !== id) continue
         own.questions.delete(kind)
         // A consent that cannot be recorded is no consent: the background script would refuse the requests.
-        const recorded = allowed && (await (grantConsent?.(session, question) ?? Promise.reject(new Error("no record"))).then(() => true, () => false))
+        const recorded = allowed && (await grantConsent(session, question).then(() => true, () => false))
         safePost(own.port, { type: "consentAnswer", kind, allowed: recorded })
         answered = true
       }

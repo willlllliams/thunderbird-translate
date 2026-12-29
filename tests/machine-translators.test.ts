@@ -305,6 +305,15 @@ describe("DeepL API", () => {
     expect(ENGLISH.t("testDeeplUsage", [1000, 500000])).toBe("1,000 of 500,000 characters used in this billing period")
   })
 
+  it("names DeepL in the error of a failed connection test and leaves the key out of what the server repeats", async () => {
+    const fetchFn = asFetch(vi.fn(async () => jsonResponse({ message: "No route for key secret-key-123:fx" }, 500)))
+    const { service } = createService(createDefaultSettings("en"), { fetchFn, i18n: () => ENGLISH })
+    const error = await fails(service.testProvider("deepl", { ...emptyProviderConfig(), apiKey: "secret-key-123:fx" }, "de"))
+    expect(error).toContain("DeepL")
+    expect(error).toContain("No route for key")
+    expect(error).not.toContain("secret-key-123")
+  })
+
   it("makes formality and the variants part of the result inputs, and leaves the inputs of the other services as they were", () => {
     const s = createDefaultSettings("en")
     s.tiers.machine = "deepl"

@@ -110,16 +110,10 @@ export function parseJsonMember(raw: string, key: string): Record<string, unknow
   const start = new RegExp(String.raw`"${key}"\s*:\s*\{`).exec(s)
   if (!start) return null
   const from = start.index + start[0].length - 1
-  let depth = 0
-  let inString = false
-  for (let i = from; i < s.length; i++) {
-    const ch = s[i]
-    if (inString) {
-      if (ch === "\\") i++
-      else if (ch === '"') inString = false
-    } else if (ch === '"') inString = true
-    else if (ch === "{") depth++
-    else if (ch === "}" && --depth === 0) return parseJsonObject(s.slice(from, i + 1))
+  // The first "}" up to which the text reads as an object ends this one.
+  for (let end = s.indexOf("}", from); end !== -1; end = s.indexOf("}", end + 1)) {
+    const value = parseJsonObject(s.slice(from, end + 1))
+    if (value) return value
   }
   return null
 }
@@ -190,32 +184,7 @@ function asText(value: unknown): string | null {
 
 /** Escape raw control characters inside JSON string literals (a frequent LLM mistake). */
 export function repairJsonStrings(s: string): string {
-  let out = ""
-  let inString = false
-  let escaped = false
-  for (const ch of s) {
-    if (inString) {
-      if (escaped) {
-        escaped = false
-        out += ch
-        continue
-      }
-      if (ch === "\\") {
-        escaped = true
-        out += ch
-        continue
-      }
-      if (ch === '"') inString = false
-      if (ch === "\n") out += "\\n"
-      else if (ch === "\r") out += "\\r"
-      else if (ch === "\t") out += "\\t"
-      else out += ch
-    } else {
-      if (ch === '"') inString = true
-      out += ch
-    }
-  }
-  return out
+  return s.replace(/"[^"\\]*(?:\\[\s\S][^"\\]*)*"?/g, (literal) => literal.replace(/\\[\s\S]|[\n\r\t]/g, (m) => (m.length > 1 ? m : JSON.stringify(m).slice(1, -1))))
 }
 
 function tryParseJson(s: string): unknown {
@@ -285,20 +254,10 @@ function parseBatch(raw: string, n: number): string[] | null {
   const s = cleanModelOutput(raw)
   if (!s) return null
 
-  // 1. JSON
-  const direct = tryParseJson(s)
-  if (direct !== undefined) {
-    const r = fromJson(direct, n)
-    if (r) return r.map((t) => t.trim())
-  }
-  const first = s.indexOf("[")
-  const last = s.lastIndexOf("]")
-  if (first !== -1 && last > first) {
-    const parsed = tryParseJson(s.slice(first, last + 1))
-    if (parsed !== undefined) {
-      const r = fromJson(parsed, n)
-      if (r) return r.map((t) => t.trim())
-    }
+  // 1. JSON: the whole answer, else the array in it
+  for (const json of [s, s.slice(s.indexOf("["), s.lastIndexOf("]") + 1)]) {
+    const list = fromJson(tryParseJson(json), n)
+    if (list) return list.map((text) => text.trim())
   }
 
   // 2. <seg id="k"> blocks

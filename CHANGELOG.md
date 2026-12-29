@@ -14,10 +14,12 @@ All notable changes to this project are documented in this file, with the date o
 ### Summary
 
 - The text of a failed summary no longer looks like a button.
+- After "Clear cache", a message whose summary opens by itself again gets its analysis for precise translation and its summary from one request instead of two.
 
 ### Settings page
 
 - An error of "Test image" or of the offline lists that has several lines shows them on separate lines.
+- A failed connection test of DeepL names DeepL and hides the API key when the server repeats it in its answer, as the tests of the other services do.
 
 ## 3.1.2 - 2026-12-24
 

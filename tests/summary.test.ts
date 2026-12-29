@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createCommandRunner } from "../src/background/commands"
 import { buildCombinedSystem, buildSummaryPrompt, buildSummarySystem, MAX_SUMMARY_ITEMS, parseCombined, parseSummary } from "../src/background/summary"
 import { displayedHeader, localIso } from "../src/background/displayed"
-import { createTabRegistry } from "../src/background/tabs"
 import type { LlmCallOptions } from "../src/background/translators/llm"
 import type { MailAnalysis, Segment } from "../src/background/translators/llm-prompt"
 import { connectContent } from "../src/content/client"
@@ -20,8 +19,9 @@ import type { BackgroundRequest, PortPush } from "../src/shared/messages"
 import { DEFAULT_PROMPTS } from "../src/shared/prompts"
 import { createDefaultSettings, normalizeSettings, type Settings, SUMMARY_PARTS, summaryProvider, toPublicSettings } from "../src/shared/settings"
 import type { MailSummary, SummaryResponse } from "../src/shared/summary"
-import { backgroundPort, pagePort, stubBrowser } from "./fixtures/browser"
+import { pagePort, stubBrowser } from "./fixtures/browser"
 import { publicSettings } from "./fixtures/content"
+import { connectPort, tabRegistry } from "./fixtures/tabs"
 import { chatCompletion, createService, translateOne, until } from "./helpers"
 
 const SUMMARY: MailSummary = {
@@ -370,6 +370,16 @@ describe("one request for the analysis of precise translation and the summary", 
     expect([off.llm.analyzeAndSummarize, off.llm.summarize].map((fn) => fn.mock.calls.length)).toEqual([1, 0])
   })
 
+  it("after \"Clear cache\" the analysis of a message writes its summary again", async () => {
+    const { service, cache, llm, context, translate } = setup(undefined, (s) => (s.summary.auto = "translated"))
+    service.setContext(context, false, async () => header)
+    await translate()
+    await cache.clear()
+    service.clearMemory()
+    await translate()
+    expect([llm.analyzeAndSummarize, llm.analyze].map((fn) => fn.mock.calls.length)).toEqual([2, 0])
+  })
+
   it("a translation that starts with the summary set to open by itself writes the summary with its analysis, with the header of the message", async () => {
     const { service, llm, context, translate } = setup(undefined, (s) => (s.summary.auto = "translated"))
     const readHeader = vi.fn(async () => header)
@@ -468,6 +478,9 @@ describe("one request for the analysis of precise translation and the summary", 
   it("reads each part of an answer on its own: fences, chatter and a cut after the analysis", () => {
     expect(parseCombined(`Here you go:\n\`\`\`json\n${COMBINED}\n\`\`\``)).toEqual({ analysis, digest: JSON.stringify(JSON.parse(ANSWER)) })
     expect(parseCombined(`{"analysis": ${JSON.stringify(analysis)}, "digest": {"summary": ["cut`)).toEqual({ analysis, digest: null })
+    // Braces and quotes inside the texts do not end an object.
+    const braces = { ...analysis, summary: 'Set {name} to "}" before Friday.', tone: "Friendly {" }
+    expect(parseCombined(`{"analysis": ${JSON.stringify(braces)}, "digest": {"summary": ["cut}`)).toEqual({ analysis: braces, digest: null })
     expect(parseCombined(`{"analysis": {"summary": "a } in \\"quotes\\"", "tone": "dry"}, "dig`)).toEqual({ analysis: { summary: 'a } in "quotes"', glossary: [], tone: "dry" }, digest: null })
     expect(parseCombined("I cannot help with that.")).toEqual({ analysis: null, digest: null })
     expect(buildCombinedSystem("Summarize into {{to}}.", "German")).toContain("translation of an email into German")
@@ -491,15 +504,8 @@ describe("the background script", () => {
   it("answers the summary request of a content script with the summary of the message of its tab, and a page with an error", async () => {
     stubBrowser()
     const summarize = vi.fn(async (text: string, tabId: number, fresh: boolean): Promise<SummaryResponse> => ({ ok: true, service: "AI", summary: null, raw: `${text}|${tabId}|${fresh}` }))
-    const tabs = createTabRegistry({
-      ready: () => Promise.resolve(),
-      publicSettings: () => toPublicSettings(createDefaultSettings("en")),
-      setContext: vi.fn(),
-      translate: vi.fn(async () => {}),
-      summarize,
-    })
-    const port = backgroundPort(7)
-    tabs.connect(port as unknown as browser.runtime.Port)
+    const tabs = tabRegistry({ summarize })
+    const port = connectPort(tabs, 7)
     port.send({ type: "summary", id: 1, text: "Body" })
     port.send({ type: "summary", id: 2, text: "Body", bypassCache: true })
     await until(() => expect(port.posted.filter((m) => m.type === "summary")).toHaveLength(2))
@@ -507,8 +513,7 @@ describe("the background script", () => {
       { type: "summary", id: 1, result: { ok: true, service: "AI", summary: null, raw: "Body|7|false" } },
       { type: "summary", id: 2, result: { ok: true, service: "AI", summary: null, raw: "Body|7|true" } },
     ])
-    const page = backgroundPort(8, undefined, "moz-extension://test/welcome.html")
-    tabs.connect(page as unknown as browser.runtime.Port)
+    const page = connectPort(tabs, 8, undefined, "moz-extension://test/welcome.html")
     page.send({ type: "summary", id: 3, text: "Sample" })
     summarize.mockImplementationOnce(async () => {
       throw new Error("gone")
