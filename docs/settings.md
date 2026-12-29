@@ -642,6 +642,7 @@ An answered request counts with its size:
 
 - Counted are translations, the analyses of precise translation, summaries and images, and also "Test connection", "Test image", the check of the free routes and the sample message of the setup guide.
 - An AI service that reports no tokens counts with its requests only.
+- Microsoft Translator is counted by interface: "Default interface (free)" and, with your key, "Azure Translator" each have a row. Prices and limits apply to the key only.
 - A character is a Unicode code point, as DeepL counts them. Azure counts a character outside the basic plane, such as most emoji, as two.
 - A request that brought no answer is not counted: one refused with an error, one that timed out, or one ended because you left the message. A service may still charge the tokens of a request that timed out or was ended.
 - "Read models" and the characters used that "Test connection" reads from DeepL are no translations and are not counted. The dictionary and Bergamot send nothing and do not appear.
@@ -661,7 +662,7 @@ A service that charges has fields for the price per million input and output tok
 
 ### Monthly limits
 
-Each service that charges can have two limits per calendar month, one for the tokens or characters and one for the cost. An empty field sets none.
+Each service that charges can have two limits per calendar month, one for the tokens or characters and one for the cost. An empty field or 0 sets none. An entry that is no number, such as `10$`, changes neither a limit nor a price: the field shows its value again once you leave it.
 
 1. From 80 % of a limit on, the settings page shows the use in orange, and the popup names the service while a tier, the summary or image translation uses it.
 2. At the limit the use turns red, and the extension sends the service no more requests until the next month begins, you raise the limit or you reset the usage.

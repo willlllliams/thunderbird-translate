@@ -10,7 +10,7 @@ import { send } from "../shared/messages"
 import { $, fillSelect } from "../shared/page"
 import { PROVIDER_PRESETS, type ProviderPreset, providerDisplayName } from "../shared/providers"
 import { isOnlineService, type ModelPrice, type ProviderConfig, resolveProvider } from "../shared/settings"
-import { costOf, dayOf, isCharged, LIMIT_WARNING, monthOf, usageByModel, type UsageLog, usedThisMonth } from "../shared/usage"
+import { costOf, dayOf, isCharged, LIMIT_WARNING, monthOf, usageByModel, type UsageLog, usageModel, usedThisMonth } from "../shared/usage"
 import { followUsage } from "../shared/usage-store"
 import { PRICE_PAGES } from "../shared/vision"
 import type { SettingsSession } from "./session"
@@ -55,12 +55,17 @@ export class UsageSection {
     return usageByModel(this.log, id, this.period === "today" ? dayOf(new Date()) : this.period)
   }
 
+  /** The model the service uses now. */
+  private current(id: string): string {
+    return usageModel(resolveProvider(this.session.settings, id))
+  }
+
   /** The services used in the period and the added ones that charge, with the models used and, of an added one, the model it uses now. */
   private services(): [ProviderPreset, string[]][] {
     const services = PROVIDER_PRESETS.filter((p) => isOnlineService(p.id)).map((p): [ProviderPreset, string[]] => {
-      const cfg = this.session.provider(p.id)
-      const current = cfg.enabled && isCharged(p.id, cfg) ? [resolveProvider(this.session.settings, p.id).model] : []
-      return [p, [...new Set([...current, ...Object.keys(this.used(p.id))])]]
+      const current = this.current(p.id)
+      const added = this.session.provider(p.id).enabled && isCharged(p.id, current) ? [current] : []
+      return [p, [...new Set([...added, ...Object.keys(this.used(p.id))])]]
     })
     return services.filter(([, models]) => models.length > 0)
   }
@@ -68,9 +73,12 @@ export class UsageSection {
   /** Draws the section again; its rows only when they changed and none of their fields has the focus. */
   refresh(): void {
     const { lang } = getI18n()
-    const months = [...new Set([monthOf(new Date()), ...Object.keys(this.log).map((period) => period.slice(0, 7))])].sort().reverse()
+    const month = monthOf(new Date())
+    const months = [...new Set([month, ...Object.keys(this.log).map((period) => period.slice(0, 7))])].sort().reverse()
+    // The month on screen is gone after a reset.
+    if (!["today", "", ...months].includes(this.period)) this.period = month
     const services = this.services()
-    const build = JSON.stringify([lang, months, this.period, services.map(([{ id }, models]) => [id, isCharged(id, this.session.provider(id)), models])])
+    const build = JSON.stringify([lang, months, this.period, services.map(([{ id }, models]) => [id, models])])
     if (build !== this.built && !$("usageList").contains(document.activeElement)) {
       this.built = build
       this.draws = []
@@ -88,17 +96,20 @@ export class UsageSection {
     return el
   }
 
-  /** A number field; empty stands for undefined. */
+  /** A number field; empty stands for undefined. What is no number, or one below 0, changes nothing: the field shows its value again once it is left. */
   private field(get: () => number | undefined, set: (value: number | undefined) => void): HTMLInputElement {
     const input = h("input", { type: "number", min: "0", step: "any" })
+    const show = () => void (input.value = String(get() ?? ""))
     this.draws.push(() => {
-      if (document.activeElement !== input) input.value = String(get() ?? "")
+      if (document.activeElement !== input) show()
     })
     input.addEventListener("change", () => {
-      set(input.value.trim() === "" ? undefined : Math.max(0, Number(input.value)))
+      if (!input.validity.valid) return
+      set(input.value === "" ? undefined : Number(input.value))
       this.session.save()
       this.refresh()
     })
+    input.addEventListener("blur", show)
     return input
   }
 
@@ -143,14 +154,17 @@ export class UsageSection {
     const { id } = p
     const cfg = this.session.provider(id)
     const ai = p.kind === "llm"
-    const charged = isCharged(id, cfg)
+    const charged = models.some((model) => isCharged(id, model))
+    /** Microsoft Translator used with the key of the user: a row for each of its two interfaces. */
+    const interfaces = !ai && models.some(Boolean)
     type Cell = (model: string, title: string) => HTMLElement
     const count = (i: number): Cell => (model) => this.cell(() => getI18n().number(this.used(id)[model]?.[i] ?? 0))
-    const price = (side: keyof ModelPrice): Cell => (model, title) => this.price(cfg, model, side, title)
+    const price = (side: keyof ModelPrice): Cell => (model, title) => (isCharged(id, model) ? this.price(cfg, model, side, title) : h("span", { text: "–" }))
     const cost: Cell = (model) => this.cell(() => (cfg.prices?.[model] ? getI18n().number(costOf(this.used(id)[model], cfg.prices[model]), COST_DIGITS) : "–"))
     const columns = (
       [
         [ai, "labelModel", (model) => h("span", { text: model })],
+        [interfaces, "microsoftModeLabel", (model) => h("span", { text: model || t("microsoftModeFree") })],
         [true, "usageRequests", count(0)],
         [true, ai ? "usageInput" : "usageCharacters", count(1)],
         [ai, "usageOutput", count(2)],
@@ -166,14 +180,14 @@ export class UsageSection {
       h("tbody", {}, ...models.map((model) => h("tr", {}, ...columns.map(([title, cell]) => h("td", {}, cell(model, title)))))),
     )
     const page = PRICE_PAGES[id]
-    const name = h("div", { className: "row" }, h("h3", { text: providerDisplayName(p) }), page ? h("a", { href: page, target: "_blank", rel: "noopener", text: t("linkPrices"), title: t("tipPrices") }) : null)
-    if (!charged) return h("li", {}, name, table)
+    const title = h("div", { className: "row" }, h("h3", { text: interfaces ? p.name : providerDisplayName(p) }), page ? h("a", { href: page, target: "_blank", rel: "noopener", text: t("linkPrices"), title: t("tipPrices") }) : null)
+    if (!charged) return h("li", {}, title, table)
 
     const used = () => usedThisMonth(cfg, this.log, id, new Date())
     const unpriced = h("div", { className: "field-warning" })
     this.draws.push(() => {
-      const inUse = new Set([resolveProvider(this.session.settings, id).model, ...Object.keys(usageByModel(this.log, id, monthOf(new Date())))])
-      const without = [...inUse].filter((model) => !cfg.prices?.[model])
+      const inUse = new Set([this.current(id), ...Object.keys(usageByModel(this.log, id, monthOf(new Date())))])
+      const without = [...inUse].filter((model) => isCharged(id, model) && !cfg.prices?.[model])
       unpriced.hidden = !cfg.monthlyCost || without.length === 0
       unpriced.textContent = t("usageUnpriced", [getI18n().list(without.map((model) => model || providerDisplayName(p)))])
     })
@@ -183,6 +197,6 @@ export class UsageSection {
       this.limit(cfg, "monthlyAmount", ai ? "labelLimitTokens" : "labelLimitCharacters", () => used().amount),
       this.limit(cfg, "monthlyCost", "labelLimitCost", () => used().cost, COST_DIGITS),
     )
-    return h("li", {}, name, table, limits, unpriced)
+    return h("li", {}, title, table, limits, unpriced)
   }
 }

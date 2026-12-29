@@ -6,7 +6,7 @@
  */
 
 import { getPreset } from "./providers"
-import { type ModelPrice, type ProviderConfig, type Settings, summaryProvider, visionProvider } from "./settings"
+import { imageStatus, type ModelPrice, type ProviderConfig, type Settings, summaryProvider } from "./settings"
 
 /** The key of the record in storage.local. */
 export const USAGE_KEY = "usage"
@@ -14,7 +14,7 @@ export const USAGE_KEY = "usage"
 /** Answered requests, input and output: tokens of an AI service; the characters sent to a machine translator are its input. */
 export type UsageCount = [requests: number, input: number, output: number]
 
-/** The counts of today ("2026-12-29") and of each month ("2026-12", without today), by service and model ("openai|gpt-6-luna", "deepl|"). */
+/** The counts of today ("2026-12-29") and of each month ("2026-12", without today), by service and usageModel() ("openai|gpt-6-luna", "deepl|"). */
 export type UsageLog = Record<string, Record<string, UsageCount>>
 
 const pad = (n: number) => String(n).padStart(2, "0")
@@ -63,17 +63,21 @@ export function usageByModel(log: UsageLog, id: string, period: string): Record<
 /** What `count` costs at `price`; 0 without one of them. */
 export const costOf = ([, input, output]: UsageCount = [0, 0, 0], price: ModelPrice = { input: 0, output: 0 }): number => (input * price.input + output * price.output) / 1e6
 
-/** Whether the service charges its user, so that prices and monthly limits apply: not a free route, nor a server on this computer. */
-export function isCharged(id: string, cfg: Pick<ProviderConfig, "mode">): boolean {
+/** What the use of a service is counted by: the model of an AI service, "" for a machine translator. Microsoft Translator with the key of the user is told from its free interface. */
+export const usageModel = ({ mode, model }: Pick<ProviderConfig, "mode" | "model">): string => (mode === "key" ? "Azure Translator" : model)
+
+/** Whether the service `id` charges its user for what is counted by `model`, so that prices and monthly limits apply: not a free route, nor a server on this computer. */
+export function isCharged(id: string, model: string): boolean {
   const preset = getPreset(id)
   if (preset?.kind === "llm") return !preset.local
-  return preset?.requiresKey === true || cfg.mode === "key"
+  return preset?.requiresKey === true || model !== ""
 }
 
-/** How much of the service `id` the calendar month of `now` has used: tokens or characters, and what they cost at the prices of the user. */
+/** How much the calendar month of `now` has used of what the service `id` charges for: tokens or characters, and what they cost at the prices of the user. */
 export function usedThisMonth({ prices }: Pick<ProviderConfig, "prices">, log: UsageLog, id: string, now: Date): { amount: number; cost: number } {
   const used = { amount: 0, cost: 0 }
   for (const [model, count] of Object.entries(usageByModel(log, id, monthOf(now)))) {
+    if (!isCharged(id, model)) continue
     used.amount += count[1] + count[2]
     used.cost += costOf(count, prices?.[model])
   }
@@ -82,7 +86,7 @@ export function usedThisMonth({ prices }: Pick<ProviderConfig, "prices">, log: U
 
 /** The monthly limit of the service `id` that is closest to its end, and what is used of it; null without a limit. */
 export function monthlyLimit(cfg: ProviderConfig | undefined, log: UsageLog, id: string, now: Date): { used: number; limit: number } | null {
-  if (!cfg || !isCharged(id, cfg)) return null
+  if (!cfg || !isCharged(id, usageModel(cfg))) return null
   const { amount, cost } = usedThisMonth(cfg, log, id, now)
   const limits = [
     { used: amount, limit: cfg.monthlyAmount ?? 0 },
@@ -94,9 +98,10 @@ export function monthlyLimit(cfg: ProviderConfig | undefined, log: UsageLog, id:
 /** From this share of a monthly limit on the popup and the settings page point it out. */
 export const LIMIT_WARNING = 0.8
 
-/** The services in use (the tiers, the summary, the images) near or at a monthly limit, with the share they have used. */
+/** The services in use (the tiers, the summary, the images while they are translated) near or at a monthly limit, with the share they have used. */
 export function nearLimit(settings: Settings, log: UsageLog, now: Date): { id: string; share: number }[] {
-  const inUse = new Set([...Object.values(settings.tiers), summaryProvider(settings), visionProvider(settings)])
+  const images = imageStatus(settings)
+  const inUse = new Set([...Object.values(settings.tiers), summaryProvider(settings), images.active && settings.image.mode !== "off" ? images.id : null])
   return [...inUse].flatMap((id) => {
     const use = id && monthlyLimit(settings.providers[id], log, id, now)
     return use && use.used >= use.limit * LIMIT_WARNING ? [{ id, share: use.used / use.limit }] : []

@@ -4,8 +4,8 @@
  * script writes it. While it cannot be read, the counts stay in memory and are added to it once it can.
  */
 
-import type { ResolvedProvider } from "../shared/settings"
-import { addUsage, dayOf, foldDays, readUsage, USAGE_KEY, type UsageLog } from "../shared/usage"
+import type { ProviderConfig } from "../shared/settings"
+import { addUsage, dayOf, foldDays, readUsage, USAGE_KEY, type UsageLog, usageModel } from "../shared/usage"
 import type { KeyValueStorage } from "./cache"
 
 const SAVE_DELAY_MS = 1000
@@ -39,10 +39,10 @@ export class UsageRecord {
   }
 
   /** An answered request of `provider`. */
-  add({ id, model }: Pick<ResolvedProvider, "id" | "model">, input: number, output: number): void {
+  add(provider: { id: string } & Pick<ProviderConfig, "mode" | "model">, input: number, output: number): void {
     const today = dayOf(this.now())
     foldDays(this.log, today)
-    addUsage(this.log, today, `${id}|${model}`, [1, input, output])
+    addUsage(this.log, today, `${provider.id}|${usageModel(provider)}`, [1, input, output])
     this.timer ??= setTimeout(() => void this.save(), SAVE_DELAY_MS)
   }
 

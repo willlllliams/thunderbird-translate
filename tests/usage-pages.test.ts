@@ -143,13 +143,33 @@ describe("Usage and limits on the settings page", () => {
     // Another period on screen changes nothing about the month.
     period("today")
     expect(limit(item("OpenAI"), 0).state()).toEqual([used("1,700,150"), "hint near"])
-    // A number below 0 is none, as an empty field.
-    enter(limit(item("OpenAI"), 0).input, "-5")
+    // 0 is none, as an empty field.
+    enter(limit(item("OpenAI"), 0).input, "0")
     enter(limit(item("OpenAI"), 1).input, "")
     await flushSave()
     expect(Object.keys(page.stored().providers.openai)).not.toContain("monthlyAmount")
     expect(Object.keys(page.stored().providers.openai)).not.toContain("monthlyCost")
     expect(limit(item("OpenAI"), 0).input.value).toBe("")
+  })
+
+  it("keeps a limit and a price when what is typed over them is no number, and shows them again once the field is left", async () => {
+    const before = { monthlyCost: 5, prices: { "gpt-6-luna": { input: 0.4, output: 2 } } }
+    const page = await open(settings((s) => void Object.assign(s.providers.openai, before)))
+    // "10$": the browser then reports no value and a bad input, which jsdom does not know.
+    const mistype = (input: HTMLInputElement) => {
+      input.focus()
+      Object.defineProperty(input, "validity", { configurable: true, value: { valid: false, badInput: true } })
+      enter(input, "")
+      input.blur()
+    }
+    const [cost, output] = [limit(item("OpenAI"), 1).input, price(item("OpenAI"), "output")]
+    mistype(cost)
+    mistype(output)
+    enter(price(item("OpenAI"), "input"), "-1")
+    price(item("OpenAI"), "input").dispatchEvent(new Event("blur"))
+    expect([cost.value, output.value, price(item("OpenAI"), "input").value]).toEqual(["5", "2", "0.4"])
+    await flushSave()
+    expect(page.stored().providers.openai).toMatchObject(before)
   })
 
   it("counts a machine translator with a key in characters, with one price", async () => {
@@ -168,6 +188,29 @@ describe("Usage and limits on the settings page", () => {
     expect(limit(deepl, 1).state()).toEqual([used("40"), "hint reached"])
     await flushSave()
     expect(page.stored().providers.deepl.prices).toEqual({ "": { input: 20, output: 0 } })
+  })
+
+  it("lists the free interface of Microsoft Translator and the key of the user apart, with prices and limits for the key only", async () => {
+    const log = { "2026-12": { "microsoft-free|": [300, 1_500_000, 0], "microsoft-free|Azure Translator": [2, 2000, 0] } }
+    const key = { ...emptyProviderConfig(), enabled: true, mode: "key" as const, apiKey: "k", monthlyAmount: 1_000_000, monthlyCost: 5 }
+    const page = await open(settings((s) => (s.providers["microsoft-free"] = key)), log)
+    const microsoft = () => item("Microsoft Translator")
+    expect(heads(microsoft())).toEqual((["microsoftModeLabel", "usageRequests", "usageCharacters", "usagePriceCharacters", "usageCost"] as const).map((k) => ENGLISH.t(k)))
+    const unpaid = [ENGLISH.t("microsoftModeFree"), "300", "1,500,000", "–", "–"]
+    expect(rows(microsoft())).toEqual([["Azure Translator", "2", "2,000", "", "–"], unpaid])
+    expect(microsoft().querySelector(".field-warning")!.textContent).toBe(ENGLISH.t("usageUnpriced", ["Azure Translator"]))
+    enter(price(microsoft(), "input"), "10")
+    expect(rows(microsoft())).toEqual([["Azure Translator", "2", "2,000", "10", "0.02"], unpaid])
+    expect([0, 1].map((i) => limit(microsoft(), i).state())).toEqual([[used("2,000"), "hint"], [used("0.02"), "hint"]])
+    await flushSave()
+    expect(page.stored().providers["microsoft-free"].prices).toEqual({ "Azure Translator": { input: 10, output: 0 } })
+    // Without the key, the free interface is all there is to count, and it has no name of its own.
+    page.external((s) => delete s.providers["microsoft-free"].mode)
+    page.browser.local.data[USAGE_KEY] = { "2026-12": { "microsoft-free|": [300, 1_500_000, 0] } }
+    page.browser.local.announce(USAGE_KEY)
+    const free = item(ENGLISH.t("providerFree", ["Microsoft Translator"]))
+    expect(heads(free)).toEqual([ENGLISH.t("usageRequests"), ENGLISH.t("usageCharacters")])
+    expect(rows(free)).toEqual([["300", "1,500,000"]])
   })
 
   it("follows the record while a field is being edited: its numbers at once, a new model once the field is left", async () => {
@@ -208,6 +251,7 @@ describe("Usage and limits on the settings page", () => {
     $("usageResetCancel").click()
     expect(state()).toEqual([true, "usageReset"])
     expect(asked).not.toContain("resetUsage")
+    period("2026-11")
     $("usageReset").click()
     $("usageResetConfirm").click()
     expect(state()).toEqual([true, "usageReset"])
@@ -215,6 +259,8 @@ describe("Usage and limits on the settings page", () => {
     page.browser.local.data[USAGE_KEY] = {}
     page.browser.local.announce(USAGE_KEY)
     expect(rows(item("OpenAI"))).toEqual([["gpt-6-luna", "0", "0", "0", "", "", "–"]])
+    // The month that was on screen is gone with the record.
+    expect($<HTMLSelectElement>("usagePeriod").value).toBe("2026-12")
   })
 })
 
@@ -307,14 +353,27 @@ describe("Read models", () => {
     const page = await open(settings((s) => (s.providers.gemini = { ...emptyProviderConfig(), enabled: true, apiKey: "k" })), answering())
     const { button, select, box, suggested } = field("summaryModel")
     button.click()
-    await until(() => expect(box.textContent).not.toBe(ENGLISH.t("probeRunning")))
+    await until(() => expect(box.textContent).toBe(ENGLISH.t("modelsRead", [3])))
     enter($<HTMLSelectElement>("summaryProvider"), "gemini")
-    expect([box.textContent, select.hidden, suggested()[0]]).toEqual(["", true, "gemini-3.5-flash-lite"])
+    expect([field("summaryModel").box.textContent, select.hidden, suggested()[0]]).toEqual(["", true, "gemini-3.5-flash-lite"])
     // The language changes the texts; the models that were read stay.
     enter($<HTMLSelectElement>("summaryProvider"), "openai")
     page.external((s) => (s.uiLanguage = "de"))
     await until(() => expect(button.textContent).toBe(localeText("de", "buttonReadModels")))
     expect(select.options).toHaveLength(4)
+  })
+
+  it("keeps the answer of a service away from the one chosen before it came", async () => {
+    let answer: (value: unknown) => void = () => {}
+    await open(settings((s) => (s.providers.gemini = { ...emptyProviderConfig(), enabled: true, apiKey: "k" })), (req) => (req.type === "listModels" ? new Promise((resolve) => (answer = resolve)) : undefined))
+    const { button } = field("summaryModel")
+    button.click()
+    await vi.advanceTimersByTimeAsync(0)
+    enter($<HTMLSelectElement>("summaryProvider"), "gemini")
+    expect([field("summaryModel").box.textContent, button.disabled]).toEqual(["", false])
+    answer({ ok: false, error: "HTTP 401 Unauthorized" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(field("summaryModel").box.textContent).toBe("")
   })
 
   it("is offered in the setup guide", async () => {

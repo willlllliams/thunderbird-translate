@@ -10,7 +10,7 @@ import { HttpError } from "../src/shared/http"
 import { ENGLISH, I18n } from "../src/shared/i18n"
 import { createMailContext } from "../src/shared/mail-context"
 import { createDefaultSettings, type ProviderConfig, resolveProvider, type Settings } from "../src/shared/settings"
-import { addUsage, costOf, dayOf, foldDays, isCharged, monthlyLimit, monthOf, nearLimit, readUsage, USAGE_KEY, usageByModel, type UsageLog, usedThisMonth } from "../src/shared/usage"
+import { addUsage, costOf, dayOf, foldDays, isCharged, monthlyLimit, monthOf, nearLimit, readUsage, USAGE_KEY, usageByModel, type UsageLog, usageModel, usedThisMonth } from "../src/shared/usage"
 import { asFetch, chatCompletion, createService, googleAnswer, jsonResponse, memoryStorage, testOutbound, translateOne, useFakeTimers } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
@@ -70,10 +70,19 @@ describe("the counts", () => {
 
 describe("the monthly limits", () => {
   it("apply to the services that charge: with a key, not a free route nor a server on this computer", () => {
-    const charged = (id: string, mode?: "key") => isCharged(id, { mode })
+    const charged = (id: string, over: Partial<ProviderConfig> = {}) => isCharged(id, usageModel(cfg(over)))
     expect(["openai", "custom", "deepl", "baidu"].map((id) => charged(id))).toEqual([true, true, true, true])
     expect(["ollama", "lmstudio", "google-free", "microsoft-free", "deeplx", "gone"].map((id) => charged(id))).toEqual([false, false, false, false, false, false])
-    expect(charged("microsoft-free", "key")).toBe(true)
+    expect(charged("microsoft-free", { mode: "key" })).toBe(true)
+  })
+
+  it("compare the use of the key of Microsoft Translator alone, not that of its free interface", () => {
+    const log: UsageLog = { "2026-12": { "microsoft-free|": [300, 1_500_000, 0], "microsoft-free|Azure Translator": [2, 2000, 0] } }
+    const key = cfg({ mode: "key", monthlyAmount: 1_000_000, prices: { "Azure Translator": { input: 10, output: 0 } } })
+    expect(usedThisMonth(key, log, "microsoft-free", NOW)).toEqual({ amount: 2000, cost: 0.02 })
+    expect(monthlyLimit(key, log, "microsoft-free", NOW)).toEqual({ used: 2000, limit: 1_000_000 })
+    // The limits of the key do not stop the free interface.
+    expect(monthlyLimit({ ...key, mode: undefined, monthlyAmount: 1 }, log, "microsoft-free", NOW)).toBeNull()
   })
 
   it("compare the tokens or characters and the cost of this month", () => {
@@ -105,9 +114,16 @@ describe("the monthly limits", () => {
       { id: "deepl", share: 1 },
       { id: "openai", share: 1485 / 1800 },
     ])
-    // The summary and the images have a service of their own.
+    // The summary and the images have a service of their own, the images while they are translated.
     expect(near((s) => (s.summary.provider = "openai"))).toEqual([{ id: "openai", share: 1485 / 1800 }])
-    expect(near((s) => (s.image.provider = "openai"))).toEqual([{ id: "openai", share: 1485 / 1800 }])
+    const images = (mode: "ask" | "off", precise = true) =>
+      near((s) => {
+        s.tiers.ai = "gemini"
+        s.precise.enabled = precise
+        Object.assign(s.image, { provider: "openai", mode })
+      })
+    expect(images("ask")).toEqual([{ id: "openai", share: 1485 / 1800 }])
+    expect([images("off"), images("ask", false)]).toEqual([[], []])
     const below = settingsWith({ openai: { monthlyAmount: 1900 } }, (s) => (s.tiers.ai = "openai"))
     expect(nearLimit(below, LOG, NOW)).toEqual([])
   })
@@ -133,6 +149,16 @@ describe("the record in storage.local", () => {
     expect(storage.data.get(USAGE_KEY)).toEqual(record.current)
     await vi.advanceTimersByTimeAsync(5000)
     expect(set).toHaveBeenCalledTimes(1)
+  })
+
+  it("counts what goes through the free interface of Microsoft Translator and with the key of the user apart", () => {
+    useFakeTimers()
+    const record = new UsageRecord(memoryStorage(), () => NOW)
+    const send = (mode?: "key") => record.add(resolveProvider(settingsWith({ "microsoft-free": { mode } }), "microsoft-free"), 50, 0)
+    send()
+    send("key")
+    send("key")
+    expect(record.current).toEqual({ "2026-12-29": { "microsoft-free|": [1, 50, 0], "microsoft-free|Azure Translator": [2, 100, 0] } })
   })
 
   it("adds the day that is over to its month with the first count of the next day", async () => {

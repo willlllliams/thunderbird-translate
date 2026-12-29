@@ -30,7 +30,7 @@ export function modelField(session: SettingsSession, input: HTMLInputElement, se
   input.setAttribute("list", datalist.id)
   const button = h("button", { type: "button" })
   const select = h("select")
-  const box = resultBox()
+  let box = resultBox()
   const label = input.closest("label")!
   const el = h("div", { className: "field-group" })
   label.replaceWith(el)
@@ -45,8 +45,13 @@ export function modelField(session: SettingsSession, input: HTMLInputElement, se
   let shown: string | null = null
   const refresh = () => {
     const id = service()
-    // What the box says is about the service of its request.
-    if (id !== shown) box.replaceChildren()
+    if (id !== shown) {
+      // What the box says is about the service of its request: an answer still on its way goes with the box.
+      const next = resultBox()
+      box.replaceWith(next)
+      box = next
+      button.disabled = false
+    }
     shown = id
     const models = offered(id)
     datalist.replaceChildren(...(models?.map((model) => model.id) ?? (id ? presetModels(id, images) : [])).map((value) => h("option", { value })))

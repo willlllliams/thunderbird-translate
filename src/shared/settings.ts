@@ -35,7 +35,7 @@ export interface ProviderConfig {
   edition?: BaiduEdition
   /** DeepL: formality and the variants of English and Portuguese as target languages. */
   deepl?: DeeplOptions
-  /** The prices the user entered, by model ("" for a machine translator); see shared/usage.ts. */
+  /** The prices the user entered, by model as the usage is counted; see usageModel() in shared/usage.ts. */
   prices?: Record<string, ModelPrice>
   /** The most to use per calendar month, in tokens (AI services) or characters (machine translators); no limit when absent. */
   monthlyAmount?: number
