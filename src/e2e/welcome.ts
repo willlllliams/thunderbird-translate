@@ -20,7 +20,7 @@
  *   and on again and downloads the models with "Download selected".
  * Then it reads what was stored, through the background script and in
  * IndexedDB itself, deletes the downloads and reads again. The report goes to
- * the mock server; the test runner (e2e/run.mjs) makes the assertions.
+ * the mock server; the runner makes the assertions (e2e/checks.mjs).
  */
 
 import { ext } from "../shared/ext"

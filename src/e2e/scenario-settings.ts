@@ -18,12 +18,7 @@ export const MACHINE = [
   { id: "caiyun", path: "/caiyun", config: { apiKey: "e2e-caiyun-token" } },
 ]
 
-/**
- * The mode of image translation of each image run: "image-ask" clicks a button, allows the service in the panel and
- * reads the result again from the cache; "image-auto" sends the first image by itself and leaves the button under the
- * second; "image-off" shows nothing; "image-switch" changes the mode while the message is translated; "image-remote" sends
- * the remote image Thunderbird shows by itself and counts the one that did not load.
- */
+/** The mode of image translation at the start of each image run. */
 export const IMAGE_MODES: Partial<Record<string, ImageMode>> = { "image-ask": "ask", "image-auto": "auto", "image-off": "off", "image-switch": "ask", "image-remote": "auto" }
 
 /** The settings of `scenario`; `server` is the address of the mock server. */
@@ -38,7 +33,6 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   const image = IMAGE_MODES[scenario]
   settings.precise.enabled = image !== undefined
   settings.image = { ...defaultImageSettings(), mode: image ?? "ask", maxPerMessage: scenario === "image-auto" ? 1 : 5 }
-  // The "image-ask" run asks before the first image; the others have the AI service allowed for images already.
   settings.dictionary.releaseTag = DICT_TAG
   settings.tiers = { dictionary: "dictionary", machine: offline ? "bergamot" : "google-free", ai: offline ? null : "custom" }
   const machine = MACHINE.find((m) => scenario === `machine-${m.id}`)

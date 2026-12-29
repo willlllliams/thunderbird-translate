@@ -3,38 +3,15 @@
  * build (scripts/build.mjs --e2e <server> puts src/e2e/hooks/ in place of
  * src/hooks/; src/e2e/hooks/background.ts hands setUpE2e() over).
  *
- * Before the background script reads its settings, the hook stores settings
- * whose three tiers point at the local mock server of e2e/ (dictionary,
- * Google, an OpenAI-compatible AI service) and installs the dictionary pack
- * the server publishes. Afterwards it runs the keyboard commands the content
- * script asks for and forwards the content script's report to the server.
- *
- * The scenario comes from GET /scenario:
- * - "message": the settings above; the content script's probe translates.
- * - "auto", "auto-skip": the same with automatic translation on and the
- *   cache off; the probe only watches automatic translation, which
- *   translates every paragraph of the English message ("auto") and nothing
- *   of a message in the target language ("auto-skip").
- * - "welcome", "welcome-auto": the two offline services (source language
- *   English, or detected automatically), every dictionary pack uninstalled,
- *   and the setup guide opened; its probe (src/e2e/welcome.ts) downloads.
- * - "missing": the two offline services without any pack or model, so the
- *   content script's probe sees the notice about missing data; it can switch
- *   to Google without the dictionary ({ e2e: "settings", useGoogle }).
- * - "machine-deepl", "machine-baidu", "machine-youdao", "machine-caiyun":
- *   one tier, the machine translator with a key of its own, pointed at the
- *   mock server with the keys the server checks (MACHINE_KEYS of
- *   e2e/mock-server.mjs), allowed, the cache off; the probe translates once.
- * - "summary": the three tiers with only Google allowed, the cache on; the
- *   probe asks for the summary with the keyboard command, allows the AI
- *   service in the consent panel, asks again (the cache answers) and
- *   regenerates it.
- * - "image-ask", "image-auto", "image-off", "image-switch": the three tiers
- *   with precise translation on, image translation in the mode of the run
- *   (IMAGE_MODES of scenario-settings.ts) and the message image.eml; the
- *   probe reads the buttons and results under its images, and in
- *   "image-switch" changes the mode ({ e2e: "settings", imageMode }).
- * Every ready report says whether i18n.getPreferredSystemLanguages() exists.
+ * Before the background script reads its settings, the hook asks the mock
+ * server for the scenario of the run (GET /scenario), stores the settings of
+ * the scenario (scenario-settings.ts), installs or removes the dictionary
+ * packs and, for the setup guide, opens its page. It tells the server that
+ * the set-up is ready, also whether i18n.getPreferredSystemLanguages()
+ * exists. Afterwards it does what the probes ask (E2eMessage): keyboard
+ * commands, the answer to a consent panel, changes of the settings,
+ * screenshots, and handing their report to the server.
+ * docs/development.md describes the runs.
  */
 
 import type { ConsentKind } from "../shared/consent"

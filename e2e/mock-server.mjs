@@ -61,7 +61,7 @@ ${JSON.stringify({
 })}
 \`\`\``
 
-/** The keys of the four machine translators as the e2e settings hold them (src/e2e/background.ts). */
+/** The keys of the four machine translators as the e2e settings hold them (src/e2e/scenario-settings.ts). */
 export const MACHINE_KEYS = { deepl: "e2e-deepl:fx", baidu: { appId: "e2e-baidu-app", key: "e2e-baidu-key" }, youdao: { appId: "e2e-youdao-app", key: "e2e-youdao-secret" }, caiyun: "e2e-caiyun-token" }
 
 const md5 = (s) => createHash("md5").update(s, "utf8").digest("hex")
@@ -205,7 +205,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export async function startMockServer({ fixtures, screenshots, googleDelayMs = 300, aiDelayMs = 1500, chunkDelayMs = 250, log = () => {} }) {
   const release = dictionaryRelease(fixtures)
   const bergamot = bergamotModels()
-  /** What the extension is asked to do (GET /scenario); set by the runner before each launch. */
+  /** The scenario of the run (GET /scenario); set by the runner before each launch. */
   let scenario = "message"
   const calls = []
   const posted = new Map()
@@ -356,7 +356,7 @@ export async function startMockServer({ fixtures, screenshots, googleDelayMs = 3
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     calls,
-    /** The test the next Thunderbird runs: "message" (translate a displayed message) or "welcome" (download from the setup guide). */
+    /** The scenario the next Thunderbird asks for. */
     setScenario(name) {
       scenario = name
     },
