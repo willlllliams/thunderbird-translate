@@ -17,13 +17,17 @@ const DOCS = readdirSync(join(root, "docs"))
   .filter((name) => name.endsWith(".md"))
   .map((name) => `docs/${name}`)
 
+/** A text of the interface with its $1, $2, … filled in. */
+const fill = (template: string, ...args: string[]) => args.reduce((text, arg, i) => text.replace(`$${i + 1}`, arg), template)
+
 /** Line numbers (from 1) of the lines of `text` that contain `number` as a number of its own. */
 const linesWith = (text: string, number: number) =>
   text.split("\n").flatMap((line, i) => (new RegExp(`(^|[^\\d.])${number}(?![\\d.]\\d)`).test(line) ? [i + 1] : []))
 
 describe("facts in the documents", () => {
   it("count the AI provider presets as the provider table does", () => {
-    const presets = PROVIDER_PRESETS.filter((p) => tierOf(p) === "ai").length
+    const ai = PROVIDER_PRESETS.filter((p) => tierOf(p) === "ai")
+    const presets = ai.length
     const readme = read("README.md")
     expect([/(\d+) AI provider presets/, /\| (\d+) AI providers \|/, /\| AI \| (\d+) presets \|/].map((pattern) => Number(readme.match(pattern)?.[1]))).toEqual([presets, presets, presets])
     const lines = linesWith(readme, presets)
@@ -32,6 +36,11 @@ describe("facts in the documents", () => {
     // The package description gives a lower bound.
     const atLeast = Number((JSON.parse(read("package.json")) as { description: string }).description.match(/(\d+)\+ AI providers/)?.[1])
     expect(presets).toBeGreaterThanOrEqual(atLeast)
+    for (const [file, pattern] of [["store/listing.md", /(\d+) AI (?:services|presets)/g], ["store/listing.zh-CN.md", /(\d+) 个 AI /g]] as const) {
+      expect([file, [...read(file).matchAll(pattern)].map((m) => Number(m[1]))]).toEqual([file, [presets, presets]])
+    }
+    // The page where the user gets a key, as the settings page links it.
+    for (const file of [...READMES, "docs/providers.md"]) expect([file, ai.filter((p) => p.docsUrl && !read(file).includes(`(${p.docsUrl})`)).map((p) => p.id)]).toEqual([file, []])
   })
 
   it("count the interface languages as the locale table does, with a README and a locale file for each", () => {
@@ -87,8 +96,13 @@ describe("facts in the documents", () => {
     expect(read("store/reviewer-notes.zh-CN.md").match(/webext-linter [\d.]+ 检查 (\d+\.\d+\.\d+) 的 xpi/)?.[1]).toBe(version)
   })
 
+  it("quote in settings.md the errors of a missing consent or host access and the note about the limit of images as the extension shows them", () => {
+    const en = JSON.parse(read("locales/en.json")) as Record<string, string>
+    const settings = read("docs/settings.md")
+    for (const text of [fill(en.errConsentRequired, "<service>"), fill(en.errHostPermission, "<host>"), fill(en.imageLimitCount, "5")]) expect(settings).toContain(`"${text}"`)
+  })
+
   it("quote in the reviewer notes the error texts and the labels the extension shows, in English and Chinese", () => {
-    const fill = (template: string, ...args: string[]) => args.reduce((text, arg, i) => text.replace(`$${i + 1}`, arg), template)
     for (const [file, locale] of [["store/reviewer-notes.md", "en"], ["store/reviewer-notes.zh-CN.md", "zh_CN"]]) {
       const m = JSON.parse(read(`locales/${locale}.json`)) as Record<string, string>
       const notes = read(file)

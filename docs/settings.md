@@ -200,7 +200,7 @@ When a translation starts (the toolbar button, Alt+A, automatic translation, Ret
 - Asked for the summary while the panel of the translation is open (or the other way round), the same panel lists the services of both and says what each sends; one answer covers both, and only services the panel listed are recorded.
 - One consent per service covers translation and summary. A service allowed for the translation is not asked again for the summary, and the other way round, also before the settings that record the consent have arrived.
 
-Until a service is allowed, no request reaches it: the background script refuses a request for it as well, also a request that already waits in its queue when the consent is revoked, and reports "<service> has not been allowed to receive message text yet. Translate the message again and choose “Allow”.". A tier changed to a service not allowed yet, while a message is translated, makes the panel appear again.
+Until a service is allowed, no request reaches it: the background script refuses a request for it as well, also a request that already waits in its queue when the consent is revoked, and reports "<service> has not been allowed to receive message text yet. Try again and choose “Allow”.". A tier changed to a service not allowed yet, while a message is translated, makes the panel appear again.
 
 The allowed services are listed in the Translation tiers section of the settings page, each with its host and "Revoke"; after a revocation the panel asks again, also in the message on screen, and the requests of the service still waiting in a queue are not sent. Settings saved before 3.0.0 hold the services alone; they count as allowed for the endpoint the service has when the settings are read. The sample message of the setup guide is built into the extension and is no mail of yours, so its trial translation asks nothing.
 
@@ -437,7 +437,7 @@ The background script reads the bytes of an image that passes: an image of the b
 | animated: a GIF with a second image, a WebP with the animation flag, a PNG with an `acTL` chunk (APNG), read from the content, not the name | "Leave out" | "Send the first frame" sends the first frame as a still image |
 | more than 40 megapixels, from the header of the file (PNG, GIF, JPEG, WebP) or the natural size | always | "This image has more than 40 megapixels; it is not read.": nothing is decoded |
 | the same image twice in one message (SHA-256 of the bytes) | | sent once; each copy shows the result, also after "Retranslate", which asks past the cache once per image |
-| more images sent than "Images per message" | 5 | "This message has already sent 5 images, the limit per message." |
+| more images sent than "Images per message" | 5 | "This message has already sent 5 images, the limit per message. It can be raised in the settings." |
 | more bytes sent than "Limit per message (MB)" | 6 MB | the image is not sent |
 
 The two limits per message count what went out for the message on screen, whatever is drawn again meanwhile: a changed setting, the translation turned off and on. An image on its way when the images are drawn again is sent once. "Retranslate" counts again from zero, and what the earlier translation still waits for is not sent.

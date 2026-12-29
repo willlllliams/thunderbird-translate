@@ -9,7 +9,7 @@ The module in `src/offline/bergamot/` translates plain text on the user's comput
 | Method or function | Result |
 | --- | --- |
 | `translate(texts, src, tgt)` | `Promise<string[]>`, one output per input, same order |
-| `listPairs(forceRefresh?)` | `Promise<BergamotPairInfo[]>`, sorted by source, then target |
+| `list({ refresh })` | `Promise<{ items: BergamotPairInfo[] }>`: the pairs Mozilla offers and the installed ones, sorted by source, then target; rejects when the model list cannot be read. `refresh` reads the list from Mozilla again |
 | `install(src, tgt, onProgress?, signal?)` | `Promise<void>`; `onProgress(doneBytes, totalBytes)`. Requests of the pages go through `offline-admin.ts` and `src/offline/install-registry.ts`, which run one installation per pair: a second request shares the running one's progress, cancellation and result |
 | `remove(src, tgt)` | `Promise<void>` |
 | `installedKeys()` | `Promise<Set<string>>`, the keys of the installed pairs, e.g. `"en>zh-Hans"` |

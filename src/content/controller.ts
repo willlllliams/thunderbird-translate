@@ -32,8 +32,10 @@
  * provisional ones included, is shown as text. The results keep the text as
  * the service returned it, so a change of the switch only renders again.
  * The images of the message (images.ts) start with the translation and stop
- * with it; a change of their settings, a new display mode or Markdown switch
- * never asks for them again, a retranslation does.
+ * with it. A new display mode or Markdown switch leaves them alone, a change
+ * of their own settings draws them again: a result the new settings still
+ * give comes from memory or the cache, any other is asked for. A
+ * retranslation asks for all of them again.
  */
 
 import type { ConsentNeed, TextUse } from "../shared/consent"
