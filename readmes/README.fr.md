@@ -60,6 +60,7 @@ Ouvrez un message et cliquez sur le bouton « Traduire le message » de la barre
 
 - « Traduire ce message » lance la traduction. Tant qu’une traduction est affichée, le bouton indique « Afficher l’original ».
 - « Retraduire » interroge de nouveau tous les niveaux et ignore le cache ; « Résumé et tâches » affiche le résumé du message au-dessus de lui.
+- Un message quitté avec sa traduction ou son résumé à l’écran les affiche de nouveau de lui-même quand vous y revenez, même après un redémarrage de Thunderbird : depuis le cache, sans nouvelle requête. « Afficher l’original », ou « Fermer » dans le résumé, y met fin pour ce message.
 - Le mode d’affichage, la langue source (« Détecter automatiquement » par défaut), la langue cible, une liste de services par niveau, la traduction précise avec le mode de la traduction des images (désactivée, demander sous chaque image, activée ; grisé, avec le bouton « Activer la traduction précise », tant que la traduction précise est désactivée) et l’interrupteur « Traduire automatiquement les messages qui ne sont pas dans la langue cible ».
 
 | Raccourci | Action |

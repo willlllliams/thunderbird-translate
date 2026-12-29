@@ -60,6 +60,7 @@ Open a message and click the "Translate message" button in the message header to
 
 - "Translate this message" starts translating. While a translation is shown, the button reads "Show original".
 - "Retranslate" asks every tier again and ignores the cache; "Summary and to-dos" shows the summary of the message above it.
+- A message you leave with its translation or summary on screen shows both again by itself when you return to it, also after a restart of Thunderbird: from the cache, without a new request. "Show original", or "Close" in the summary, ends this for the message.
 - Display mode, source language ("Detect automatically" by default), target language, one service list per tier, precise translation with the mode of image translation (off, ask under each image, on; greyed out with a "Turn on precise translation" button while precise translation is off), and the switch "Automatically translate messages not in the target language".
 
 | Shortcut | Action |

@@ -2,7 +2,14 @@
 
 All notable changes to this project are documented in this file, with the date of each version. It lists what users of the extension notice. The record up to 1.12.0 with the internal changes is kept in [docs/archive/CHANGELOG-full.md](docs/archive/CHANGELOG-full.md). Versions follow [Semantic Versioning](https://semver.org/).
 
-## 3.2.0 - 2026-12-29
+## 3.3.0 - 2026-12-29
+
+Version 3.2.0 was not published; its changes are part of this version.
+
+### Returning to a message
+
+- A message you left translated shows its translation again by itself when you open it again, and a summary you left open shows again as well, also after a restart of Thunderbird. Both come from the cache, and nothing is sent to a service. "Show original", or "Close" in the summary, ends this for the message.
+- It needs the cache, which is on by default, and the results for every paragraph under the current settings. When one is missing, because a paragraph had failed, the cache dropped it, or the service, the model or the languages changed, the message opens as the original and "Translate this message" works as before. Images without a cached result wait for a click, also in the image mode "On".
 
 ### Usage and limits
 

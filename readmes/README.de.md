@@ -60,6 +60,7 @@ Eine Nachricht öffnen und in der Symbolleiste des Nachrichtenkopfs auf „Nachr
 
 - „Diese Nachricht übersetzen“ startet die Übersetzung. Solange eine Übersetzung angezeigt wird, lautet die Schaltfläche „Original anzeigen“.
 - „Neu übersetzen“ fragt jede Stufe erneut und ignoriert den Cache; „Zusammenfassung und Aufgaben“ zeigt die Zusammenfassung der Nachricht über ihr.
+- Eine Nachricht, die man mit angezeigter Übersetzung oder Zusammenfassung verlässt, zeigt beides beim nächsten Öffnen von selbst wieder an, auch nach einem Neustart von Thunderbird: aus dem Cache, ohne neue Anfrage. „Original anzeigen“ oder „Schließen“ in der Zusammenfassung beendet das für diese Nachricht.
 - Anzeigemodus, Ausgangssprache („Automatisch erkennen“ ist voreingestellt), Zielsprache, pro Stufe eine Liste der Dienste, „Präzise Übersetzung“ mit dem Modus der Bildübersetzung (aus, unter jedem Bild fragen, ein; ausgegraut mit der Schaltfläche „Präzise Übersetzung einschalten“, solange die präzise Übersetzung aus ist) und der Schalter „Nachrichten, die nicht in der Zielsprache verfasst sind, automatisch übersetzen“.
 
 | Tastenkombination | Aktion |

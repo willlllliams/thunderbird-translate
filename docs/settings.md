@@ -355,7 +355,7 @@ The title line reads "Summary and to-dos · <service>" and holds three buttons:
 
 - "Copy as Markdown" puts the summary on the clipboard as Markdown, a heading per part and a list item per entry. The button then says "Copied", or "Copying failed" when Thunderbird refused the clipboard, and keeps the focus.
 - "Regenerate" asks the service again, past the cache.
-- "Close" removes the panel. Turning the translation off leaves it on screen.
+- "Close" removes the panel. Turning the translation off leaves it on screen. A summary left open shows again when the message is opened again, see [Returning to a message](#returning-to-a-message).
 
 The panel is collapsible and opens expanded, or collapsed when the settings say so.
 
@@ -747,6 +747,18 @@ In the popup and on the settings page, a selected dictionary or Bergamot that la
 
 The Cache section turns the cache on or off (on by default), sets the maximum number of cached paragraphs (5000 by default, 0–100000), shows the current number of entries and clears the cache. The cache is stored in the IndexedDB storage of the extension in the Thunderbird profile, one record per entry with the time it was used last, and drops the least recently used entries beyond the maximum. New results and uses go to the database together, 5 seconds after the first of them. Up to version 3.1.1 the cache was one list in `storage.local`, which the first use moves into the database.
 
+### Returning to a message
+
+A message left with its translation on screen shows the translation again by itself when it is opened again, and so does a summary left open. This also holds in another tab and after a restart of Thunderbird. There is no switch of its own: it works while the cache is on.
+
+- Both come from the cache alone. No service is asked, no consent panel opens, and nothing counts toward the usage.
+- The translation shows only when the cache has the result of the highest tier for every paragraph. Otherwise the message opens as the original, and "Translate this message" translates it as usual, with the cached paragraphs from the cache. A result is missing when its paragraph had failed, when the cache dropped it, or when the service, the model, a prompt, the languages or, with an AI service, the display mode changed since.
+- A summary that is not in the cache stays away. The automatic summary asks for none because of a translation shown again; "For every opened message" goes on as for any message.
+- With image translation, results in the cache show under their images. Every other image gets its button, also in mode "On", and no remote image is requested from its server before a click.
+- "Show original" ends it for the translation of the message and "Close" for its summary, until you translate the message or open its summary again.
+
+The background script notes that a translation or summary was left open as an entry of the cache. The entry is found by a hash of the Message-ID, which stays the same after a restart and when the message moves to another folder; a message without a Message-ID gets none. "Clear cache" deletes these entries with the others, and they count toward the maximum number of entries. Like every entry, they reach the database up to 5 seconds later: a message opened right before Thunderbird closes may not be noted.
+
 ## Translation style
 
 The Translation style section sets how translations look in the message:
@@ -816,7 +828,7 @@ Settings of version 3.0.0 and later are read as they are. Settings of earlier ve
 | Permission | What the extension uses it for |
 | --- | --- |
 | `messagesModify` | showing translations inside the displayed message: Thunderbird runs the content script of `messageDisplayScripts` and injects it into a message already on screen only with this permission. The extension changes no stored message. |
-| `messagesRead` | reading the header of the displayed message with `messageDisplay.getDisplayedMessage()`: its sender, date and subject go with the request of its summary. The extension reads no message body this way and stores no header. Image translation reads the id of the displayed message and, with `messages.getAttachmentFile()`, the image parts of that message whose images pass the filters of [Which images](#which-images): inline images of the body and image attachments, never another attachment. For a remote image it reads the HTML of that message with `messages.getFull()`, to check that the message names the address of the image. |
+| `messagesRead` | reading the header of the displayed message with `messageDisplay.getDisplayedMessage()`: its sender, date and subject go with the request of its summary, and its Message-ID tells whether its translation or summary was left open (see [Returning to a message](#returning-to-a-message)). The extension reads no message body this way and stores no header; of the Message-ID the cache holds a hash. Image translation reads the id of the displayed message and, with `messages.getAttachmentFile()`, the image parts of that message whose images pass the filters of [Which images](#which-images): inline images of the body and image attachments, never another attachment. For a remote image it reads the HTML of that message with `messages.getFull()`, to check that the message names the address of the image. |
 | `sensitiveDataUpload` | sending the paragraphs of a message to the online services of the tiers in use, the message to the AI service of its summary, and the images you ask to translate, or that mode "On" takes, to the vision service |
 | `storage` | the settings, the state of the setup guide and the record of the usage in `storage.local` |
 | `unlimitedStorage` | the dictionary packs, the Bergamot models (13 to 48 MB per direction) and the translation cache in IndexedDB, which the browser then neither evicts nor caps |
@@ -855,7 +867,7 @@ The endpoint field of a local service notes that `localhost` is this computer (t
 - Two lists come from the network, without any message text: the list of dictionary packs from this repository's GitHub releases and the list of Bergamot models from Mozilla. The background script reads them and keeps the copy it read; the settings page and the setup guide show the offline lists from that copy.
 - The background script reads a list when a page shows it and, while the dictionary or Bergamot is the service of a tier, when Thunderbird starts, when the settings change, and when the popup or the settings page asks what is missing. It reads either list again once the copy in memory is older than 6 hours (the dictionary list per release tag). After a failed read, either list is read again 10 minutes later at the earliest; until then it answers with the copy in memory, and the Bergamot list also with the copy saved by an earlier session, if there is one. "Reload list" in either offline section of the settings page reads its list at once. Translating a message reads neither list, also when a pack or model is missing.
 - The packs and models themselves are downloaded only when you click "Download" or one of the download buttons. The extension contacts no other network address.
-- The translation cache is stored locally and can be turned off or cleared on the settings page.
+- The translation cache is stored locally and can be turned off or cleared on the settings page. It also holds which messages were left with their translation or summary open, by a hash of the Message-ID.
 - The record under [Usage and limits](#usage-and-limits) holds numbers of requests, tokens and characters by service, model and month, and no text. It stays on this computer, and "Reset usage" deletes it. The extension sends no statistics to anyone.
 
 ## Known limitations

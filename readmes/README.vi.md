@@ -60,6 +60,7 @@ Mở một thư và nhấn nút "Dịch thư" trên thanh công cụ ở phần 
 
 - "Dịch thư này" bắt đầu dịch. Khi bản dịch đang hiển thị, nút này đổi thành "Hiện bản gốc".
 - "Dịch lại" hỏi lại mọi tầng và bỏ qua bộ nhớ đệm; "Tóm tắt và việc cần làm" hiện bản tóm tắt của thư phía trên thư.
+- Thư mà bạn rời đi khi bản dịch hoặc bản tóm tắt còn trên màn hình sẽ tự hiện lại cả hai khi bạn mở lại thư, kể cả sau khi khởi động lại Thunderbird: lấy từ bộ nhớ đệm, không gửi yêu cầu mới. Nút "Hiện bản gốc", hoặc "Đóng" trong bản tóm tắt, chấm dứt việc này đối với thư đó.
 - Chế độ hiển thị, ngôn ngữ nguồn (mặc định là "Tự động phát hiện"), ngôn ngữ đích, danh sách dịch vụ của từng tầng, dịch chính xác cùng chế độ dịch hình ảnh (tắt, hỏi dưới mỗi ảnh, bật; bị làm mờ kèm nút "Bật dịch chính xác" khi dịch chính xác đang tắt), và công tắc "Tự động dịch thư không ở ngôn ngữ đích".
 
 | Phím tắt | Tác dụng |

@@ -60,6 +60,7 @@ Abra un mensaje y haga clic en el botón "Traducir mensaje" de la barra de herra
 
 - "Traducir este mensaje" inicia la traducción. Mientras se muestra una traducción, el botón dice "Mostrar original".
 - "Volver a traducir" consulta de nuevo a todos los niveles e ignora la caché; "Resumen y tareas" muestra el resumen del mensaje encima de él.
+- Un mensaje que se deja con la traducción o el resumen en pantalla vuelve a mostrarlos por sí solo al abrirlo de nuevo, también después de reiniciar Thunderbird: desde la caché, sin una nueva solicitud. "Mostrar original", o "Cerrar" en el resumen, pone fin a esto para ese mensaje.
 - Modo de visualización, idioma de origen ("Detectar automáticamente" de forma predeterminada), idioma de destino, una lista de servicios por nivel, la traducción precisa con el modo de la traducción de imágenes (desactivada, preguntar bajo cada imagen, activada; en gris y con el botón "Activar la traducción precisa" mientras la traducción precisa está desactivada) y el interruptor "Traducir automáticamente los mensajes que no estén en el idioma de destino".
 
 | Atajo | Acción |

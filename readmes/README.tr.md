@@ -60,6 +60,7 @@ Bir ileti açın ve ileti başlığı araç çubuğundaki "İletiyi çevir" dü�
 
 - "Bu iletiyi çevir" çeviriyi başlatır. Çeviri gösterilirken düğmenin adı "Özgün metni göster" olur.
 - "Yeniden çevir" her kademeye yeniden sorar ve önbelleği yok sayar; "Özet ve yapılacaklar" iletinin özetini iletinin üstünde gösterir.
+- Çevirisi veya özeti ekrandayken ayrıldığınız ileti, yeniden açtığınızda ikisini de kendiliğinden gösterir; Thunderbird yeniden başlatıldıktan sonra da böyledir. İçerik önbellekten gelir, yeni istek gönderilmez. "Özgün metni göster" veya özetteki "Kapat" bunu o ileti için sona erdirir.
 - Görünüm modu, kaynak dil (varsayılan "Otomatik algıla"), hedef dil, her kademe için bir hizmet listesi, görsel çevirisinin moduyla (kapalı, her görselin altında sor, açık; hassas çeviri kapalıyken soluk gösterilir ve yanında "Hassas çeviriyi aç" düğmesi bulunur) hassas çeviri ve "Hedef dilde olmayan iletileri otomatik olarak çevir" anahtarı.
 
 | Kısayol | İşlem |
