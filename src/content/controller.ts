@@ -172,18 +172,10 @@ export class TranslationController {
     this.allowed.follow(prev?.consent ?? [], next.consent)
     this.applyStyleVars()
     if (!this.active || !prev) return
-    if (prev.targetLang !== next.targetLang || prev.sourceLang !== next.sourceLang || prev.precise !== next.precise) {
-      this.stop()
-      await this.start()
-      return
-    }
+    if (prev.targetLang !== next.targetLang || prev.sourceLang !== next.sourceLang || prev.precise !== next.precise) return this.restart()
     const changed = TIERS.filter((tier) => prev.signatures[tier] !== next.signatures[tier])
     // A tier now uses an online service the user has not allowed yet: translate again from the start, which asks first.
-    if (changed.length > 0 && this.consentNeeds(next).length > 0) {
-      this.stop()
-      await this.start()
-      return
-    }
+    if (changed.length > 0 && this.consentNeeds(next).length > 0) return this.restart()
     this.deps.images?.update(next.image)
     if (prev.mode !== next.mode || prev.style.preset !== next.style.preset || prev.renderMarkdown !== next.renderMarkdown) this.rerender()
     if (this.settleTimer) clearTimeout(this.settleTimer)
@@ -245,8 +237,15 @@ export class TranslationController {
   async retranslate(): Promise<void> {
     if (!this.active) return
     this.memo.clear()
-    this.stop(true)
-    await this.start(true, true)
+    await this.restart(true)
+  }
+
+  /** Translate again from the start; `again`: a retranslation. The badge and the popup hear of the stop in between only when a consent panel asks first. */
+  private async restart(again = false): Promise<void> {
+    this.clear(again)
+    const started = this.start(again, again)
+    if (!this.active) this.report()
+    await started
   }
 
   async toggle(): Promise<void> {
@@ -307,8 +306,14 @@ export class TranslationController {
     if (session === this.session) this.deps.notice?.end()
   }
 
-  /** `again`: a retranslation follows. */
-  stop(again = false): void {
+  stop(): void {
+    this.clear()
+    this.report()
+  }
+
+  /** Put the message back as it was; `again`: a retranslation follows. */
+  private clear(again = false): void {
+    this.reportPending = false
     if (this.settleTimer) clearTimeout(this.settleTimer)
     this.settleTimer = null
     this.deps.consent?.clear()
@@ -326,7 +331,6 @@ export class TranslationController {
     this.lastError = ""
     this.deps.notice?.clear(again)
     this.deps.root()?.ownerDocument.getElementById(STYLE_ID)?.remove()
-    this.report()
   }
 
   private memoKey(tier: Tier, text: string): string {

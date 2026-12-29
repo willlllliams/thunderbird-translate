@@ -425,6 +425,34 @@ describe("progress reports", () => {
     expect(reports.length).toBe(before + 2)
     vi.useRealTimers()
   })
+
+  it("leave out the stop of a restart, unless the consent panel asks before the new start", async () => {
+    useFakeTimers()
+    const consent = { ask: () => new Promise<boolean>(() => {}), clear: () => {} }
+    // The languages of a long message take longer than the interval of the reports.
+    const detect = () => new Promise<string>((resolve) => setTimeout(() => resolve("en"), 300))
+    const { c, reports } = await mount("<p>Good morning</p>", publicSettings({ targetLang: "fr" }), { translate: answering((text) => ok(`T:${text}`)), consent, detect })
+    void c.start()
+    await vi.advanceTimersByTimeAsync(1000)
+    for (const restart of [() => c.retranslate(), () => c.updateSettings(publicSettings({ targetLang: "de" })), () => c.updateSettings(publicSettings({ targetLang: "de", precise: true }))]) {
+      reports.length = 0
+      void restart()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(reports.at(-1)).toMatchObject({ active: true, total: 1, done: 1 })
+      expect(reports.every((state) => state.active && state.total === 1)).toBe(true)
+    }
+    // Also while a report still waits.
+    reports.length = 0
+    void c.retranslate()
+    await vi.advanceTimersByTimeAsync(301)
+    void c.retranslate()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reports.every((state) => state.active && state.total === 1)).toBe(true)
+    void c.updateSettings(publicSettings({ targetLang: "de", precise: true, signatures: { machine: "deepl" }, consent: [{ id: "deepl", host: "api.deepl.com" }] }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reports.at(-1)).toMatchObject({ active: false, total: 0 })
+    vi.useRealTimers()
+  })
 })
 
 describe("lifecycle", () => {

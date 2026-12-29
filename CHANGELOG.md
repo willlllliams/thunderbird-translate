@@ -29,6 +29,7 @@ All notable changes to this project are documented in this file, with the date o
 ### Display
 
 - "ON" on the toolbar button is blue from the start. Thunderbird drew it in its own red for a moment in every tab.
+- "Retranslate", other languages and a change of precise translation no longer take "ON" off the toolbar button for a moment, nor the "Summary" button above the message, whose text moved up and down with it. The popup no longer shows the message as not translated in between.
 
 ### Popup
 
