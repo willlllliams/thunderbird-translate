@@ -605,7 +605,7 @@ describe("service panel", () => {
       test.click()
       expect(test.disabled).toBe(true)
       const result = panel().lastElementChild as HTMLElement
-      expect(result.textContent).toBe(ENGLISH.t("testRunning"))
+      expect(result.textContent).toBe(ENGLISH.t("probeRunning"))
       await until(() => expect(test.disabled).toBe(false))
       return result
     }

@@ -96,7 +96,7 @@
   "removeBlockedTier": "Die Stufe „$1“ nutzt diesen Dienst und er kann daher nicht entfernt werden. Wählen Sie zuerst einen anderen Dienst oder „Nicht verwendet“ für diese Stufe.",
   "buttonShowKey": "Anzeigen",
   "buttonHideKey": "Ausblenden",
-  "testRunning": "Test läuft…",
+  "probeRunning": "Warten auf die Antwort des Dienstes…",
   "testOk": "OK: $1",
   "testFailed": "Verbindungstest fehlgeschlagen",
   "getKey": "Schlüssel / Dokumentation",

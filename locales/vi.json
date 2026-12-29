@@ -96,7 +96,7 @@
   "removeBlockedTier": "Tầng \"$1\" đang dùng dịch vụ này nên không thể gỡ. Hãy chọn dịch vụ khác hoặc \"Không dùng\" cho tầng đó trước.",
   "buttonShowKey": "Hiện",
   "buttonHideKey": "Ẩn",
-  "testRunning": "Đang kiểm tra…",
+  "probeRunning": "Đang chờ dịch vụ trả lời…",
   "testOk": "Thành công: $1",
   "testFailed": "Kiểm tra kết nối thất bại",
   "getKey": "Lấy khóa / tài liệu",

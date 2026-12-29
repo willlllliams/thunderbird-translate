@@ -48,7 +48,7 @@ export async function probe<A extends Answer>(session: SettingsSession, { button
   const config = { ...session.provider(id) }
   const access = requestHostAccess(id, config)
   box.className = "test-result"
-  box.textContent = t("testRunning")
+  box.textContent = t("probeRunning")
   button.disabled = true
   try {
     // Without the permission the background script refuses and says why.

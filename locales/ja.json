@@ -96,7 +96,7 @@
   "removeBlockedTier": "段階「$1」がこのサービスを使用しているため、削除できません。先にその段階で別のサービスまたは「未使用」を選んでください。",
   "buttonShowKey": "表示",
   "buttonHideKey": "隠す",
-  "testRunning": "テスト中…",
+  "probeRunning": "サービスの応答を待っています…",
   "testOk": "成功: $1",
   "testFailed": "接続テストに失敗しました",
   "getKey": "キーの取得 / ドキュメント",

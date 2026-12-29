@@ -96,7 +96,7 @@
   "removeBlockedTier": "El nivel «$1» usa este servicio, por lo que no se puede quitar. Elija antes otro servicio o «No se usa» para ese nivel.",
   "buttonShowKey": "Mostrar",
   "buttonHideKey": "Ocultar",
-  "testRunning": "Probando…",
+  "probeRunning": "Esperando la respuesta del servicio…",
   "testOk": "Correcto: $1",
   "testFailed": "La prueba de conexión falló",
   "getKey": "Obtener una clave / documentación",

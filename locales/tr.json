@@ -98,7 +98,7 @@
   "removeBlockedTier": "\"$1\" kademesi bu hizmeti kullandığı için hizmet kaldırılamaz. Önce o kademe için başka bir hizmet veya \"Kullanılmıyor\" seçin.",
   "buttonShowKey": "Göster",
   "buttonHideKey": "Gizle",
-  "testRunning": "Test ediliyor…",
+  "probeRunning": "Hizmetin yanıtı bekleniyor…",
   "testOk": "Başarılı: $1",
   "testFailed": "Bağlantı testi başarısız oldu",
   "getKey": "Anahtar al / belgeler",

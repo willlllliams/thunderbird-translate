@@ -250,7 +250,7 @@ describe("Read models", () => {
     expect([button.textContent, button.title, select.hidden]).toEqual([ENGLISH.t("buttonReadModels"), ENGLISH.t("tipReadModels"), true])
     expect([input.getAttribute("list"), suggested()[0]]).toEqual(["providerModels", "gpt-6-luna"])
     button.click()
-    expect([button.disabled, box.textContent]).toEqual([true, ENGLISH.t("testRunning")])
+    expect([button.disabled, box.textContent]).toEqual([true, ENGLISH.t("probeRunning")])
     await until(() => expect(box.textContent).toBe(ENGLISH.t("modelsRead", [3])))
     expect(button.disabled).toBe(false)
     expect(respond).toHaveBeenCalledWith({ type: "listModels", providerId: "openai", config: page.stored().providers.openai })
@@ -307,7 +307,7 @@ describe("Read models", () => {
     const page = await open(settings((s) => (s.providers.gemini = { ...emptyProviderConfig(), enabled: true, apiKey: "k" })), answering())
     const { button, select, box, suggested } = field("summaryModel")
     button.click()
-    await until(() => expect(box.textContent).not.toBe(ENGLISH.t("testRunning")))
+    await until(() => expect(box.textContent).not.toBe(ENGLISH.t("probeRunning")))
     enter($<HTMLSelectElement>("summaryProvider"), "gemini")
     expect([box.textContent, select.hidden, suggested()[0]]).toEqual(["", true, "gemini-3.5-flash-lite"])
     // The language changes the texts; the models that were read stay.

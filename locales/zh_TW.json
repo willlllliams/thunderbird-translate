@@ -96,7 +96,7 @@
   "removeBlockedTier": "「$1」層級正在使用此服務，無法移除。請先為該層級選擇其他服務或「不使用」。",
   "buttonShowKey": "顯示",
   "buttonHideKey": "隱藏",
-  "testRunning": "測試中…",
+  "probeRunning": "等待服務回應…",
   "testOk": "成功：$1",
   "testFailed": "連線測試失敗",
   "getKey": "取得金鑰 / 說明文件",

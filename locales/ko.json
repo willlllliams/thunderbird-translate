@@ -96,7 +96,7 @@
   "removeBlockedTier": "'$1' 단계가 이 서비스를 사용하고 있어 제거할 수 없습니다. 먼저 해당 단계에 다른 서비스나 '사용 안 함'을 선택하세요.",
   "buttonShowKey": "보기",
   "buttonHideKey": "숨기기",
-  "testRunning": "테스트 중…",
+  "probeRunning": "서비스의 응답을 기다리는 중…",
   "testOk": "성공: $1",
   "testFailed": "연결 테스트 실패",
   "getKey": "키 발급 / 문서",

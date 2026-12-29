@@ -98,7 +98,7 @@
   "removeBlockedTier": "The tier \"$1\" uses this service, so it cannot be removed. Choose another service or \"Not used\" for that tier first.",
   "buttonShowKey": "Show",
   "buttonHideKey": "Hide",
-  "testRunning": "Testing…",
+  "probeRunning": "Waiting for the service to answer…",
   "testOk": "OK: $1",
   "testFailed": "Connection test failed",
   "getKey": "Get a key / docs",
