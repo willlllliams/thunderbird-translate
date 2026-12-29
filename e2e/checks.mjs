@@ -405,6 +405,25 @@ function welcomeLine({ report }) {
   return `${demo}${downloads}stored ${JSON.stringify(report.downloaded?.bergamotRecords)}, then deleted; system languages ${JSON.stringify(report.systemLanguages)}`
 }
 
+/** The AI translation of every paragraph and the four parts of the summary. */
+function expectBoth({ expect, c }, seen) {
+  expect(seen?.state?.active === true && seen.state.total === c.paragraphs && seen.state.done === c.paragraphs, "not every paragraph is translated", seen?.state)
+  expect(seen?.shown?.length === c.paragraphs && seen.shown.every((s) => s.mark === null && s.text.startsWith("[AI bilingual] ")), "a paragraph does not show its AI translation", seen?.shown)
+  expect(seen?.summary?.atTop === true && seen.summary.parts.length === 4, "the summary is not at the top of the message with its four parts", seen?.summary)
+}
+
+function checkLeftOpen(run) {
+  expectBoth(run, run.report.left)
+}
+
+/** Everything from the cache, none of it asked for by the probe. */
+function checkAgain(run) {
+  const { expect, report, calls } = run
+  expectBoth(run, report.again)
+  expect(online(calls).length === 0, "a service was requested for a message shown again", online(calls))
+  expect(report.events.length === report.again?.state?.total && report.events.every((e) => e.tier === "ai" && e.ok), "the lower tiers were asked as well", report.events.map((e) => `${e.tier}:${e.ok}`))
+}
+
 /** By the name of the run, or the kind several runs share: its check, and its line in the log. */
 export const KINDS = {
   message: {
@@ -420,6 +439,8 @@ export const KINDS = {
   machine: { check: checkMachine, line: ({ report, calls }) => `${progress(report.translated?.state)} in ${calls.filter((x) => x.type === "mt").length} requests` },
   limit: { check: checkLimit, line: ({ report, calls }) => `usage ${JSON.stringify(report.usage)}; ${online(calls).filter((x) => x.at >= report.againAt).length} requests after the limit, ${report.again?.shown?.length} translations of Google kept` },
   summary: { check: checkSummary, line: ({ report, calls }) => `${report.first?.parts?.length} parts; ${calls.filter((x) => x.type === "ai" && x.mode === "summary").length} summary requests for 3 summaries` },
+  "left-open": { check: checkLeftOpen, line: ({ report }) => `${progress(report.left?.state)}, summary with ${report.left?.summary?.parts?.length} parts` },
+  again: { check: checkAgain, line: ({ report, calls }) => `after a restart ${progress(report.again?.state)}, summary with ${report.again?.summary?.parts?.length} parts; ${online(calls).length} requests` },
   "image-ask": { check: checkImageAsk, line: imageLine },
   "image-auto": { check: checkImageAuto, line: imageLine },
   "image-off": { check: checkImageOff, line: imageLine },

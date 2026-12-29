@@ -47,6 +47,8 @@ type Report = Record<string, unknown>
 const TIMEOUT_MS = 30_000
 /** How long the "auto-skip" scenario waits for a translation that must not start. */
 const SKIP_WAIT_MS = 2500
+/** The cache writes its new entries 5 s after the first of them (background/cache.ts). */
+const CACHE_WRITTEN_MS = 7000
 /** How long a consent panel, or the mode "off" of the images, stays while nothing may be requested. */
 const QUIET_MS = 1500
 
@@ -242,6 +244,24 @@ export function createContentProbe(): ContentProbe {
     await send({ e2e: "screenshot", name: "summary-panel", windowType: "mail:messageWindow" })
   }
 
+  /** The "left-open" scenario: a translation and a summary stay on screen until the cache has written them. */
+  async function leftOpen(report: Report): Promise<void> {
+    await translate()
+    await send({ e2e: "command", command: "summarize" })
+    await until("the summary", () => (summaryPanel()?.parts.length ?? 0) > 0)
+    report.left = { state: last, shown: snapshot(root()!), summary: summaryPanel() }
+    await sleep(CACHE_WRITTEN_MS)
+  }
+
+  /** The "again" scenario, after a restart of Thunderbird: the probe only waits for both. */
+  async function again(report: Report): Promise<void> {
+    await finished()
+    await until("the summary", () => (summaryPanel()?.parts.length ?? 0) > 0)
+    await sleep(QUIET_MS)
+    report.again = { state: last, shown: snapshot(root()!), summary: summaryPanel() }
+    await send({ e2e: "screenshot", name: "shown-again", windowType: "mail:messageWindow" })
+  }
+
   /** What is under the images of the message: the part of the image, its button, consent panel, result and note. */
   const imageSlots = () =>
     Array.from(document.querySelectorAll<HTMLElement>(".tt-image"), (slot) => {
@@ -418,6 +438,8 @@ export function createContentProbe(): ContentProbe {
     consent,
     limit,
     summary,
+    "left-open": leftOpen,
+    again,
     ...Object.fromEntries(["deepl", "baidu", "youdao", "caiyun"].map((service) => [`machine-${service}`, machine])),
     "image-ask": onImages(imageAsk),
     "image-auto": onImages(imageAuto),

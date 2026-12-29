@@ -52,7 +52,7 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   settings.imageConsent = image && scenario !== "image-ask" ? [consentEntry(settings, "custom")] : []
   // The earlier runs share the profile and its cache: in these runs Google, the AI service and the machine translators
   // have to answer themselves, not the cache. Every other run has the cache on, the "summary" run to answer its second
-  // request from it.
+  // request from it, the "again" run to show what the "left-open" run left.
   settings.cache.enabled = !(scenario === "missing" || scenario.startsWith("auto") || scenario === "consent" || scenario === "limit" || machine || scenario === "image-auto" || scenario === "image-switch" || scenario === "image-remote")
   return settings
 }

@@ -36,6 +36,9 @@ const RUNS = [
   ...["deepl", "baidu", "youdao", "caiyun"].map((service) => ({ name: `machine-${service}`, kind: "machine", eml: "html.eml", paragraphs: 7, service })),
   { name: "limit", eml: "html.eml", paragraphs: 7 },
   { name: "summary", eml: "html.eml" },
+  // One message in two starts of Thunderbird: translated with its summary open, then shown again by itself.
+  { name: "left-open", eml: "again.eml", generated: true, paragraphs: 7 },
+  { name: "again", eml: "again.eml", generated: true, paragraphs: 7 },
   ...["ask", "auto", "off", "switch"].map((mode) => ({ name: `image-${mode}`, eml: "image.eml" })),
   { name: "image-remote", eml: "remote.eml", generated: true },
   { name: "welcome" },
@@ -84,6 +87,8 @@ async function main() {
   const server = await startMockServer({ fixtures, screenshots, log: (m) => extensionLog.push(m) })
   console.log(`mock server: ${server.url}`)
   writeFileSync(join(work, "remote.eml"), remoteEml(server.url))
+  // The HTML message under a Message-ID of its own: no earlier run left anything open in it.
+  writeFileSync(join(work, "again.eml"), readFileSync(join(fixtures, "html.eml"), "utf8").replace("<tt-e2e-html@", "<tt-e2e-again@"))
 
   // The test build, against the mock server.
   execFileSync(process.execPath, [join(root, "scripts", "build.mjs"), "--e2e", server.url], { cwd: root, stdio: ["ignore", "ignore", "inherit"] })
