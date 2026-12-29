@@ -79,7 +79,7 @@
       "google-free": { enabled: true, apiKey: "", baseURL: "", model: "" },
       "microsoft-free": { enabled: true, apiKey: "", baseURL: "", model: "" },
       bergamot: { enabled: true, apiKey: "", baseURL: "", model: "" },
-      openai: { enabled: true, apiKey: "sk-example-key-for-screenshots", baseURL: "", model: "gpt-4.1-mini" },
+      openai: { enabled: true, apiKey: "sk-example-key-for-screenshots", baseURL: "", model: "" },
     },
     precise: { enabled: imagesShot },
     image: { mode: imagesShot ? "auto" : "ask" },
@@ -120,10 +120,6 @@
         return {}
       case "cacheStats":
         return { size: 1342 }
-      case "grantConsent":
-      case "openOptions":
-      case "muteOfflinePairs":
-        return undefined
       default:
         return undefined
     }
@@ -193,7 +189,6 @@
   const api = {
     runtime: {
       getURL: (path) => `${origin}/${String(path).replace(/^\//, "")}`,
-      getManifest: () => ({ version: "3.0.0", name: "Multi Translate for Thunderbird" }),
       sendMessage: (req) => respond(req),
       connect,
       onMessage: runtimeMessage,
@@ -220,7 +215,8 @@
       create: async () => ({}),
       remove: async () => {},
     },
-    permissions: { contains: async () => true, request: async () => true, onAdded: listeners(), onRemoved: listeners() },
+    // As after the installation: every service may be reached, the access to remote images has not been granted.
+    permissions: { contains: async ({ origins }) => !origins.includes("https://*/*"), request: async () => true, onAdded: listeners(), onRemoved: listeners() },
     messageDisplayAction: { setTitle: async () => {}, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
     commands: { onCommand: listeners() },
   }

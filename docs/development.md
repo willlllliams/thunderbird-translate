@@ -140,7 +140,7 @@ licenses/        license texts for THIRD-PARTY-NOTICES.txt: those some npm packa
 scripts/         build, checks of locales, links and layers, release notes, source archive, live endpoint test
 vendor/
   bergamot/      Bergamot engine: the WebAssembly binary (bergamot-translator.wasm.zst) and its glue script (bergamot-translator.js), as Mozilla publishes them; README.md names their source and hashes
-tools/           dict-build: the pipeline that builds the dictionary packs; store-screenshots: the screenshots of the add-on listing; readme-gif: the animations of the READMEs
+tools/           dict-build: the pipeline that builds the dictionary packs; store-screenshots: the screenshots of the add-on listing; readme-gif: the animations of the READMEs; lib: the local server and the headless Chrome both use
 store/           the add-on listing on addons.thunderbird.net: texts, privacy policy, notes to reviewers (English, with Simplified Chinese versions), screenshots and icons
 readmes/         translated versions of the README
 docs/            reference and developer documentation; media/ holds the animations of the READMEs; archive/ keeps the full changelog up to 1.12.0 and the size analysis of 1.5.2

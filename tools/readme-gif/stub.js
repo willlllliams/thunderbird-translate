@@ -235,7 +235,6 @@
   const api = {
     runtime: {
       getURL: (path) => `${origin}/${String(path).replace(/^\//, "")}`,
-      getManifest: () => ({ version: "3.0.0", name: "Multi Translate for Thunderbird" }),
       sendMessage: (req) => respond(req),
       connect,
       onMessage: listeners(),
@@ -265,7 +264,8 @@
       create: async () => ({}),
       remove: async () => {},
     },
-    permissions: { contains: async () => true, request: async () => true, onAdded: listeners(), onRemoved: listeners() },
+    // As after the installation: every service may be reached, the access to remote images has not been granted.
+    permissions: { contains: async ({ origins }) => !origins.includes("https://*/*"), request: async () => true, onAdded: listeners(), onRemoved: listeners() },
     messageDisplayAction: { setTitle: async () => {}, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
     commands: { onCommand: listeners() },
   }
