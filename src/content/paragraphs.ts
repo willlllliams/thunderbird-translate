@@ -121,8 +121,9 @@ function isMailTextPre(el: Element): boolean {
 /**
  * Readable text of an inline subtree: whitespace collapsed like HTML, <br> as
  * a newline. With `pre`, whitespace is kept. `skipCode` drops code-like text.
+ * Of several nodes, the text one after the other.
  */
-export function extractText(root: Node, pre = false, skipCode = false): string {
+export function extractText(root: Node | Node[], pre = false, skipCode = false): string {
   let out = ""
   const walk = (node: Node) => {
     if (node.nodeType === 3) {
@@ -145,7 +146,7 @@ export function extractText(root: Node, pre = false, skipCode = false): string {
     for (const child of Array.from(el.childNodes)) walk(child)
     if (!pre && BLOCK_TAGS.has(tag) && out && !out.endsWith("\n")) out += "\n"
   }
-  walk(root)
+  for (const node of [root].flat()) walk(node)
   if (pre) return unwrapPlainText(out.replace(/\r\n?/g, "\n").replace(/^\n+|\s+$/g, ""))
   return out
     .split("\n")
@@ -167,8 +168,7 @@ export function collectParagraphs(root: HTMLElement): Collected {
   const units: Unit[] = []
   const saved: { container: Element; children: Node[] }[] = []
 
-  const addUnit = (el: HTMLElement, pre: boolean) => {
-    const text = extractText(el, pre)
+  const addUnit = (el: HTMLElement, pre: boolean, text = extractText(el, pre)) => {
     if (!hasTranslatableText(text)) return
     // A paragraph made only of code is left alone.
     if (!pre && !hasTranslatableText(extractText(el, false, true))) return
@@ -222,9 +222,11 @@ export function collectParagraphs(root: HTMLElement): Collected {
     const flush = () => {
       if (current.length === 0) return
       if (hasText(current, true)) {
+        // Read before the nodes move: Thunderbird hides the "> " marks of a quote with a style that applies in the document only.
+        const text = extractText(current, true)
         const span = wrap(current)
         out.push(span)
-        addUnit(span, true)
+        addUnit(span, true, text)
       } else {
         out.push(...current)
       }

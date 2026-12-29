@@ -99,6 +99,14 @@ describe("paragraph detection", () => {
     expect(texts(html)).toEqual(["Hello Bob,", "> Could you please confirm that the report will be ready\n> with the client on Thursday?"])
   })
 
+  it("leaves out the \"> \" tags of a quote that Thunderbird hides, so its wrapped lines join", () => {
+    // The style of Thunderbird while quotes show as a bar (mail.quoted_graphical, the default); it names an ancestor, so it applies in the document only.
+    const style = '<style>.moz-text-plain[graphical-quote="true"] .moz-txt-citetags { display: none }</style>'
+    const cite = '<span class="moz-txt-citetags">&gt; </span>'
+    const html = `${style}<div class="moz-text-plain" graphical-quote="true"><blockquote type="cite"><pre class="moz-quote-pre">${cite}Could you please confirm that the report will be ready\n${cite}with the client on Thursday?\n</pre></blockquote></div>`
+    expect(texts(html)).toEqual(["Could you please confirm that the report will be ready with the client on Thursday?"])
+  })
+
   it("treats a pre inside .moz-text-flowed as plain text, with CRLF line ends", () => {
     expect(texts(`<div class="moz-text-flowed"><pre>First paragraph\r\n\r\nSecond paragraph</pre></div>`)).toEqual(["First paragraph", "Second paragraph"])
   })
