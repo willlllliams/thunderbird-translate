@@ -13,6 +13,7 @@ import { PROVIDER_PRESETS, tierOf } from "../src/shared/providers"
 const root = join(__dirname, "..")
 const read = (path: string) => readFileSync(join(root, path), "utf8")
 const READMES = ["README.md", ...readdirSync(join(root, "readmes")).map((name) => `readmes/${name}`)]
+const readmeOf = (locale: string) => (locale === "en" ? "README.md" : `readmes/README.${locale.replace("_", "-")}.md`)
 const DOCS = readdirSync(join(root, "docs"))
   .filter((name) => name.endsWith(".md"))
   .map((name) => `docs/${name}`)
@@ -61,7 +62,6 @@ describe("facts in the documents", () => {
   })
 
   it("name the extension '<name> for Thunderbird' in every interface language, as the add-on site requires, and title each README with it", () => {
-    const readmeOf = (locale: string) => (locale === "en" ? "README.md" : `readmes/README.${locale.replace("_", "-")}.md`)
     for (const locale of SUPPORTED_LOCALES) {
       const name = (JSON.parse(read(`locales/${locale}.json`)) as { extensionName: string }).extensionName
       // Thunderbird appears once, at the end, after the word for "for" of the language.
@@ -138,12 +138,18 @@ describe("facts in the documents", () => {
     const zh = read("store/privacy-policy.zh-CN.md")
     expect(en).not.toMatch(/recipients and attachments of a message are never sent/)
     expect(zh).not.toContain("收件人和附件从不发送")
-    for (const label of ["Allow access", "Test connection", "Test image", "Next", "Skip this step"]) expect([label, en.includes(`"${label}"`)]).toEqual([label, true])
-    for (const label of ["授权访问", "测试连接", "测试图片", "下一步", "跳过此步"]) expect([label, zh.includes(`“${label}”`)]).toEqual([label, true])
+    for (const label of ["Allow access", "Read models", "Test connection", "Test image", "Next", "Skip this step"]) expect([label, en.includes(`"${label}"`)]).toEqual([label, true])
+    for (const label of ["授权访问", "读取模型列表", "测试连接", "测试图片", "下一步", "跳过此步"]) expect([label, zh.includes(`“${label}”`)]).toEqual([label, true])
+  })
+
+  it("name in every README the section of the usage and the buttons that ask for a host as the interface does", () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      const m = JSON.parse(read(`locales/${locale}.json`)) as Record<string, string>
+      for (const key of ["sectionUsage", "buttonReadModels", "buttonAllowHost", "buttonTest", "buttonNext"]) expect([locale, key, read(readmeOf(locale)).includes(m[key])]).toEqual([locale, key, true])
+    }
   })
 
   it("say in the privacy section of every README that the settings page checks the free routes with the sentence of Test connection", () => {
-    const readmeOf = (locale: string) => (locale === "en" ? "README.md" : `readmes/README.${locale.replace("_", "-")}.md`)
     const line = read("README.md").split("\n").findIndex((l) => l.startsWith("- Two lists come from the network"))
     expect(line).toBeGreaterThan(0)
     const lengths = new Set(READMES.map((file) => read(file).split("\n").length))

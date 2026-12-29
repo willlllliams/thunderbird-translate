@@ -21,6 +21,8 @@ AI 服务需要审核员自己的 API 密钥；扩展的其他部分都不依赖
 - 同意在扩展的弹出窗口中给出，不再在邮件内的面板中给出，见下一节。唯一新增的 API `windows` 由此而来：按钮不在工具栏中时，弹出页面在单独的窗口中打开；出现下一个问题时扩展聚焦这个窗口，没有问题时关闭它。
 - 翻译和摘要共用每个服务的一项同意。面板和弹出窗口写明发送的内容：段落、整封邮件，或整封邮件连同发件人、日期和标题。
 - 翻译缓存从 `storage.local` 移到 IndexedDB（见“权限”中的 `storage`）。
+- AI 服务的模型字段旁新增“读取模型列表”，向该服务查询它的模型：带用户密钥、不带请求体的 GET，发往接口地址下的 `/models` 或该服务文档写明的地址（`src/background/models.ts`）。请求只在点击后发出，主机尚未授权时先申请授权。返回的名称作为文本列在选择框中。
+- 设置页新增“用量与预算”：后台脚本按模型统计每个在线服务当天和每个月得到应答的请求数，以及这些请求所用的 token 数或字符数（`src/background/usage.ts`）。这些数字保存在 `storage.local` 中，不含邮件文字，也不发送给任何人。页面按用户填写的单价算出费用；服务达到用户设置的每月上限后不再收到请求（`src/background/outbound.ts`，发往服务的每个请求都经过这里）。
 
 ## 在弹出窗口中给出同意
 
@@ -28,11 +30,11 @@ AI 服务需要审核员自己的 API 密钥；扩展的其他部分都不依赖
 
 ## 由点击触发、发送内置内容的请求
 
-有三种请求不经同意面板就到达服务，因为它们发送的是扩展内置的内容，不含用户的邮件，并且都由扩展页面上的一次点击触发。设置向导的“翻译示例邮件”按钮把页面内置的示例邮件发给所设置层级的服务，其中 AI 服务会带上密钥；`src/background/service.ts` 的 `translateForPage()` 对这种请求跳过同意检查，是否属于这种请求由 `src/background/tabs.ts` 的 `isExtensionPage(port.sender)` 判定，内容脚本的发送者地址是邮件的地址，因此无法冒充。“测试连接”（`testProvider()`）向被测试的服务发送一句固定的英文句子，“测试图片”（`ImageService.test()`）向被测试的视觉服务发送一张由扩展绘制、写着“TEST 42”的小图。翻译缓存除译文外还保存摘要（含待办的原句，每条 120 个字符）、精翻的分析和图片中识别出的文字；它在 IndexedDB 中，没有加密，隐私政策已经写明。发往 OpenRouter 的请求带有请求头 `X-Title`，内容是扩展名称（`src/background/providers/factory.ts`），OpenRouter 用它归属流量；隐私政策已经写明。
+有三种请求不经同意面板就到达服务，因为它们发送的是扩展内置的内容，不含用户的邮件，并且都由扩展页面上的一次点击触发。新手引导的“翻译示例邮件”按钮把页面内置的示例邮件发给所设置层级的服务，其中 AI 服务会带上密钥；`src/background/service.ts` 的 `translateForPage()` 对这种请求跳过同意检查，是否属于这种请求由 `src/background/tabs.ts` 的 `isExtensionPage(port.sender)` 判定，内容脚本的发送者地址是邮件的地址，因此无法冒充。“测试连接”（`testProvider()`）向被测试的服务发送一句固定的英文句子，“测试图片”（`ImageService.test()`）向被测试的视觉服务发送一张由扩展绘制、写着“TEST 42”的小图。“读取模型列表”（`listModels()`）同样由点击触发，不带任何内容；它和这两种测试一样，后台脚本只接受扩展页面发来的请求（`src/background/router.ts`）。翻译缓存除译文外还保存摘要（含待办的原句，每条 120 个字符）、精翻的分析和图片中识别出的文字；它在 IndexedDB 中，没有加密，隐私政策已经写明。发往 OpenRouter 的请求带有请求头 `X-Title`，内容是扩展名称（`src/background/providers/factory.ts`），OpenRouter 用它归属流量；隐私政策已经写明。
 
 ## 免费线路的连接检查
 
-Google 翻译和 Microsoft Translator 的免费线路在一些网络中被屏蔽（Google 翻译在中国大陆不可用）。设置页把其中一项显示为已添加的服务时，或设置向导在机器翻译一步显示它时，页面向它发送一次“测试连接”所用的固定句子（后台脚本的 `testProvider` 请求，在服务显示 0.6 秒后发出，`navigator.onLine` 为 false 时不发送），并显示它是否应答。这次请求不含邮件文字，不需要同意；两个主机都在清单中（`src/options/provider-panel.ts` 的 `reachLine()`）。
+Google 翻译和 Microsoft Translator 的免费线路在一些网络中被屏蔽（Google 翻译在中国大陆不可用）。设置页把其中一项显示为已添加的服务时，或新手引导在机器翻译一步显示它时，页面向它发送一次“测试连接”所用的固定句子（后台脚本的 `testProvider` 请求，在服务显示 0.6 秒后发出，`navigator.onLine` 为 false 时不发送），并显示它是否应答。这次请求不含邮件文字，不需要同意；两个主机都在清单中（`src/options/provider-panel.ts` 的 `reachLine()`）。
 
 ## 使用用户自己密钥的机器翻译服务
 
@@ -40,7 +42,7 @@ DeepL、百度翻译、有道智云和彩云小译属于第 2 层机器翻译，
 
 | 主机 | 服务 | 请求 |
 | --- | --- | --- |
-| `api.deepl.com`、`api-free.deepl.com` | DeepL API（Pro 密钥，以及以 `:fx` 结尾的免费计划密钥） | `POST /v2/translate`，请求头 `Authorization: DeepL-Auth-Key <key>`；“测试连接”读取 `GET /v2/usage`（`src/background/translators/deepl.ts`） |
+| `api.deepl.com`、`api-free.deepl.com` | DeepL API（以 `:fx` 结尾的密钥用第二个主机，其他密钥用第一个） | `POST /v2/translate`，请求头 `Authorization: DeepL-Auth-Key <key>`；“测试连接”读取 `GET /v2/usage`（`src/background/translators/deepl.ts`） |
 | `fanyi-api.baidu.com` | 百度翻译 | `POST /api/trans/vip/translate`，签名为应用 ID、文本、salt 和密钥拼接后的 MD5（`baidu.ts`） |
 | `openapi.youdao.com` | 有道智云 | `POST /v2/api`，用 Web Crypto 计算 SHA-256 签名（`youdao.ts`） |
 | `api.interpreter.caiyunai.com` | 彩云小译 | `POST /v1/translator`，请求头 `X-Authorization: token <token>`（`caiyun.ts`） |
@@ -108,11 +110,11 @@ xpi 中的脚本由 esbuild 打包并压缩，因此随提交附上源代码包�
 | `messagesRead` | 当前显示邮件的邮件头：内容脚本运行在邮件正文中，看不到邮件头，所以后台脚本用 `messageDisplay.getDisplayedMessage()`（`src/background/displayed.ts`）读取它的发件人、日期和标题，供摘要使用；不保存任何内容。图片翻译用同样的方式读取当前邮件的 id，并用 `messages.getAttachmentFile()`（`displayed.ts` 的 `messagePart()`）读取它的图片部件，见上文：只读正文图片和图片附件，从不读取其他附件。处理远程图片时用 `messages.getFull()`（`displayed.ts` 的 `messageImageAddresses()`）在本机读取当前邮件的 HTML 部分，只用来核对邮件中是否出现该图片地址，读到的内容不保存也不发送。 |
 | `messagesModify` | 后台脚本用 `messageDisplayScripts.register()`（`src/background/content-scripts.ts`）在显示的邮件中显示译文，并用 `tabs.executeScript()`/`insertCSS()` 把同一脚本注入扩展启动时已经打开的邮件。Thunderbird 只在有这项权限时允许这两种操作（没有它时 `messenger.messageDisplayScripts` 不存在，已在 Thunderbird 156 中验证）。扩展不修改任何已保存的邮件。 |
 | `sensitiveDataUpload` | 显示的邮件文字会发往用户选定的翻译服务；用户请求摘要或开启了自动摘要时，整封邮件连同发件人、日期和标题发往摘要所用的 AI 服务；第一次发往每个在线服务之前，用户在邮件上方的面板中确认，确认连同该服务的主机一起记录。邮件中的图片发往用户选定的视觉服务，之前另有图片下方面板中的单独确认 |
-| `storage` | 设置和新手引导的状态，保存在 `storage.local` 中（通过 `src/shared/ext.ts` 的封装调用，所以 linter 看不到这些调用）；翻译缓存保存在 IndexedDB 中，每条一个记录；3.1.1 保存在 `storage.local` 中的列表在首次使用时迁入（`src/background/cache.ts`） |
+| `storage` | 设置、新手引导的状态和“用量与预算”的用量数字，保存在 `storage.local` 中（通过 `src/shared/ext.ts` 的封装调用，所以 linter 看不到这些调用）；翻译缓存保存在 IndexedDB 中，每条一个记录；3.1.1 保存在 `storage.local` 中的列表在首次使用时迁入（`src/background/cache.ts`） |
 | `unlimitedStorage` | IndexedDB 中的离线词典包（每个 0.3 至 3.6 MB）、Bergamot 模型（每个方向 13 至 48 MB）和翻译缓存，不能被浏览器清除 |
 | 主机权限 | 只列出不需要账户就能使用的地址：谷歌翻译、微软翻译的免费线路（`edge.microsoft.com`）、Mozilla Remote Settings 及其附件 CDN（Bergamot 模型），以及 GitHub 和它的发布下载主机（词典包）。列表是 `src/shared/hosts.ts` 的 `FIXED_HOSTS`，单元测试保证它与清单一致。 |
-| 可选，逐条列出：需要用户密钥的服务的 24 个默认主机 | 使用 Azure 密钥的微软翻译、DeepL 的两个地址、百度翻译、有道智云、彩云小译和 18 个 AI 预设的默认接口地址（`src/shared/hosts.ts` 的 `KEYED_HOSTS`，单元测试保证它与清单和预设一致）。这类服务在用户填写密钥之前不发送任何请求，所以在设置服务时申请主机权限：设置页和设置向导中该服务下的“授权访问”、“测试连接”，视觉服务的“测试图片”，或设置向导中的“下一步”和“跳过此步”；没有权限时，翻译报错“扩展尚未获准连接……”。 |
-| 可选的 `http://*/*`、`https://*/*` | 用户填写的接口地址（Ollama、LM Studio、DeepLX、Azure、自定义 OpenAI 兼容服务）。用户点击“授权访问”或“测试连接”时，设置页用 `permissions.request()` 只申请这一个主机；没有权限的主机，后台脚本拒绝发送。用户在弹出窗口或设置页点击“允许读取远程图片”时，同时申请这两个模式，用来重新读取 Thunderbird 已经显示的远程图片（见上文）；没有这次点击就从不申请。 |
+| 可选，逐条列出：需要用户密钥的服务的 24 个默认主机 | 使用 Azure 密钥的微软翻译、DeepL 的两个地址、百度翻译、有道智云、彩云小译和 18 个 AI 预设的默认接口地址（`src/shared/hosts.ts` 的 `KEYED_HOSTS`，单元测试保证它与清单和预设一致）。这类服务在用户填写密钥之前不发送任何请求，所以在设置服务时申请主机权限：设置页和新手引导中该服务下的“授权访问”、“读取模型列表”、“测试连接”，视觉服务的“测试图片”，或新手引导中的“下一步”和“跳过此步”；没有权限时，翻译报错“扩展尚未获准连接……”。 |
+| 可选的 `http://*/*`、`https://*/*` | 用户填写的接口地址（Ollama、LM Studio、DeepLX、Azure、自定义 OpenAI 兼容服务）。用户点击“授权访问”、“读取模型列表”或“测试连接”时，设置页用 `permissions.request()` 只申请这一个主机；没有权限的主机，后台脚本拒绝发送。用户在弹出窗口或设置页点击“允许读取远程图片”时，同时申请这两个模式，用来重新读取 Thunderbird 已经显示的远程图片（见上文）；没有这次点击就从不申请。 |
 
 ## 第三方代码
 
@@ -138,7 +140,7 @@ Ollama 和 LM Studio 是运行在用户自己电脑上的 AI 服务器。它们�
 
 ## webext-linter
 
-用 thunderbird/webext-linter 2.3.2 检查 3.1.2 的 xpi，并用 `--sca-root` 指向解压后的源代码包（审核 schema 为 Thunderbird 162.0.1 的 release-mv2）。unsafe-html 检查和依赖的已知漏洞检查都没有报告任何问题。它把 `messagesRead` 对应到四处调用（两处 `messageDisplay.getDisplayedMessage`、`messages.getAttachmentFile` 和 `messages.getFull`，都在 `src/background/displayed.ts` 中），判为通过。所有 API 权限、6 个主机权限和可选权限（需要密钥的服务的 24 个主机，以及 `http://*/*`、`https://*/*`）都是 schema 认识的条目，6 个主机权限也通过了宽泛主机检查。远程图片的 `fetch()`（`src/background/remote-images.ts`）以参数传入 fetch 函数，所以用户数据外传检查没有列出它：它只发送一个不带 Cookie、来源页和请求体的 GET，只请求当前显示邮件 HTML 中写明的、位于公共主机上的地址，并且只在用户允许读取远程图片之后。以下调用不需要 schema 中的权限：`messageDisplayAction.openPopup()`（打开弹出窗口，显示同意面板的问题或“允许读取远程图片”）、`windows.create()`（按钮不在工具栏中时在单独的窗口中打开弹出页面）、翻译缓存、词典包和 Bergamot 模型所用的 `indexedDB`、针对可选主机的 `permissions.request()` 和 `permissions.remove()`、“复制为 Markdown”所用的 `navigator.clipboard.writeText()`。剩余项目：
+用 thunderbird/webext-linter 2.3.2 检查 3.2.0 的 xpi，并用 `--sca-root` 指向解压后的源代码包（审核 schema 为 Thunderbird 162.0.1 的 release-mv2）。unsafe-html 检查和依赖的已知漏洞检查都没有报告任何问题。它把 `messagesRead` 对应到四处调用（两处 `messageDisplay.getDisplayedMessage`、`messages.getAttachmentFile` 和 `messages.getFull`，都在 `src/background/displayed.ts` 中），判为通过。所有 API 权限、6 个主机权限和可选权限（需要密钥的服务的 24 个主机，以及 `http://*/*`、`https://*/*`）都是 schema 认识的条目，6 个主机权限也通过了宽泛主机检查。远程图片的 `fetch()`（`src/background/remote-images.ts`）以参数传入 fetch 函数，所以用户数据外传检查没有列出它：它只发送一个不带 Cookie、来源页和请求体的 GET，只请求当前显示邮件 HTML 中写明的、位于公共主机上的地址，并且只在用户允许读取远程图片之后。以下调用不需要 schema 中的权限：`messageDisplayAction.openPopup()`（打开弹出窗口，显示同意面板的问题或“允许读取远程图片”）、`windows.create()`（按钮不在工具栏中时在单独的窗口中打开弹出页面）、翻译缓存、词典包和 Bergamot 模型所用的 `indexedDB`、针对可选主机的 `permissions.request()` 和 `permissions.remove()`、“复制为 Markdown”所用的 `navigator.clipboard.writeText()`。剩余项目：
 
 - sync-xhr（`bergamot-translator.js` 第 63、70 行）：Mozilla 原版胶水脚本中 Emscripten 文件加载器的两个同步 `XMLHttpRequest`。扩展不会执行到它们：worker 自行读取 wasm，并以 `wasmBinary` 传给 `loadBergamot()`（`src/offline/bergamot/worker.ts`、`worker-core.ts`），胶水脚本因此跳过加载器。这个文件已在 `VENDOR.md` 中声明；在源代码审核模式下，linter 只从源代码包读取 vendoring 声明，所以把 xpi 中的副本当作自写代码扫描。
 - 第三方来源无法自动审计（info）：胶水脚本没有发布在 npm 上，来源是 Firefox 仓库的固定提交，sha256 一致。

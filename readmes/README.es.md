@@ -31,11 +31,13 @@ Vídeo de presentación: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) 
 - Tres niveles de traducción trabajan a la vez: un diccionario sin conexión, un traductor automático y un servicio de IA. El resultado más rápido aparece primero y el del nivel más alto lo sustituye.
 - Traducción automática sin cuenta (Google Translate, el predeterminado, y Microsoft Translator) o con una clave propia (DeepL, Baidu, Youdao, Caiyun).
 - Traducción sin conexión con paquetes de diccionario y los modelos Bergamot de Mozilla; ningún texto sale de su equipo.
-- 22 configuraciones predefinidas de proveedores de IA, entre ellas OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama y LM Studio en local, y cualquier servicio compatible con OpenAI.
+- 22 configuraciones predefinidas de proveedores de IA, entre ellas OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama y LM Studio en local, y cualquier servicio compatible con OpenAI. "Leer modelos", en la configuración, muestra los modelos que su clave puede usar.
 - Traducción precisa: el nivel de IA ve el mensaje completo, de modo que los nombres y los términos se mantienen coherentes. Con ella, un servicio de IA puede leer el texto de las imágenes de un mensaje y mostrar el original y su traducción bajo cada imagen.
   ![El botón bajo la imagen de un gráfico, el consentimiento único y la tabla de sus etiquetas con su traducción](../docs/media/images-en.gif)
 - Resumen y tareas: un servicio de IA enumera, encima del mensaje, el resumen, las tareas, las preguntas por responder y las fechas. El ajuste "Resumen automático" lo abre sin un clic, cuando se traduce el mensaje o para cada mensaje abierto. Con la traducción precisa, un mensaje demasiado largo para una sola solicitud necesita un análisis antes de traducirse; cuando el resumen usa el mismo servicio de IA y el mismo modelo que el nivel de IA, una sola solicitud escribe el análisis y el resumen.
   !["Resumen" encima de un mensaje traducido abre el panel con el resumen, las tareas, las preguntas y las fechas; "Copiar como Markdown" lo copia](../docs/media/summary-en.gif)
+- Uso y límites: la página de configuración muestra, por mes y modelo, cuántos tokens o caracteres ha usado cada servicio en línea y cuánto cuestan con los precios que usted introduce. Cada servicio puede tener un límite mensual; al alcanzarlo, no recibe más solicitudes.
+  !["Leer modelos" muestra los modelos de un servicio; "Uso y límites" muestra el uso del mes, su coste y un límite mensual](../docs/media/usage-en.gif)
 - Tres prompts editables con preajustes para variedades regionales, estilos de redacción y palabras difíciles.
 - Traducción automática opcional de todo mensaje que no esté en el idioma de destino.
 - Interfaz en 12 idiomas y una guía de configuración que se abre después de la instalación.
@@ -77,7 +79,7 @@ El resto de la configuración está en la página de configuración: el botón "
 | Nivel | Servicios | Velocidad | Calidad | Sin conexión | Coste |
 | --- | --- | --- | --- | --- | --- |
 | 1 Diccionario | Diccionario | unos milisegundos | palabra por palabra, sin gramática | sí | gratuito; unos MB por par de idiomas |
-| 2 Traducción automática | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | de uno a dos segundos por mensaje | completa y legible | solo Bergamot | gratuito; DeepL y Baidu tienen una cuota gratuita mensual, Youdao y Caiyun cobran por caracteres tras el crédito de prueba de una cuenta nueva; Bergamot descarga de 13 a 48 MB por dirección |
+| 2 Traducción automática | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | de uno a dos segundos por mensaje | completa y legible | solo Bergamot | gratuito; Baidu tiene una cuota gratuita mensual, DeepL, Youdao y Caiyun cobran por caracteres una vez agotada la cuota gratuita de una cuenta nueva; Bergamot descarga de 13 a 48 MB por dirección |
 | 3 Traducción de IA | 22 proveedores de IA | de unos segundos a un minuto | la más natural; sigue sus prompts | solo modelos locales | se factura por uso a su clave de API; los modelos locales son gratuitos |
 
 Cada nivel usa un servicio o "No se usa"; al menos un nivel necesita un servicio. La configuración predeterminada es Google Translate en el nivel 2 y nada más.
@@ -113,10 +115,10 @@ Los preajustes añaden reglas a un prompt: una variedad regional, como el inglé
 - El texto del mensaje solo va a los servicios de los niveles en uso. El diccionario y Bergamot traducen en su equipo. Un resumen, abierto con un clic o automáticamente, envía el mensaje completo, con su remitente, su fecha y su asunto, a su servicio de IA.
 - Antes de que el texto de un mensaje vaya por primera vez a un servicio en línea, un panel sobre el mensaje indica el servicio y su dirección y pregunta una vez por servicio y dirección. No se envía nada hasta hacer clic allí en «Permitir…» y luego en «Permitir» en la ventana de la extensión que se abre, que el mensaje no puede modificar; la página de configuración muestra los servicios permitidos y permite revocarlos. Con solo el diccionario y Bergamot no se pregunta nada.
 - Una imagen solo va a un servicio de IA con la traducción precisa activada: tras un clic en el botón que tiene debajo, o sola cuando la traducción de imágenes está «Activada». Antes de la primera imagen, un panel bajo ella pregunta una vez por servicio, aparte del texto. La imagen se reduce y se codifica de nuevo, sin su nombre de archivo ni sus metadatos. Una imagen remota solo entra cuando Thunderbird la muestra y usted permitió una vez leer imágenes remotas; la extensión la vuelve a pedir a su servidor, sin cookies, y nunca desde su equipo ni desde su red local.
-- La dirección de un servicio que necesita su clave (DeepL, Baidu, Youdao, Caiyun, Azure, los servicios de IA) y una dirección que usted escribe (Ollama, LM Studio, DeepLX, un servicio personalizado, una dirección modificada) necesitan permiso de conexión, que se da una vez con «Permitir acceso» o «Probar conexión» en la configuración, o con «Siguiente» en el asistente.
+- La dirección de un servicio que necesita su clave (DeepL, Baidu, Youdao, Caiyun, Azure, los servicios de IA) y una dirección que usted escribe (Ollama, LM Studio, DeepLX, un servicio personalizado, una dirección modificada) necesitan permiso de conexión, que se da una vez con «Permitir acceso», «Leer modelos» o «Probar conexión» en la configuración, o con «Siguiente» en la guía de configuración.
 - Las claves de API se guardan solo en su perfil de Thunderbird y se envían solo al punto de conexión de su propio servicio.
 - Dos listas proceden de la red, sin ningún texto de mensajes: el índice de paquetes de diccionario de las versiones de GitHub de este repositorio y los registros de modelos Bergamot de Mozilla. La página de configuración y la guía de configuración las leen para mostrar las listas sin conexión. Mientras el diccionario o Bergamot está seleccionado en un nivel, también se leen al iniciar Thunderbird, al cambiar la configuración y al abrir la ventana emergente. Traducir un mensaje nunca las lee. La página de configuración y la guía de configuración también envían la frase fija de "Probar conexión" a Google Translate (gratis) y Microsoft Translator (gratis), una vez por página y servicio, cuando muestran el servicio como añadido, para saber si esta red llega a él.
-- Los paquetes y los modelos se descargan solo cuando usted hace clic en un botón de descarga. La caché de traducciones se guarda en local y se puede desactivar o vaciar. La extensión no recopila estadísticas.
+- Los paquetes y los modelos se descargan solo cuando usted hace clic en un botón de descarga. La caché de traducciones y el registro de uso de los servicios se guardan en local; la caché se puede desactivar o vaciar, y el uso se puede borrar. La extensión no envía estadísticas a nadie.
 - Para el correo sensible, use solo el diccionario, Bergamot y modelos de IA locales (Ollama, LM Studio).
 
 ## Limitaciones conocidas
@@ -133,8 +135,8 @@ La lista completa está en [docs/settings.md](../docs/settings.md#known-limitati
 
 Los documentos siguientes están en inglés, salvo dictionary-packs.md, que está en chino.
 
-- [docs/settings.md](../docs/settings.md): cada ajuste, las listas sin conexión, los avisos de datos ausentes y la caché.
-- [docs/providers.md](../docs/providers.md): puntos de conexión, modelos predeterminados, parámetros de razonamiento y los modelos que leen imágenes, de cada servicio.
+- [docs/settings.md](../docs/settings.md): cada ajuste, las listas sin conexión, los avisos de datos ausentes, la caché y el uso con sus precios y límites.
+- [docs/providers.md](../docs/providers.md): puntos de conexión, modelos predeterminados, lectura de las listas de modelos, parámetros de razonamiento y los modelos que leen imágenes, de cada servicio.
 - [docs/batching.md](../docs/batching.md): cómo se combinan los párrafos en solicitudes, los tiempos de espera y los costes.
 - [docs/bergamot.md](../docs/bergamot.md): el motor sin conexión Bergamot, la elección y el almacenamiento de sus modelos y su compilación.
 - [docs/dictionary-packs.md](../docs/dictionary-packs.md): fuentes de datos, formato y compilación de los paquetes de diccionario (en chino).

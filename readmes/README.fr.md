@@ -31,11 +31,13 @@ Vidéo de présentation : [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0)
 - Trois niveaux de traduction fonctionnent en même temps : un dictionnaire hors ligne, un traducteur automatique et un service d’IA. Le résultat le plus rapide s’affiche en premier, puis celui du niveau le plus élevé le remplace.
 - Traduction automatique sans compte (Google Translate, par défaut, et Microsoft Translator) ou avec votre propre clé (DeepL, Baidu, Youdao, Caiyun).
 - Traduction hors ligne avec des paquets de dictionnaires et les modèles Bergamot de Mozilla ; aucun texte ne quitte votre ordinateur.
-- 22 préréglages de fournisseurs d’IA, dont OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama et LM Studio en local, ainsi que tout service compatible OpenAI.
+- 22 préréglages de fournisseurs d’IA, dont OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama et LM Studio en local, ainsi que tout service compatible OpenAI. « Lire les modèles », dans les paramètres, affiche les modèles que votre clé permet d’utiliser.
 - Traduction précise : le niveau IA voit le message entier, si bien que les noms et les termes restent cohérents. Avec elle, un service d’IA peut aussi lire le texte des images d’un message et afficher l’original et sa traduction sous chaque image.
   ![Le bouton sous l’image d’un graphique, l’autorisation unique et le tableau de ses libellés avec leur traduction](../docs/media/images-en.gif)
 - Résumé et tâches : un service d’IA liste au-dessus du message le résumé, les tâches, les questions auxquelles répondre et les dates. Le réglage « Résumé automatique » l’ouvre sans clic, quand le message est traduit ou pour chaque message ouvert. Avec la traduction précise, un message trop long pour une seule requête demande une analyse avant la traduction ; quand le résumé utilise le même service d’IA et le même modèle que le niveau IA, une seule requête rédige l’analyse et le résumé.
   ![« Résumé » au-dessus d’un message traduit ouvre le panneau avec le résumé, les tâches, les questions et les dates ; « Copier en Markdown » le copie](../docs/media/summary-en.gif)
+- Utilisation et limites : la page des paramètres indique combien de jetons ou de caractères chaque service en ligne a utilisés, par mois et par modèle, et ce que cela coûte aux tarifs que vous saisissez. Chaque service peut avoir une limite mensuelle ; une fois la limite atteinte, il ne reçoit plus de requêtes.
+  ![« Lire les modèles » affiche les modèles d’un service ; « Utilisation et limites » montre l’utilisation du mois, son coût et une limite mensuelle](../docs/media/usage-en.gif)
 - Trois invites modifiables, avec des préréglages pour les variantes régionales, les styles d’écriture et les mots difficiles.
 - Traduction automatique facultative de chaque message qui n’est pas dans la langue cible.
 - Interface en 12 langues et guide de configuration qui s’ouvre après l’installation.
@@ -77,7 +79,7 @@ Tous les autres paramètres se trouvent sur la page de paramètres : le bouton �
 | Niveau | Services | Vitesse | Qualité | Hors ligne | Coût |
 | --- | --- | --- | --- | --- | --- |
 | 1 Dictionnaire | Dictionnaire | quelques millisecondes | mot à mot, sans grammaire | oui | gratuit ; quelques Mo par paire de langues |
-| 2 Traduction automatique | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | une à deux secondes par message | complète et lisible | Bergamot seulement | gratuit ; DeepL et Baidu ont un quota gratuit mensuel, Youdao et Caiyun facturent au caractère après le crédit d’essai d’un nouveau compte ; Bergamot télécharge 13 à 48 Mo par direction |
+| 2 Traduction automatique | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | une à deux secondes par message | complète et lisible | Bergamot seulement | gratuit ; Baidu a un quota gratuit mensuel, DeepL, Youdao et Caiyun facturent au caractère une fois épuisé le quota gratuit d’un nouveau compte ; Bergamot télécharge 13 à 48 Mo par direction |
 | 3 Traduction par l’IA | 22 fournisseurs d’IA | de quelques secondes à une minute | la plus naturelle ; suit vos invites | modèles locaux seulement | facturé à l’usage sur votre clé d’API ; gratuit avec les modèles locaux |
 
 Chaque niveau utilise un service ou « Non utilisé » ; au moins un niveau a besoin d’un service. Par défaut, seul le niveau 2 est actif, avec Google Translate.
@@ -113,10 +115,10 @@ Les préréglages ajoutent des règles à une invite : une variante régionale c
 - Le texte des messages va uniquement aux services des niveaux utilisés. Le dictionnaire et Bergamot traduisent sur votre ordinateur. Un résumé, ouvert d’un clic ou automatiquement, envoie le message entier, avec son expéditeur, sa date et son objet, à son service d’IA.
 - Avant que le texte d’un message parte pour la première fois vers un service en ligne, un panneau au-dessus du message nomme le service et son adresse et demande une fois par service et par adresse. Rien n’est envoyé avant un clic sur « Autoriser… », puis sur « Autoriser » dans la fenêtre de l’extension qui s’ouvre et que le message ne peut pas modifier ; la page de paramètres liste les services autorisés et permet de les révoquer. Avec le dictionnaire et Bergamot seuls, rien n’est demandé.
 - Une image ne part vers un service d’IA qu’avec la traduction précise activée : après un clic sur le bouton placé dessous, ou d’elle-même quand la traduction des images est « Activée ». Avant la première image, un panneau sous celle-ci demande une fois par service, à part du texte. L’image est réduite et réencodée, sans son nom de fichier ni ses métadonnées. Une image distante n’est prise en compte que si Thunderbird l’affiche et que vous avez autorisé une fois la lecture des images distantes ; l’extension la redemande alors à son serveur, sans cookies, et jamais depuis votre ordinateur ni votre réseau local.
-- L’adresse d’un service qui demande votre clé (DeepL, Baidu, Youdao, Caiyun, Azure, les services d’IA) et une adresse que vous saisissez (Ollama, LM Studio, DeepLX, un service personnalisé, une adresse modifiée) demandent une autorisation de connexion, donnée une fois avec « Autoriser l’accès » ou « Tester la connexion » dans les paramètres, ou avec « Suivant » dans l’assistant.
+- L’adresse d’un service qui demande votre clé (DeepL, Baidu, Youdao, Caiyun, Azure, les services d’IA) et une adresse que vous saisissez (Ollama, LM Studio, DeepLX, un service personnalisé, une adresse modifiée) demandent une autorisation de connexion, donnée une fois avec « Autoriser l’accès », « Lire les modèles » ou « Tester la connexion » dans les paramètres, ou avec « Suivant » dans le guide de configuration.
 - Les clés d’API sont stockées uniquement dans votre profil Thunderbird et ne sont envoyées qu’à l’adresse de leur propre service.
 - Deux listes proviennent du réseau, sans aucun texte de message : l’index des paquets de dictionnaires, tiré des releases GitHub de ce dépôt, et les enregistrements des modèles Bergamot, tirés de Mozilla. La page de paramètres et le guide de configuration les lisent pour afficher les listes hors ligne. Tant que le dictionnaire ou Bergamot est sélectionné dans un niveau, elles sont aussi lues au démarrage de Thunderbird, lors d’un changement de paramètres et à l’ouverture de la fenêtre contextuelle. La traduction d’un message ne les lit jamais. La page de paramètres et le guide de configuration envoient aussi la phrase fixe de « Tester la connexion » à Google Translate (gratuit) et à Microsoft Translator (gratuit), une fois par page et par service, lorsqu’ils affichent le service comme ajouté, pour savoir si ce réseau l’atteint.
-- Les paquets et les modèles ne sont téléchargés que lorsque vous cliquez sur un bouton de téléchargement. Le cache de traduction est stocké localement ; il peut être désactivé ou vidé. L’extension ne collecte aucune statistique.
+- Les paquets et les modèles ne sont téléchargés que lorsque vous cliquez sur un bouton de téléchargement. Le cache de traduction et le relevé d’utilisation des services sont stockés localement ; le cache peut être désactivé ou vidé, et le relevé effacé. L’extension n’envoie de statistiques à personne.
 - Pour le courrier sensible, utilisez uniquement le dictionnaire, Bergamot et des modèles d’IA locaux (Ollama, LM Studio).
 
 ## Limites connues
@@ -133,8 +135,8 @@ La liste complète se trouve dans [docs/settings.md](../docs/settings.md#known-l
 
 Les documents ci-dessous sont en anglais, sauf dictionary-packs.md, qui est en chinois.
 
-- [docs/settings.md](../docs/settings.md) : chaque paramètre, les listes hors ligne, les avis de données manquantes et le cache.
-- [docs/providers.md](../docs/providers.md) : adresses d’API, modèles par défaut, paramètres de réflexion et modèles qui lisent les images, pour chaque service.
+- [docs/settings.md](../docs/settings.md) : chaque paramètre, les listes hors ligne, les avis de données manquantes, le cache, ainsi que l’utilisation, ses tarifs et ses limites.
+- [docs/providers.md](../docs/providers.md) : adresses d’API, modèles par défaut, lecture des listes de modèles, paramètres de réflexion et modèles qui lisent les images, pour chaque service.
 - [docs/batching.md](../docs/batching.md) : comment les paragraphes sont regroupés en requêtes, délais d’attente et coûts.
 - [docs/bergamot.md](../docs/bergamot.md) : le moteur hors ligne Bergamot, le choix et le stockage de ses modèles et sa compilation.
 - [docs/dictionary-packs.md](../docs/dictionary-packs.md) : sources des données, format et construction des paquets de dictionnaire (en chinois).

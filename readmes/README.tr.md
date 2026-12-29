@@ -31,11 +31,13 @@ Tanıtım videosu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 dk)
 - Üç çeviri kademesi aynı anda çalışır: çevrimdışı sözlük, makine çevirisi ve yapay zekâ hizmeti. En hızlı sonuç önce görünür, en yüksek kademenin sonucu gelince onun yerini alır.
 - Hesap gerektirmeyen makine çevirisi (varsayılan Google Translate ve Microsoft Translator) veya kendi anahtarınızla DeepL, Baidu, Youdao ve Caiyun.
 - Sözlük paketleri ve Mozilla'nın Bergamot modelleriyle çevrimdışı çeviri; hiçbir metin bilgisayarınızdan çıkmaz.
-- OpenAI, Claude, Gemini, DeepSeek, Qwen, yerel Ollama ve LM Studio ile OpenAI uyumlu her hizmeti içeren 22 yapay zekâ sağlayıcısı ön ayarı.
+- OpenAI, Claude, Gemini, DeepSeek, Qwen, yerel Ollama ve LM Studio ile OpenAI uyumlu her hizmeti içeren 22 yapay zekâ sağlayıcısı ön ayarı. Ayarlardaki "Modelleri oku", anahtarınızla kullanabileceğiniz modelleri listeler.
 - Hassas çeviri: yapay zekâ kademesi iletinin tamamını görür, bu yüzden adlar ve terimler tutarlı kalır. Bununla bir yapay zekâ hizmeti iletinin görsellerindeki metni de okuyup her görselin altında özgün metni ve çevirisini gösterebilir.
   ![Bir grafik görselinin altındaki düğme, bir kez istenen onay ve etiketlerin çevirileriyle tablosu](../docs/media/images-en.gif)
 - Özet ve yapılacaklar: bir yapay zekâ hizmeti iletinin üstünde özeti, yapılacakları, yanıtlanacak soruları ve tarihleri listeler. "Otomatik özet" ayarı özeti tıklamadan açar: ileti çevrildiğinde ya da açılan her ileti için. Hassas çeviride tek isteğe sığmayan uzun bir ileti, çeviriden önce bir analiz gerektirir; özet, yapay zekâ kademesiyle aynı yapay zekâ hizmetini ve modeli kullanıyorsa analizi ve özeti tek bir istek yazar.
   ![Çevrilmiş iletinin üstündeki "Özet" özeti, yapılacakları, soruları ve tarihleri içeren paneli açar; "Markdown olarak kopyala" onu kopyalar](../docs/media/summary-en.gif)
+- Kullanım ve sınırlar: ayarlar sayfası her çevrimiçi hizmetin kaç token veya karakter kullandığını ve bunun girdiğiniz fiyatlarla ne tuttuğunu aya ve modele göre gösterir. Her hizmete aylık bir sınır konabilir; sınırına ulaşan hizmete artık istek gönderilmez.
+  !["Modelleri oku" bir hizmetin modellerini listeler; "Kullanım ve sınırlar" bu ayın kullanımını, maliyetini ve aylık sınırı gösterir](../docs/media/usage-en.gif)
 - Bölgesel çeşitler, yazım üslupları ve zor sözcükler için hazır ayarları olan, düzenlenebilir üç istem.
 - Hedef dilde olmayan her iletinin isteğe bağlı otomatik çevirisi.
 - 12 dilde arayüz ve kurulumdan sonra açılan bir kurulum rehberi.
@@ -77,7 +79,7 @@ Diğer tüm ayarlar, Eklenti yöneticisinde eklentinin "Seçenekler" düğmesiyl
 | Kademe | Hizmetler | Hız | Kalite | Çevrimdışı | Maliyet |
 | --- | --- | --- | --- | --- | --- |
 | 1 Sözlük | Sözlük | birkaç milisaniye | sözcük sözcük, dilbilgisi yok | evet | ücretsiz; dil çifti başına birkaç MB |
-| 2 Makine çevirisi | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | ileti başına bir ila iki saniye | eksiksiz ve okunaklı | yalnızca Bergamot | ücretsiz; DeepL ve Baidu'nun aylık ücretsiz kotası var, Youdao ve Caiyun yeni hesabın deneme kredisinden sonra karakter başına ücret alır; Bergamot yön başına 13–48 MB indirir |
+| 2 Makine çevirisi | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | ileti başına bir ila iki saniye | eksiksiz ve okunaklı | yalnızca Bergamot | ücretsiz; Baidu'nun aylık ücretsiz kotası var, DeepL, Youdao ve Caiyun yeni hesabın ücretsiz kotası bitince karakter başına ücret alır; Bergamot yön başına 13–48 MB indirir |
 | 3 Yapay zekâ çevirisi | 22 yapay zekâ sağlayıcısı | birkaç saniye ile bir dakika arası | en doğal; istemlerinizi izler | yalnızca yerel modeller | API anahtarınıza kullanım başına faturalanır; yerel modeller ücretsizdir |
 
 Her kademe bir hizmet kullanır veya "Kullanılmıyor" olarak kalır; en az bir kademede hizmet olmalıdır. Varsayılan, 2. kademede Google Translate olması ve başka hiçbir şey olmamasıdır.
@@ -113,10 +115,10 @@ Hazır ayarlar isteme kural ekler: Britanya İngilizcesi veya Tayvan kullanımı
 - İleti metni yalnızca kullanılan kademelerin hizmetlerine gider. Sözlük ve Bergamot bilgisayarınızda çeviri yapar. Tıklayarak ya da otomatik olarak açılan bir özet, iletinin tamamını göndereni, tarihi ve konusuyla birlikte özetin yapay zekâ hizmetine gönderir.
 - Bir iletinin metni bir çevrimiçi hizmete ilk kez gitmeden önce iletinin üstündeki bir panel hizmeti ve adresini gösterir ve her hizmet ve adres için bir kez sorar. Orada "İzin ver…" ve ardından açılan, iletinin değiştiremediği eklenti penceresinde "İzin ver" düğmesine tıklanana kadar hiçbir şey gönderilmez; ayarlar sayfası izin verilen hizmetleri listeler ve izni geri almayı sağlar. Yalnızca sözlük ve Bergamot kullanılırsa hiçbir şey sorulmaz.
 - Bir görsel yalnızca hassas çeviri açıkken bir yapay zekâ hizmetine gider: altındaki düğmeye tıklandıktan sonra ya da görsel çevirisi "Açık" olduğunda kendiliğinden. İlk görselden önce altındaki panel, metinden ayrı olarak her hizmet için bir kez sorar. Görsel küçültülüp yeniden kodlanır; dosya adı ve üst verileri gönderilmez. Uzak bir görsel yalnızca Thunderbird onu gösterdiğinde ve uzak görselleri okumaya bir kez izin verdiğinizde dahil edilir; eklenti onu sunucusundan bir kez daha ister, çerez göndermez ve bilgisayarınızdaki ya da yerel ağınızdaki görselleri hiçbir zaman okumaz.
-- Anahtarınızı isteyen bir hizmetin adresi (DeepL, Baidu, Youdao, Caiyun, Azure, yapay zekâ hizmetleri) ve elle girilen bir adres (Ollama, LM Studio, DeepLX, özel bir hizmet, değiştirilmiş bir adres) bağlantı için bir kez izin ister; izin ayarlarda "Erişime izin ver" veya "Bağlantıyı test et" ile ya da kurulum rehberinde "İleri" ile verilir.
+- Anahtarınızı isteyen bir hizmetin adresi (DeepL, Baidu, Youdao, Caiyun, Azure, yapay zekâ hizmetleri) ve elle girilen bir adres (Ollama, LM Studio, DeepLX, özel bir hizmet, değiştirilmiş bir adres) bağlantı için bir kez izin ister; izin ayarlarda "Erişime izin ver", "Modelleri oku" veya "Bağlantıyı test et" ile ya da kurulum rehberinde "İleri" ile verilir.
 - API anahtarları yalnızca Thunderbird profilinizde saklanır ve yalnızca kendi hizmetlerinin uç noktasına gönderilir.
 - İki liste, hiçbir ileti metni içermeden ağdan gelir: bu deponun GitHub sürümlerindeki sözlük paketi dizini ve Mozilla'nın Bergamot model kayıtları. Ayarlar sayfası ve kurulum rehberi, çevrimdışı listeleri göstermek için bunları okur. Bir kademede sözlük veya Bergamot seçiliyken Thunderbird başlarken, ayarlar değişirken ve açılır pencere açılırken de okunurlar. Bir iletiyi çevirmek bunları hiçbir zaman okumaz. Ayarlar sayfası ve kurulum rehberi ayrıca Google Translate (ücretsiz) ve Microsoft Translator (ücretsiz) hizmetini eklenmiş olarak gösterdiklerinde, bu ağdan erişilip erişilemediğini anlamak için "Bağlantıyı test et" düğmesinin sabit cümlesini sayfa ve hizmet başına bir kez gönderir.
-- Paketler ve modeller yalnızca bir indirme düğmesine tıkladığınızda indirilir. Çeviri önbelleği yerel olarak saklanır; kapatılabilir veya temizlenebilir. Eklenti hiçbir istatistik toplamaz.
+- Paketler ve modeller yalnızca bir indirme düğmesine tıkladığınızda indirilir. Çeviri önbelleği ve hizmetlerin kullanım kayıtları yerel olarak saklanır; önbellek kapatılabilir veya temizlenebilir, kullanım sıfırlanabilir. Eklenti hiç kimseye istatistik göndermez.
 - Hassas iletiler için yalnızca sözlüğü, Bergamot'u ve yerel yapay zekâ modellerini (Ollama, LM Studio) kullanın.
 
 ## Bilinen sınırlamalar
@@ -133,8 +135,8 @@ Tam liste [docs/settings.md](../docs/settings.md#known-limitations) dosyasındad
 
 Aşağıdaki belgeler İngilizcedir; yalnızca dictionary-packs.md Çincedir.
 
-- [docs/settings.md](../docs/settings.md): her ayar, çevrimdışı listeler, eksik veri bildirimleri ve önbellek.
-- [docs/providers.md](../docs/providers.md): her hizmetin uç noktaları, varsayılan modelleri, düşünme parametreleri ve görsel okuyabilen modelleri.
+- [docs/settings.md](../docs/settings.md): her ayar, çevrimdışı listeler, eksik veri bildirimleri, önbellek ve kullanım (fiyatları ve sınırlarıyla).
+- [docs/providers.md](../docs/providers.md): her hizmetin uç noktaları, varsayılan modelleri, model listelerinin okunması, düşünme parametreleri ve görsel okuyabilen modelleri.
 - [docs/batching.md](../docs/batching.md): paragrafların isteklerde nasıl birleştirildiği, zaman aşımları ve maliyetler.
 - [docs/bergamot.md](../docs/bergamot.md): çevrimdışı Bergamot motoru, modellerinin seçimi ve saklanması, derlenmesi.
 - [docs/dictionary-packs.md](../docs/dictionary-packs.md): sözlük paketlerinin veri kaynakları, biçimi ve derlenmesi (Çince).

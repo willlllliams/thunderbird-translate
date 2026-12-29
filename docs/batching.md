@@ -2,7 +2,7 @@
 
 A message usually has between ten and a few dozen paragraphs. With one request per paragraph, every paragraph carries its own copy of the system prompt and instructions, and every paragraph uses one request from the rate limit. Batching merges paragraphs that arrive close together into one request, so both costs are paid per batch instead of per paragraph.
 
-The batch queue and the request queues live in `src/background/queue/`. The settings that control them are in the "Request batching" section of the settings page, see [settings.md](settings.md#request-batching-and-timeouts).
+The batch queue and the request queues live in `src/background/queue/`; `src/background/outbound.ts` holds one request queue per service and sends every request through it. The settings that control them are in the "Request batching" section of the settings page, see [settings.md](settings.md#request-batching-and-timeouts).
 
 ## Contents
 
@@ -47,7 +47,9 @@ A quoted reply of 60 lines and 3,900 characters, for example, goes out as two pi
 
 ## Request queues and retries
 
-Each service has its own request queue, so a slow AI service never holds back the dictionary or the machine translator. The queue limits the concurrent requests of its service (4 by default).
+Each service has its own request queue, so a slow AI service never holds back the dictionary or the machine translator. The queue limits the concurrent requests of its service (4 by default). Images have a queue of their own per service, with the "Concurrent requests" of the image settings.
+
+As a request leaves its queue, two things are checked once more, since both may have changed while it waited: whether the service may still receive the text or the image and a page still waits for the answer, and whether the service has reached a [monthly limit](settings.md#monthly-limits). A request that fails the check is not sent and not tried again. The answer of a request that went out is counted, with the tokens the AI service reports or the characters sent.
 
 The queue retries 408, 429, 5xx and network errors with exponential backoff, up to the number of retries in the settings (3 by default). When the server sends `Retry-After`, the queue waits for that time, up to 30 seconds. Errors such as 401 and 400 are reported without retrying.
 
@@ -123,6 +125,8 @@ I_{\text{single}} = 20 \times 210 = 4200, \qquad I_{\text{batch}} = 150 + 20 \ti
 $$
 
 Input tokens drop by about 63%, and the number of requests drops from 20 to 1. Output tokens are about the same in both cases, since the length of the translation does not change.
+
+The tokens your services reported, by model and month, are listed on the settings page under "Usage and limits" ([settings.md](settings.md#usage-and-limits)).
 
 Fewer requests matter for the free endpoints as well. Google and Microsoft limit their free endpoints by request rate, and a 20-paragraph message takes a single request.
 

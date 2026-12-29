@@ -2,7 +2,17 @@
 
 All notable changes to this project are documented in this file, with the date of each version. It lists what users of the extension notice. The record up to 1.12.0 with the internal changes is kept in [docs/archive/CHANGELOG-full.md](docs/archive/CHANGELOG-full.md). Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 3.2.0 - 2026-12-29
+
+### Usage and limits
+
+- The settings page has a new section "Usage and limits". It shows how much each online service was used today, in a month or in all, by model: the AI services in the tokens they report with each answer, the machine translators in the characters sent. The counts stay on your computer and hold no text; "Reset usage" deletes them.
+- With the prices of a service entered, per million tokens or characters, the section also shows what its use costs. OpenAI, Anthropic and Gemini have a link to their price page.
+- Each service that charges can have a monthly limit, in tokens or characters, in cost, or both. At the limit it gets no more requests until the next month or until you raise the limit. The translation of a lower tier and cached results still appear, and the mark after the paragraph says why the service was not asked. The popup names a service in use from 80 % of its limit on.
+
+### AI services
+
+- "Read models" next to every model field, on the settings page and in the setup guide, asks the AI service which models it offers you and lists them to choose from. Models that cannot translate are left out, models that read images are marked, and the field for images leaves out those that do not. What each service is asked is listed in [docs/providers.md](docs/providers.md#reading-the-list-of-models).
 
 ### Image translation
 
@@ -20,11 +30,13 @@ All notable changes to this project are documented in this file, with the date o
 
 - The chosen image mode fills its whole field, also in the languages in which "Ask under each image" takes two lines.
 - The question of a consent panel no longer touches the buttons above it.
+- The note about image translation follows a change of the interface language at once.
 
 ### Settings page
 
 - A button that cannot be used at the moment, such as "Restore default" of the text colour while it is the default, is greyed out everywhere on the page.
-- An error of "Test image" or of the offline lists that has several lines shows them on separate lines.
+- A failed "Test image" shows its reason under the title "Image test failed", as a failed connection test does. An error of the offline lists that has several lines shows them on separate lines.
+- The check boxes of "Include" in the summary settings stand next to their labels.
 - A failed connection test of DeepL names DeepL and hides the API key when the server repeats it in its answer, as the tests of the other services do.
 
 ### Updating from versions before 3.0.0

@@ -31,11 +31,13 @@ Video giới thiệu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 
 - Ba tầng dịch chạy cùng lúc: từ điển ngoại tuyến, dịch máy và dịch vụ AI. Kết quả nhanh nhất hiện trước, và kết quả của tầng cao nhất thay thế nó.
 - Dịch máy không cần tài khoản (Google Translate, mặc định, và Microsoft Translator) hoặc bằng khóa của riêng bạn (DeepL, Baidu, Youdao, Caiyun).
 - Dịch ngoại tuyến bằng gói từ điển và các mô hình Bergamot của Mozilla; không có văn bản nào rời khỏi máy của bạn.
-- 22 cấu hình sẵn cho nhà cung cấp AI, trong đó có OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama và LM Studio chạy cục bộ, cùng mọi dịch vụ tương thích OpenAI.
+- 22 cấu hình sẵn cho nhà cung cấp AI, trong đó có OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama và LM Studio chạy cục bộ, cùng mọi dịch vụ tương thích OpenAI. Nút "Đọc danh sách mô hình" trong phần cài đặt liệt kê các mô hình mà khóa của bạn dùng được.
 - Dịch chính xác: tầng AI nhận toàn bộ thư làm ngữ cảnh, nên tên riêng và thuật ngữ nhất quán. Khi bật, dịch vụ AI còn đọc được chữ trong ảnh của thư và hiện bản gốc cùng bản dịch dưới mỗi ảnh.
   ![Nút dưới ảnh biểu đồ, lần xác nhận duy nhất và bảng các nhãn kèm bản dịch](../docs/media/images-en.gif)
 - Tóm tắt và việc cần làm: một dịch vụ AI liệt kê phía trên thư bản tóm tắt, các việc cần làm, các câu hỏi cần trả lời và các ngày. Thiết lập "Tự động tóm tắt" mở bản tóm tắt mà không cần bấm, khi dịch thư hoặc cho mọi thư được mở. Với dịch chính xác, thư quá dài cho một yêu cầu cần được phân tích trước khi dịch; khi bản tóm tắt dùng cùng dịch vụ AI và mô hình với tầng AI, một yêu cầu duy nhất viết cả phần phân tích và bản tóm tắt.
   ![Nút "Tóm tắt" phía trên thư đã dịch mở bảng gồm tóm tắt, việc cần làm, câu hỏi và ngày; "Sao chép dạng Markdown" sao chép bảng đó](../docs/media/summary-en.gif)
+- Mức dùng và giới hạn: trang cài đặt cho biết theo tháng và theo mô hình mỗi dịch vụ trực tuyến đã dùng bao nhiêu token hoặc ký tự và chi phí tính theo đơn giá bạn nhập. Mỗi dịch vụ có thể có giới hạn tháng; khi đã chạm giới hạn, dịch vụ đó không nhận thêm yêu cầu nào.
+  ![Nút "Đọc danh sách mô hình" liệt kê các mô hình của dịch vụ; "Mức dùng và giới hạn" cho biết mức dùng trong tháng, chi phí và giới hạn tháng](../docs/media/usage-en.gif)
 - Ba lời nhắc có thể chỉnh sửa, kèm mẫu có sẵn cho biến thể vùng miền, văn phong và từ khó.
 - Tùy chọn tự động dịch mọi thư không ở ngôn ngữ đích.
 - Giao diện có 12 ngôn ngữ và hướng dẫn thiết lập tự mở sau khi cài đặt.
@@ -77,7 +79,7 @@ Mọi cài đặt khác nằm trên trang cài đặt: nút "Tùy chọn" của 
 | Tầng | Dịch vụ | Tốc độ | Chất lượng | Ngoại tuyến | Chi phí |
 | --- | --- | --- | --- | --- | --- |
 | 1 Từ điển | Từ điển | vài mili giây | từng từ một, không có ngữ pháp | có | miễn phí; vài MB cho mỗi cặp ngôn ngữ |
-| 2 Dịch máy | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | một đến hai giây mỗi thư | đầy đủ và dễ đọc | chỉ Bergamot | miễn phí; DeepL và Baidu có hạn mức miễn phí hằng tháng, Youdao và Caiyun tính phí theo ký tự sau phần dùng thử của tài khoản mới; Bergamot tải 13–48 MB cho mỗi chiều dịch |
+| 2 Dịch máy | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | một đến hai giây mỗi thư | đầy đủ và dễ đọc | chỉ Bergamot | miễn phí; Baidu có hạn mức miễn phí hằng tháng, DeepL, Youdao và Caiyun tính phí theo ký tự khi hết hạn mức miễn phí của tài khoản mới; Bergamot tải 13–48 MB cho mỗi chiều dịch |
 | 3 Dịch bằng AI | 22 nhà cung cấp AI | vài giây đến một phút | tự nhiên nhất; theo lời nhắc của bạn | chỉ mô hình cục bộ | tính theo mức dùng trên khóa API của bạn; mô hình cục bộ miễn phí |
 
 Mỗi tầng dùng một dịch vụ hoặc "Không dùng"; ít nhất một tầng cần có dịch vụ. Mặc định là Google Translate ở tầng 2 và không có gì khác.
@@ -113,10 +115,10 @@ Các mẫu có sẵn thêm quy tắc vào lời nhắc: biến thể vùng miề
 - Văn bản thư chỉ đến các dịch vụ của những tầng đang dùng. Từ điển và Bergamot dịch ngay trên máy của bạn. Bản tóm tắt, dù mở bằng cú bấm hay tự động, gửi toàn bộ thư cùng người gửi, ngày gửi và tiêu đề đến dịch vụ AI của bản tóm tắt.
 - Trước khi nội dung thư lần đầu được gửi đến một dịch vụ trực tuyến, bảng phía trên thư nêu tên dịch vụ và địa chỉ của nó, rồi hỏi một lần cho mỗi dịch vụ và địa chỉ. Không có gì được gửi trước khi bạn bấm "Cho phép…" ở đó rồi bấm "Cho phép" trong cửa sổ của tiện ích vừa mở, cửa sổ mà thư không thể thay đổi; trang cài đặt liệt kê các dịch vụ đã cho phép và cho phép thu hồi. Nếu chỉ dùng từ điển và Bergamot thì không có câu hỏi nào.
 - Ảnh chỉ được gửi đến dịch vụ AI khi dịch chính xác đang bật: sau khi bạn nhấn nút dưới ảnh, hoặc tự động khi dịch hình ảnh ở chế độ "Bật". Trước ảnh đầu tiên, bảng dưới ảnh hỏi một lần cho mỗi dịch vụ, tách khỏi văn bản. Ảnh được thu nhỏ và mã hóa lại, không kèm tên tệp và siêu dữ liệu. Ảnh từ xa chỉ được tính khi Thunderbird hiển thị nó và bạn đã cho phép đọc ảnh từ xa một lần; tiện ích yêu cầu lại ảnh từ máy chủ của nó một lần nữa, không kèm cookie, và không bao giờ đọc ảnh trên máy tính hay trong mạng nội bộ của bạn.
-- Địa chỉ của dịch vụ cần khóa của bạn (DeepL, Baidu, Youdao, Caiyun, Azure, các dịch vụ AI) và địa chỉ bạn tự nhập (Ollama, LM Studio, DeepLX, dịch vụ tùy chỉnh, địa chỉ đã đổi) cần được cấp quyền kết nối một lần, bằng nút "Cho phép truy cập" hoặc "Kiểm tra kết nối" trong phần cài đặt, hoặc nút "Tiếp" trong trình hướng dẫn thiết lập.
+- Địa chỉ của dịch vụ cần khóa của bạn (DeepL, Baidu, Youdao, Caiyun, Azure, các dịch vụ AI) và địa chỉ bạn tự nhập (Ollama, LM Studio, DeepLX, dịch vụ tùy chỉnh, địa chỉ đã đổi) cần được cấp quyền kết nối một lần, bằng nút "Cho phép truy cập", "Đọc danh sách mô hình" hoặc "Kiểm tra kết nối" trong phần cài đặt, hoặc nút "Tiếp" trong trình hướng dẫn thiết lập.
 - Khóa API chỉ được lưu trong hồ sơ Thunderbird của bạn và chỉ được gửi đến endpoint của chính dịch vụ đó.
 - Hai danh sách lấy từ mạng, không kèm văn bản thư nào: chỉ mục gói từ điển từ các bản phát hành GitHub của kho mã này và các bản ghi mô hình Bergamot từ Mozilla. Trang cài đặt và hướng dẫn thiết lập đọc chúng để hiển thị danh sách ngoại tuyến. Khi từ điển hoặc Bergamot được chọn ở một tầng, chúng cũng được đọc lúc Thunderbird khởi động, khi cài đặt thay đổi và khi mở cửa sổ bật lên. Dịch một thư không bao giờ đọc chúng. Trang cài đặt và hướng dẫn thiết lập cũng gửi câu cố định của "Kiểm tra kết nối" đến Google Translate (miễn phí) và Microsoft Translator (miễn phí), mỗi trang và mỗi dịch vụ một lần, khi hiển thị dịch vụ là đã thêm, để biết mạng này có kết nối được tới dịch vụ hay không.
-- Gói và mô hình chỉ được tải khi bạn nhấn nút tải xuống. Bộ nhớ đệm bản dịch được lưu cục bộ và có thể tắt hoặc xóa. Tiện ích không thu thập số liệu thống kê.
+- Gói và mô hình chỉ được tải khi bạn nhấn nút tải xuống. Bộ nhớ đệm bản dịch và số liệu mức dùng của các dịch vụ được lưu cục bộ; có thể tắt hoặc xóa bộ nhớ đệm và xóa mức dùng. Tiện ích không gửi số liệu thống kê cho bất kỳ ai.
 - Với thư nhạy cảm, chỉ dùng từ điển, Bergamot và các mô hình AI cục bộ (Ollama, LM Studio).
 
 ## Hạn chế đã biết
@@ -133,8 +135,8 @@ Danh sách đầy đủ nằm trong [docs/settings.md](../docs/settings.md#known
 
 Các tài liệu dưới đây viết bằng tiếng Anh, riêng dictionary-packs.md viết bằng tiếng Trung.
 
-- [docs/settings.md](../docs/settings.md): mọi cài đặt, danh sách ngoại tuyến, thông báo thiếu dữ liệu và bộ nhớ đệm.
-- [docs/providers.md](../docs/providers.md): endpoint, mô hình mặc định, tham số suy nghĩ và các mô hình đọc được ảnh của từng dịch vụ.
+- [docs/settings.md](../docs/settings.md): mọi cài đặt, danh sách ngoại tuyến, thông báo thiếu dữ liệu, bộ nhớ đệm, cùng mức dùng với đơn giá và giới hạn.
+- [docs/providers.md](../docs/providers.md): endpoint, mô hình mặc định, cách đọc danh sách mô hình, tham số suy nghĩ và các mô hình đọc được ảnh của từng dịch vụ.
 - [docs/batching.md](../docs/batching.md): cách gộp đoạn thành yêu cầu, thời gian chờ và chi phí.
 - [docs/bergamot.md](../docs/bergamot.md): bộ máy dịch ngoại tuyến Bergamot, cách chọn và lưu mô hình, quy trình build.
 - [docs/dictionary-packs.md](../docs/dictionary-packs.md): nguồn dữ liệu, định dạng và cách tạo các gói từ điển (tiếng Trung).

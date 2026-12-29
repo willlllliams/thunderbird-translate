@@ -10,6 +10,7 @@ This page lists every translation service of Multi Translate for Thunderbird wit
 - [Machine translators with a key of your own](#machine-translators-with-a-key-of-your-own)
 - [AI providers](#ai-providers)
 - [Provider notes](#provider-notes)
+- [Reading the list of models](#reading-the-list-of-models)
 - [Thinking mode](#thinking-mode)
 - [Image translation](#image-translation)
 - [Source language in requests](#source-language-in-requests)
@@ -63,9 +64,9 @@ DeepL, Baidu Translate, Youdao and Caiyun are machine translators of tier 2 that
 
 The keys stay in `storage.local` of the Thunderbird profile and go only to the endpoint of their own service. The four limits apply on top of the batch settings, see [batching.md](batching.md).
 
-What each account costs, from the pages of the services (October 2026):
+What each account costs, from the pages of the services (October 2026, DeepL on 2026-12-29):
 
-- DeepL API Free translates 500,000 characters a month at no cost (DeepL support, "Usage count and billing in DeepL API"); DeepL API Pro has no free characters.
+- DeepL gives a new account the plan DeepL API Developer: 1,000,000 characters in total at no cost, which do not come back. After them the plan DeepL API Growth charges by the characters. The earlier plans DeepL API Free, with 500,000 characters a month at no cost, and DeepL API Pro can no longer be bought and go on for those who have them (DeepL support, [DeepL API plans](https://support.deepl.com/hc/en-us/articles/360021200939-DeepL-API-plans)).
 - Baidu gives a free quota every month by edition, from 50,000 characters in the standard edition to 2,000,000 with business verification (table below).
 - Youdao gives a new account 10 yuan of trial credit, 40 yuan more after identity verification (ai.youdao.com, price center), and then bills by use.
 - Caiyun gives a new account 1,000,000 characters valid for one month, then bills 39 yuan per million characters, counted on the source text with spaces and punctuation (docs.caiyunapp.com/lingocloud-api).
@@ -156,7 +157,7 @@ Baidu 52001 and 52002 and Youdao 207 are passing failures and are tried again. A
 
 All AI providers are called through `generateText` of the Vercel AI SDK. Providers with an official `@ai-sdk/*` package use that package. The others use `@ai-sdk/openai-compatible`.
 
-Endpoint, API key, model and temperature can be changed for every provider. The model field suggests common models and accepts any model name. The default temperature is 0.3, except for DeepSeek (1.3), Anthropic Claude, Google Gemini and Moonshot / Kimi (none sent).
+Endpoint, API key, model and temperature can be changed for every provider. The model field suggests common models and accepts any model name; "Read models" asks the service for its list, see [Reading the list of models](#reading-the-list-of-models). The default temperature is 0.3, except for DeepSeek (1.3), Anthropic Claude, Google Gemini and Moonshot / Kimi (none sent).
 
 | Provider | SDK package | Default endpoint | Default model | Key | Get a key |
 | --- | --- | --- | --- | --- | --- |
@@ -202,6 +203,35 @@ Some providers have extra requirements.
 - Ollama, LM Studio and any model with thinking mode on wait three times the request timeout of the settings, see [batching.md](batching.md#timeouts).
 
 The endpoint field warns when it holds the address of a provider's web console, documentation or chat app instead of its API.
+
+## Reading the list of models
+
+"Read models" next to a model field sends one GET request to the endpoint in the panel, with the key of the service (`src/background/models.ts`). The address is `<endpoint>/models`, the one the OpenAI API introduced and most services copy, unless the table names another. Three things come from the entry of a model: its name, whether it writes text, and whether it reads images.
+
+| Service | Address | What an entry tells besides the name | Source |
+| --- | --- | --- | --- |
+| OpenAI, Groq, Cerebras | `/models` | nothing | [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/list), [Groq](https://console.groq.com/docs/api-reference), [Cerebras](https://inference-docs.cerebras.ai/api-reference/models/list-models) |
+| Anthropic Claude | `/models?limit=1000` | `capabilities.image_input.supported` | [Anthropic](https://platform.claude.com/docs/en/api/models/list) |
+| Google Gemini | `/models?pageSize=1000`, answered as `models[].name` | `supportedGenerationMethods` with `generateContent` | [Gemini](https://aistudio.google.com/api-reference/models/list-models) |
+| DeepSeek | `/models` | `input_modalities`, `output_modalities` | [DeepSeek](https://api-docs.deepseek.com/api/list-models) |
+| xAI Grok | `/language-models`, answered as `models[]` | `input_modalities`, `output_modalities` | [xAI](https://docs.x.ai/developers/rest-api-reference/inference/models) |
+| Mistral AI | `/models` | `capabilities.completion_chat`, `capabilities.vision` | [Mistral](https://docs.mistral.ai/api/endpoint/models) |
+| OpenRouter | `/models` | `architecture.input_modalities`, `architecture.output_modalities` | [OpenRouter](https://openrouter.ai/docs/api/api-reference/models/get-models) |
+| Together AI | `/models`, answered as a bare array | `type`, such as `chat` or `embedding` | the official SDK of the service |
+| Fireworks AI | `/models` | `supports_chat`, `supports_image_input` | not documented |
+| DeepInfra | `/models` | `metadata.tags` with `chat`, `vision` or `vlm` | [DeepInfra](https://docs.deepinfra.com/api-reference/models/openai-models) |
+| Perplexity | `/v1/models`, the models of the Agent API, which the extension calls | nothing | [Perplexity](https://docs.perplexity.ai/api-reference/models-get) |
+| Moonshot / Kimi | `/models` | `supports_image_in` | [Kimi](https://platform.kimi.com/docs/api/list-models) |
+| SiliconFlow | `/models?sub_type=chat` | nothing; the address asks for chat models only | [SiliconFlow](https://docs.siliconflow.cn/docs/api/models-get) |
+| Ollama, LM Studio | `/models` | nothing | [Ollama](https://docs.ollama.com/api/openai-compatibility), [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/models) |
+| Zhipu GLM, DashScope, Volcengine Doubao, custom OpenAI-compatible | `/models` | nothing | not documented by these services |
+
+The documentation was read on 2026-12-29, without a key. A service whose address is not documented is asked in the same way; when it has no such address, "Models could not be read" and the answer of the service appear under the button.
+
+- A field that is missing decides nothing. Where the entry does not say whether a model writes text, the name does: names with `embed`, `rerank`, `whisper`, `tts`, `image`, `moderation` and similar parts are left out (`NO_CHAT` in `src/background/models.ts`). Where it does not say whether the model reads images, the patterns of [Image translation](#image-translation) apply.
+- The names are sorted by the alphabet, with numbers by their value, and a model listed twice appears once.
+- Azure OpenAI has no button. Its [list](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/models) names the base models, while a request needs the name of your deployment.
+- The request waits in the text queue of the service, with the timeout and the retries of the settings. It is not charged, so it counts neither towards the [usage](settings.md#usage-and-limits) nor towards a limit.
 
 ## Thinking mode
 
@@ -254,7 +284,7 @@ The switch works by matching model names. A new model whose name matches none of
 
 ## Image translation
 
-Image translation ([settings.md](settings.md#image-translation)) needs a model that reads images. No API tells whether a model takes images, so `src/shared/vision.ts` matches model names, as the thinking switch does. A model reads images ("yes", sent without a word), does not ("no": nothing is sent, and the settings page and the popup name a model that does), or is unknown (sent; "Test image" on the settings page tells). Only models that the documentation of their service names as text-only count as "no", so an unknown name is never blocked.
+Image translation ([settings.md](settings.md#image-translation)) needs a model that reads images. Only some services tell which of their models do, and only in their [list of models](#reading-the-list-of-models), so for a model in use `src/shared/vision.ts` matches its name, as the thinking switch does. A model reads images ("yes", sent without a word), does not ("no": nothing is sent, and the settings page and the popup name a model that does), or is unknown (sent; "Test image" on the settings page tells). Only models that the documentation of their service names as text-only count as "no", so an unknown name is never blocked.
 
 | Preset | Default model | Reads images | Vision model to choose |
 | --- | --- | --- | --- |

@@ -31,11 +31,13 @@ Vorstellungsvideo: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 Min
 - Drei Übersetzungsstufen arbeiten gleichzeitig: ein Offline-Wörterbuch, ein maschineller Übersetzer und ein KI-Dienst. Das schnellste Ergebnis erscheint zuerst, das der höchsten Stufe ersetzt es.
 - Maschinelle Übersetzung ohne Konto (Google Translate als Standard und Microsoft Translator) oder mit eigenem Schlüssel (DeepL, Baidu, Youdao, Caiyun).
 - Offline-Übersetzung mit Wörterbuchpaketen und den Bergamot-Modellen von Mozilla; kein Text verlässt den Computer.
-- 22 Voreinstellungen für KI-Anbieter, darunter OpenAI, Claude, Gemini, DeepSeek, Qwen, lokale Instanzen von Ollama und LM Studio sowie jeder OpenAI-kompatible Dienst.
+- 22 Voreinstellungen für KI-Anbieter, darunter OpenAI, Claude, Gemini, DeepSeek, Qwen, lokale Instanzen von Ollama und LM Studio sowie jeder OpenAI-kompatible Dienst. „Modelle abrufen“ in den Einstellungen listet die Modelle auf, die Ihr Schlüssel nutzen kann.
 - Präzise Übersetzung: Die KI-Stufe sieht die gesamte Nachricht, sodass Namen und Fachbegriffe einheitlich bleiben. Damit kann ein KI-Dienst auch den Text in den Bildern einer Nachricht lesen und unter jedem Bild Original und Übersetzung zeigen.
   ![Die Schaltfläche unter einem Diagramm, die einmalige Zustimmung und die Tabelle seiner Beschriftungen mit ihren Übersetzungen](../docs/media/images-en.gif)
 - Zusammenfassung und Aufgaben: Ein KI-Dienst listet über der Nachricht die Zusammenfassung, die Aufgaben, die zu beantwortenden Fragen und die Termine auf. Die Einstellung „Automatische Zusammenfassung“ öffnet sie ohne Klick, wenn die Nachricht übersetzt wird oder für jede geöffnete Nachricht. Ist eine Nachricht bei präziser Übersetzung zu lang für eine Anfrage, braucht sie vor der Übersetzung eine Analyse; verwendet die Zusammenfassung denselben KI-Dienst und dasselbe Modell wie die KI-Stufe, schreibt eine einzige Anfrage Analyse und Zusammenfassung.
   ![„Zusammenfassung“ über einer übersetzten Nachricht öffnet das Feld mit Zusammenfassung, Aufgaben, Fragen und Terminen; „Als Markdown kopieren“ kopiert es](../docs/media/summary-en.gif)
+- Nutzung und Limits: Die Einstellungsseite zeigt nach Monat und Modell, wie viele Token oder Zeichen jeder Online-Dienst verbraucht hat und was das zu den eingetragenen Preisen kostet. Jeder Dienst kann ein Monatslimit haben; ist es erreicht, erhält er keine Anfragen mehr.
+  ![„Modelle abrufen“ listet die Modelle eines Dienstes auf; „Nutzung und Limits“ zeigt die Nutzung des Monats, ihre Kosten und ein Monatslimit](../docs/media/usage-en.gif)
 - Drei bearbeitbare Prompts mit Vorlagen für regionale Varianten, Schreibstile und schwierige Wörter.
 - Optional: automatische Übersetzung jeder Nachricht, die nicht in der Zielsprache verfasst ist.
 - Benutzeroberfläche in 12 Sprachen und ein Einrichtungsassistent, der sich nach der Installation öffnet.
@@ -77,7 +79,7 @@ Alle weiteren Einstellungen liegen auf der Einstellungsseite, die sich über die
 | Stufe | Dienste | Geschwindigkeit | Qualität | Offline | Kosten |
 | --- | --- | --- | --- | --- | --- |
 | 1 Wörterbuch | Wörterbuch | einige Millisekunden | Wort für Wort, ohne Grammatik | ja | kostenlos; einige MB pro Sprachpaar |
-| 2 Maschinelle Übersetzung | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | ein bis zwei Sekunden pro Nachricht | vollständig und gut lesbar | nur Bergamot | kostenlos; DeepL und Baidu haben ein monatliches Freikontingent, Youdao und Caiyun rechnen nach dem Startguthaben eines neuen Kontos nach Zeichen ab; Bergamot lädt 13–48 MB pro Richtung |
+| 2 Maschinelle Übersetzung | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | ein bis zwei Sekunden pro Nachricht | vollständig und gut lesbar | nur Bergamot | kostenlos; Baidu hat ein monatliches Freikontingent, DeepL, Youdao und Caiyun rechnen nach Zeichen ab, sobald das Freikontingent eines neuen Kontos verbraucht ist; Bergamot lädt 13–48 MB pro Richtung |
 | 3 KI-Übersetzung | 22 KI-Anbieter | einige Sekunden bis eine Minute | am natürlichsten; folgt den eigenen Prompts | nur lokale Modelle | nach Verbrauch über den eigenen API-Schlüssel abgerechnet; lokale Modelle kostenlos |
 
 Jede Stufe verwendet einen Dienst oder „Nicht verwendet“; mindestens eine Stufe braucht einen Dienst. Standardmäßig ist nur Stufe 2 mit Google Translate belegt.
@@ -113,10 +115,10 @@ Vorlagen fügen einem Prompt Regeln hinzu: eine regionale Variante wie britische
 - Der Nachrichtentext geht nur an die Dienste der verwendeten Stufen. Das Wörterbuch und Bergamot übersetzen auf dem eigenen Computer. Eine Zusammenfassung, per Klick oder automatisch geöffnet, schickt die ganze Nachricht mit Absender, Datum und Betreff an ihren KI-Dienst.
 - Bevor der Text einer Nachricht zum ersten Mal an einen Online-Dienst geht, nennt ein Feld über der Nachricht den Dienst und seine Adresse und fragt einmal pro Dienst und Adresse nach. Nichts wird gesendet, bevor Sie dort auf „Erlauben…“ und dann im Fenster der Erweiterung, das sich öffnet und das die Nachricht nicht verändern kann, auf „Erlauben“ klicken; die Einstellungsseite listet die erlaubten Dienste auf und kann die Erlaubnis widerrufen. Mit Wörterbuch und Bergamot allein wird nichts gefragt.
 - Ein Bild geht nur bei eingeschalteter präziser Übersetzung an einen KI-Dienst: nach einem Klick auf die Schaltfläche darunter oder von selbst, wenn die Bildübersetzung auf „Ein“ steht. Vor dem ersten Bild fragt ein Feld darunter einmal pro Dienst nach, getrennt vom Text. Das Bild wird verkleinert und neu codiert, ohne Dateinamen und Metadaten. Ein externes Bild wird nur berücksichtigt, wenn Thunderbird es anzeigt und Sie das Lesen externer Bilder einmal erlaubt haben; die Erweiterung fordert es dann noch einmal von seinem Server an, ohne Cookies, und nie von Ihrem Computer oder aus Ihrem lokalen Netzwerk.
-- Die Adresse eines Dienstes mit Ihrem Schlüssel (DeepL, Baidu, Youdao, Caiyun, Azure, die KI-Dienste) und eine selbst eingetragene Adresse (Ollama, LM Studio, DeepLX, ein eigener Dienst, eine geänderte Adresse) brauchen einmal die Erlaubnis zur Verbindung, erteilt mit „Zugriff erlauben“ oder „Verbindung testen“ in den Einstellungen oder mit „Weiter“ im Einrichtungsassistenten.
+- Die Adresse eines Dienstes mit Ihrem Schlüssel (DeepL, Baidu, Youdao, Caiyun, Azure, die KI-Dienste) und eine selbst eingetragene Adresse (Ollama, LM Studio, DeepLX, ein eigener Dienst, eine geänderte Adresse) brauchen einmal die Erlaubnis zur Verbindung, erteilt mit „Zugriff erlauben“, „Modelle abrufen“ oder „Verbindung testen“ in den Einstellungen oder mit „Weiter“ im Einrichtungsassistenten.
 - API-Schlüssel werden nur im eigenen Thunderbird-Profil gespeichert und nur an die Adresse des jeweiligen Dienstes gesendet.
 - Zwei Listen kommen aus dem Netz, ohne jeden Nachrichtentext: der Index der Wörterbuchpakete aus den GitHub-Releases dieses Repositorys und die Bergamot-Modelleinträge von Mozilla. Die Einstellungsseite und der Einrichtungsassistent lesen sie, um die Offline-Listen anzuzeigen. Ist in einer Stufe das Wörterbuch oder Bergamot gewählt, werden sie auch beim Start von Thunderbird, bei Änderungen der Einstellungen und beim Öffnen des Pop-ups gelesen. Beim Übersetzen einer Nachricht werden sie nie gelesen. Die Einstellungsseite und der Einrichtungsassistent senden außerdem den festen Satz von „Verbindung testen“ einmal pro Seite und Dienst an Google Translate (kostenlos) und Microsoft Translator (kostenlos), sobald sie den Dienst als hinzugefügt zeigen, um zu prüfen, ob dieses Netz ihn erreicht.
-- Pakete und Modelle werden nur heruntergeladen, wenn man auf eine Download-Schaltfläche klickt. Der Übersetzungs-Cache liegt lokal und lässt sich ausschalten oder leeren. Die Erweiterung sammelt keine Statistiken.
+- Pakete und Modelle werden nur heruntergeladen, wenn man auf eine Download-Schaltfläche klickt. Der Übersetzungs-Cache und die Nutzungszahlen der Dienste liegen lokal; der Cache lässt sich ausschalten oder leeren, die Nutzung zurücksetzen. Die Erweiterung sendet niemandem Statistiken.
 - Für vertrauliche Nachrichten nur das Wörterbuch, Bergamot und lokale KI-Modelle (Ollama, LM Studio) verwenden.
 
 ## Bekannte Einschränkungen
@@ -133,8 +135,8 @@ Die vollständige Liste steht in [docs/settings.md](../docs/settings.md#known-li
 
 Die folgenden Dokumente sind auf Englisch, außer dictionary-packs.md, das auf Chinesisch ist.
 
-- [docs/settings.md](../docs/settings.md): alle Einstellungen, Offline-Listen, Hinweise bei fehlenden Daten und der Cache.
-- [docs/providers.md](../docs/providers.md): Adressen, Standardmodelle, Denk-Parameter und die Modelle, die Bilder lesen, für alle Dienste.
+- [docs/settings.md](../docs/settings.md): alle Einstellungen, Offline-Listen, Hinweise bei fehlenden Daten, der Cache sowie die Nutzung mit Preisen und Limits.
+- [docs/providers.md](../docs/providers.md): Adressen, Standardmodelle, das Abrufen der Modelllisten, Denk-Parameter und die Modelle, die Bilder lesen, für alle Dienste.
 - [docs/batching.md](../docs/batching.md): wie Absätze zu Anfragen zusammengefasst werden, Zeitlimits und Kosten.
 - [docs/bergamot.md](../docs/bergamot.md): die Offline-Engine Bergamot, Auswahl und Speicherung ihrer Modelle und ihr Build.
 - [docs/dictionary-packs.md](../docs/dictionary-packs.md): Datenquellen, Format und Erstellung der Wörterbuchpakete (auf Chinesisch).

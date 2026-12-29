@@ -6,7 +6,7 @@ The text below, from "Multi Translate for Thunderbird: privacy policy" to the en
 
 ## Multi Translate for Thunderbird: privacy policy
 
-Multi Translate for Thunderbird translates the messages you read in Thunderbird. It has no server of its own: its developer receives no data from it, and it collects no statistics, usage data or crash reports and has no accounts.
+Multi Translate for Thunderbird translates the messages you read in Thunderbird. It has no server of its own and no accounts: its developer receives no data from it, and it sends no statistics, usage data or crash reports to anyone. How much each online service was used is counted on your computer only, as described under "What is stored on your computer".
 
 ### What is sent, and to whom
 
@@ -17,7 +17,7 @@ The extension sends message text only when you translate a message or change a s
 | Google Translate | translate.googleapis.com |
 | Microsoft Translator | edge.microsoft.com, or with your own Azure Translator key the endpoint of your Azure resource (api.cognitive.microsofttranslator.com by default) |
 | DeepLX | the DeepLX server whose address you entered |
-| DeepL API | api.deepl.com, or api-free.deepl.com for a key of DeepL's free plan, or the address you entered |
+| DeepL API | api.deepl.com, or api-free.deepl.com for a key that ends in ":fx", or the address you entered |
 | Baidu Translate | fanyi-api.baidu.com |
 | Youdao | openapi.youdao.com |
 | Caiyun | api.interpreter.caiyunai.com |
@@ -56,9 +56,11 @@ Images need a consent of their own, apart from the text: before the first image 
 
 When the settings page or the setup guide shows Google Translate (free) or Microsoft Translator (free) as an added service, it sends the fixed test sentence of "Test connection" there once per page, to tell you whether the service can be reached from your network (Google Translate is not available in mainland China, for example). No message text goes with it; like any request, it shows the service your IP address.
 
-Three more requests carry built-in content of the extension and no message of yours, and each starts with your click, so no consent panel comes before them: the button "Translate the sample message" of the setup guide sends the sample message built into the extension to the services of the tiers you set up, an AI service among them with your key; "Test connection" sends one fixed test sentence to the service you tested; "Test image" sends a small built-in image with the text "TEST 42" to the vision service you tested. The code marks the first of these as a sample of a page of the extension, which a message cannot send.
+Three more requests carry built-in content of the extension and no message of yours, and each starts with your click, so no consent panel comes before them: the button "Translate the sample message" of the setup guide sends the sample message built into the extension to the services of the tiers you set up, an AI service among them with your key; "Test connection" sends one fixed test sentence to the service you tested (for DeepL it only asks, with your key, how much of your plan is used); "Test image" sends a small built-in image with the text "TEST 42" to the vision service you tested. The code marks the first of these as a sample of a page of the extension, which a message cannot send.
 
-The extension connects to the addresses listed in its manifest, to the address of a service you set up, and, after you allowed reading remote images, to the servers of the remote images Thunderbird shows, as described under Images. The manifest grants from the installation only the free routes of Google and Microsoft and the downloads of the offline data below. The address of a service that needs your key (Microsoft with an Azure key, DeepL, Baidu, Youdao, Caiyun and the AI services) and an address you type yourself, such as a local Ollama server or your DeepLX server, need your permission through Thunderbird's own prompt. The extension shows that prompt only when you click "Allow access", "Test connection" or, for the vision service, "Test image" on the settings page, or "Next" or "Skip this step" in the setup guide after you set the service up there. An update from version 3.0 or earlier keeps the access those services had.
+The button "Read models" on the settings page and in the setup guide asks an AI service which models it offers you. The request goes to the address of that service with your API key when you click the button, and it carries no text.
+
+The extension connects to the addresses listed in its manifest, to the address of a service you set up, and, after you allowed reading remote images, to the servers of the remote images Thunderbird shows, as described under Images. The manifest grants from the installation only the free routes of Google and Microsoft and the downloads of the offline data below. The address of a service that needs your key (Microsoft with an Azure key, DeepL, Baidu, Youdao, Caiyun and the AI services) and an address you type yourself, such as a local Ollama server or your DeepLX server, need your permission through Thunderbird's own prompt. The extension shows that prompt only when you click "Allow access", "Read models" or "Test connection" on the settings page or in the setup guide, "Test image" for the vision service on the settings page, or "Next" or "Skip this step" in the setup guide after you set the service up there. An update from version 3.0 or earlier keeps the access those services had.
 
 ### What is not sent
 
@@ -75,7 +77,8 @@ The extension reads the lists when the settings page or the setup guide shows th
 
 ### What is stored on your computer
 
-- The settings, including API keys, in the extension storage (storage.local) of your Thunderbird profile. They are not encrypted, like the data of other add-ons.
+- The settings, including API keys and the prices and monthly limits you enter, in the extension storage (storage.local) of your Thunderbird profile. They are not encrypted, like the data of other add-ons.
+- The counts shown under "Usage and limits" on the settings page, also in storage.local: for each online service and each of its models the number of answered requests and the tokens or characters they used, for today and for each month. They hold no text, sender or subject of a message and are sent to nobody. "Reset usage" deletes them.
 - A cache of translations, summaries and the text of images in the extension's IndexedDB storage, up to 5,000 entries by default; up to version 3.1.1 it was in storage.local and moves at the first use. Its keys hold the text or the image they come from only as a hash, but its values are not free of message content: they are the translations, the summaries with their to-dos (the quotes of the message that the to-dos rest on, up to 120 characters each, and the names and dates), the analyses of precise translation (a summary of the message, the names and terms of its glossary and the tone), and the text found in images. They are not encrypted and are not removed by revoking a consent. The settings page turns the cache off and clears it, and "Clear cache" also clears the summaries and analyses the extension keeps in memory.
 - The dictionary packs and Bergamot models you downloaded, in the extension's IndexedDB storage.
 

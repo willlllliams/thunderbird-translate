@@ -31,11 +31,13 @@ Video: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 min) · [Bilibi
 - Three translation tiers run at the same time: an offline dictionary, a machine translator and an AI service. The fastest result appears first, and the highest tier replaces it.
 - Machine translation without an account (Google Translate, the default, and Microsoft Translator), or with a key of your own (DeepL, Baidu, Youdao, Caiyun).
 - Offline translation with dictionary packs and Mozilla's Bergamot models; no text leaves your computer.
-- 22 AI provider presets, including OpenAI, Claude, Gemini, DeepSeek, Qwen, local Ollama and LM Studio, and any OpenAI-compatible service.
+- 22 AI provider presets, including OpenAI, Claude, Gemini, DeepSeek, Qwen, local Ollama and LM Studio, and any OpenAI-compatible service. "Read models" in the settings lists the models your key can use.
 - Precise translation: the AI tier sees the whole message, so names and terms stay consistent. With it, an AI service can read the text in the images of a message and show the original and its translation under each image.
   ![The button under a chart image, the one-time consent and the table of its labels with their translations](docs/media/images-en.gif)
 - Summary and to-dos: an AI service lists the summary, the to-dos, the questions to answer and the dates of a message in a panel above it. The "Automatic summary" setting opens it without a click, when the message is translated or for every opened message. With precise translation, a message too long for one request needs an analysis before translation; when the summary uses the same AI service and model as the AI tier, one request writes the analysis and the summary.
   ![The “Summary” button above a translated message opens the panel with the summary, the to-dos, the questions and the dates; “Copy as Markdown” copies it](docs/media/summary-en.gif)
+- Usage and limits: the settings page shows how many tokens or characters each online service used, by month and model, and what that costs at the prices you enter. Each service can have a monthly limit, at which it gets no more requests.
+  ![“Read models” lists the models of a service; “Usage and limits” shows what was used this month, its cost and a monthly limit](docs/media/usage-en.gif)
 - Three editable prompts with presets for regional varieties, writing styles and difficult words.
 - Optional automatic translation of every message not in the target language.
 - Interface in 12 languages and a setup guide that opens after installation.
@@ -77,7 +79,7 @@ All other settings are on the settings page: the "Options" button of the extensi
 | Tier | Services | Speed | Quality | Offline | Cost |
 | --- | --- | --- | --- | --- | --- |
 | 1 Dictionary | Dictionary | a few milliseconds | word by word, without grammar | yes | free; a few MB per language pair |
-| 2 Machine translation | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | one to two seconds per message | complete and readable | Bergamot only | free; DeepL and Baidu have a monthly free quota, Youdao and Caiyun bill by characters after the trial credit of a new account; Bergamot downloads 13–48 MB per direction |
+| 2 Machine translation | Google, Microsoft, DeepL, Baidu, Youdao, Caiyun, DeepLX, Bergamot | one to two seconds per message | complete and readable | Bergamot only | free; Baidu has a monthly free quota, DeepL, Youdao and Caiyun bill by characters after the free quota of a new account; Bergamot downloads 13–48 MB per direction |
 | 3 AI translation | 22 AI providers | a few seconds to a minute | the most natural; follows your prompts | local models only | billed per use to your API key; local models are free |
 
 Each tier uses one service or "Not used"; at least one tier needs a service. The default is Google Translate in tier 2 and nothing else.
@@ -113,10 +115,10 @@ Presets add rules to a prompt: a regional variety such as British English or Tai
 - Message text goes only to the services of the tiers in use. The dictionary and Bergamot translate on your computer. A summary, opened by a click or automatically, sends the whole message with its sender, date and subject to its AI service.
 - Before the text of a message first goes to an online service, a panel above the message names the service and its address and asks once per service and address. Nothing is sent until you click “Allow…” there and then “Allow” in the window of the extension that opens, which the message cannot change; the settings page lists the allowed services and takes them back. With only the dictionary and Bergamot, nothing is asked.
 - An image goes to an AI service only while precise translation is on: after a click on the button under it, or by itself when image translation is “On”. Before the first image, a panel under it asks once per service, apart from the text. The image is scaled down and encoded again, without its file name and metadata. A remote image takes part only once Thunderbird shows it and you allowed reading remote images once; the extension then requests it once more from its server, without cookies, and never from your computer or your local network.
-- The address of a service that needs your key (DeepL, Baidu, Youdao, Caiyun, Azure, the AI services) and an endpoint you type (Ollama, LM Studio, DeepLX, a custom service, a changed endpoint) need your permission to connect, given once with “Allow access” or “Test connection” in the settings, or with “Next” in the setup guide.
+- The address of a service that needs your key (DeepL, Baidu, Youdao, Caiyun, Azure, the AI services) and an endpoint you type (Ollama, LM Studio, DeepLX, a custom service, a changed endpoint) need your permission to connect, given once with “Allow access”, “Read models” or “Test connection” in the settings, or with “Next” in the setup guide.
 - API keys are stored only in your Thunderbird profile and are sent only to the endpoint of their own service.
 - Two lists come from the network, without any message text: the dictionary pack index from this repository's GitHub releases and the Bergamot model records from Mozilla. The settings page and the setup guide read them to show the offline lists. While the dictionary or Bergamot is selected in a tier, they are also read when Thunderbird starts, when the settings change and when the popup opens. Translating a message never reads them. The settings page and the setup guide also send the fixed sentence of "Test connection" to Google Translate (free) and Microsoft Translator (free), once per page and service, when they show the service as added, to tell whether this network reaches it.
-- Packs and models are downloaded only when you click a download button. The translation cache is stored locally and can be turned off or cleared. The extension collects no statistics.
+- Packs and models are downloaded only when you click a download button. The translation cache and the counts of how much each service was used are stored locally; the cache can be turned off or cleared, and the counts can be reset. The extension sends no statistics to anyone.
 - For sensitive mail, use only the dictionary, Bergamot and local AI models (Ollama, LM Studio).
 
 ## Known limitations
@@ -133,8 +135,8 @@ The complete list is in [docs/settings.md](docs/settings.md#known-limitations).
 
 The documents below are in English, except dictionary-packs.md, which is in Chinese.
 
-- [docs/settings.md](docs/settings.md): every setting, offline lists, missing-data notices and the cache.
-- [docs/providers.md](docs/providers.md): endpoints, default models, thinking parameters and the models that read images, for every service.
+- [docs/settings.md](docs/settings.md): every setting, offline lists, missing-data notices, the cache, and the usage with its prices and limits.
+- [docs/providers.md](docs/providers.md): endpoints, default models, the reading of the model lists, thinking parameters and the models that read images, for every service.
 - [docs/batching.md](docs/batching.md): how paragraphs are merged into requests, timeouts and costs.
 - [docs/bergamot.md](docs/bergamot.md): the Bergamot offline engine, the choice and storage of its models, and its build.
 - [docs/dictionary-packs.md](docs/dictionary-packs.md): data sources, format and build of the dictionary packs (in Chinese).

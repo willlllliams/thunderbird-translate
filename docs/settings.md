@@ -22,6 +22,7 @@ This page describes every setting of Multi Translate for Thunderbird and how the
 - [Summary and to-dos](#summary-and-to-dos)
 - [Image translation](#image-translation)
 - [Request batching and timeouts](#request-batching-and-timeouts)
+- [Usage and limits](#usage-and-limits)
 - [Offline services](#offline-services)
 - [Offline lists](#offline-lists)
 - [Download common languages](#download-common-languages)
@@ -54,7 +55,8 @@ Resting the mouse on any control of the settings page, the popup or the setup gu
 | --- | --- |
 | General | Interface language, source language, target language, default display mode, the switch "Automatically translate messages not in the target language" |
 | Translation tiers | The service of each tier or "Not used", with the mark of an offline service that lacks data; precise translation with the image settings under it; the muted notices about missing offline data, with "Remind me again"; the online services allowed to receive message text, each with "Revoke" |
-| Translation services | Services in two groups, "Added" and "Available to add", filtered by tier; endpoint, API key, model, temperature and thinking mode of each service, the app ID and account edition of Baidu, the app ID of Youdao, formality and target variants of DeepL; "Test connection", "Add", "Use this service" and "Remove" buttons |
+| Translation services | Services in two groups, "Added" and "Available to add", filtered by tier; endpoint, API key, model, temperature and thinking mode of each service, the app ID and account edition of Baidu, the app ID of Youdao, formality and target variants of DeepL; "Test connection", "Read models", "Add", "Use this service" and "Remove" buttons |
+| Usage and limits | How much each online service was used, by period and model; its prices, the cost and the monthly limits; "Reset usage" |
 | Dictionaries | Every pack of the release with size, license and attribution, those of the recommended languages first; filter; "Download common languages"; download and delete; release tag of the packs (advanced) |
 | Offline translation models (Bergamot) | Every direction of the Bergamot models with size and version, those of the recommended languages first; filter; "Download common languages"; download, update, cancel and delete; the directions the current languages need |
 | Prompts (AI tier) | The preset library; the prompts for bilingual display, translation-only display, precise translation and the summary, each with "Restore built-in prompt" |
@@ -64,6 +66,15 @@ Resting the mouse on any control of the settings page, the popup or the setup gu
 | Cache | Cache on or off, maximum cached paragraphs, current number of entries, clear cache |
 
 "Test connection" sends one test sentence with the values currently in the input fields; for DeepL it reads the characters used instead, which costs nothing. On success it shows the translation, or for DeepL the characters used and the limit of the billing period. On failure it shows the error returned by the service, for example an invalid key or an unknown model name.
+
+"Read models" under the model field of an AI service asks the service which models it offers and lists them in a selector next to the button. A choice there fills the field, which still accepts any name. The request carries your API key, as every request to the service does, and no text. Before it goes out, the click asks for access to the endpoint of the service.
+
+- The list leaves out models that write no text, such as those for embeddings, speech and images. A model known to read images carries the note "(reads images)".
+- The model fields of [image translation](#image-settings) and of the [summary](#summary-settings) have the same button and offer the list of the service they use; the field for images leaves out the models known not to read images.
+- The list stays until the page is closed. Until a list is read, the fields suggest the models of the preset.
+- Azure OpenAI has no such button: it calls a model by the name of your deployment, which its API does not list.
+
+Which address each service is asked at, and how the extension tells what a model can do, is described in [providers.md](providers.md#reading-the-list-of-models).
 
 The endpoints, default models and thinking parameters of every service are listed in [providers.md](providers.md).
 
@@ -80,7 +91,7 @@ Each step asks for one decision and saves it at once. "Back", "Next" and "Skip t
 | 3 Translation tiers | speed, quality, privacy and cost of the dictionary, machine translation and AI tiers; the service of each tier or "Not used", at least one tier with a service; a note that the first online translation asks once per service; a demo of the chosen tiers on a sample paragraph and a tour of the three selectors | always |
 | 4 Offline translation | every dictionary pack and Bergamot direction with size, license and attribution, those of your languages first and ticked; "Download selected" with progress, or "Download common languages" | the dictionary tier is used or the machine tier uses Bergamot |
 | 5 Online machine translation | the fields of the machine translator: nothing to fill in for Google, free or Azure key mode for Microsoft, endpoint and token for DeepLX, the key of DeepL, Baidu, Youdao or Caiyun; "Test connection" | the machine tier uses an online service |
-| 6 AI translation | the AI provider, its API key, model, temperature and thinking mode, "Test connection", the precise translation switch and under it the mode of image translation (Off, Ask under each image, On; greyed out while precise translation is off) with a note on its cost and consent; a note that thinking mode and precise translation make translation slower and more expensive | the AI tier is used |
+| 6 AI translation | the AI provider, its API key, model (with "Read models"), temperature and thinking mode, "Test connection", the precise translation switch and under it the mode of image translation (Off, Ask under each image, On; greyed out while precise translation is off) with a note on its cost and consent; a note that thinking mode and precise translation make translation slower and more expensive | the AI tier is used |
 | 7 Prompts | the three prompts and the preset library | the AI tier is used |
 | 8 Done | how to translate (toolbar button, Alt+A, Alt+S), the switch "Automatically translate messages not in the target language", and "Translate the sample message" | always |
 
@@ -139,6 +150,7 @@ The "Translate message" button in the message header toolbar opens the popup.
 - "Image translation" always shows its three modes, Off, Ask under each image and On, with a warning when the vision model does not accept images, see [Image translation](#image-translation). While precise translation is off, the modes are greyed out and cannot be chosen, and the note "Requires precise translation." follows them with the button "Turn on precise translation", which turns precise translation on with one click. Without a service in the AI tier the note says that precise translation needs a service in the "AI translation" tier, and there is no button.
 - "Automatically translate messages not in the target language": when checked, a message whose body is not in the target language is translated as soon as it is opened.
 - "Summary and to-dos" shows the summary of the message above it, see [Summary and to-dos](#summary-and-to-dos). It is disabled without an AI service for the summary.
+- A service in use that has used 80 % of a monthly limit or more is named in a line under the status, with the share it has used and a link to [Usage and limits](#usage-and-limits).
 - "Setup guide" opens the setup guide in a new tab.
 
 The popup shows the progress, for example "Translated 8 of 12". Paragraphs that still show a provisional translation of a lower tier are counted separately, for example "Translated 7 of 9 (2 provisional)". When every tier fails for a paragraph, a red "Translation failed, click to retry" appears after it. Hovering shows the error, and clicking retries that paragraph.
@@ -372,7 +384,7 @@ A summary that opens by itself asks for the consent of its service the first tim
 | Setting | Default | Range | Meaning |
 | --- | --- | --- | --- |
 | Service | Same as the AI tier | the added AI services | without an AI tier and without a service of its own, the popup button is disabled |
-| Model | empty | any model name | empty uses the model of the service |
+| Model | empty | any model name | empty uses the model of the service; "Read models" lists what the service offers |
 | Answer length limit (tokens) | 800 | 200–4000 | the length of the summary, sent as `maxOutputTokens`; a model that reasons first (thinking on, or a model that reasons with thinking off, such as `gemini-3.5-flash-lite`) gets 4096 more for its reasoning, which most services count within the limit; Anthropic's SDK adds it by itself. An answer cut at the limit fails with a message that names the limit |
 | Panel | Expanded | Expanded, Collapsed | how the panel opens |
 | Automatic summary | Off | Off, When the message is translated, For every opened message | see [Automatic summary](#automatic-summary) |
@@ -538,7 +550,7 @@ While the cache is on, a result is cached under the service, the vision model, t
 | --- | --- | --- | --- |
 | Image translation | Ask under each image | Off, Ask under each image, On | see [Modes](#modes); greyed out with "Requires precise translation." and "Turn on precise translation" while precise translation is off, its value kept |
 | Vision service | Same as the AI tier | the added AI services | another service needs its own consent and access to its endpoint |
-| Model | empty | any model name | empty uses the model of the service; the line under it names a model that does not accept images, with one that does |
+| Model | empty | any model name | empty uses the model of the service; "Read models" lists what the service offers, without the models known not to read images; the line under it names a model that does not accept images, with one that does |
 | Translate inline images of the body | on | | `cid:`, `data:` and remote images (see [Remote images](#remote-images)) |
 | Translate image attachments | on | | the images Thunderbird shows under the body |
 | Images per message | 5 | 1–20 | "On" sends the first ones; a click after them says the limit is reached |
@@ -609,11 +621,60 @@ A request that gets no complete answer within the timeout counts as failed. The 
 
 The fields of this section and the other counts and sizes of the settings page take whole numbers: a fraction is rounded when it is entered and when the settings are read. Only the quality, the aspect ratio and the megabytes of image translation keep a fraction.
 
-A paragraph that no tier answered, for example because the background script could not read its settings, fails with a retry marker instead of loading for ever. After a change of a key, an app ID, a region or an edition, the tiers that failed on the message on screen are asked again; the other tiers keep their results. When the source language is "auto", Baidu gets the paragraphs of each language the extension detects in a request of their own, since Baidu detects one language for a whole request.
+A paragraph that no tier answered, for example because the background script could not read its settings, fails with a retry marker instead of loading for ever. After a change of a key, an app ID, a region, an edition, a price or a monthly limit, the tiers that failed on the message on screen are asked again; the other tiers keep their results. When the source language is "auto", Baidu gets the paragraphs of each language the extension detects in a request of their own, since Baidu detects one language for a whole request.
 
 A translation that runs when its content script goes away (another message is shown, the tab is closed) is dropped before its request goes out, unless another page waits for the same paragraph.
 
 [batching.md](batching.md) describes the batch queue, how each service merges paragraphs, what happens after a timeout, and the cost estimate.
+
+## Usage and limits
+
+The section "Usage and limits" of the settings page shows how much each online service was used, what that costs at the prices you enter, and holds the monthly limits. The counts are kept on this computer only.
+
+### What is counted
+
+An answered request counts with its size:
+
+| Service | Size |
+| --- | --- |
+| AI services | the input tokens and the output tokens the service reports with its answer, by model |
+| Google Translate, Microsoft Translator, DeepLX, DeepL, Baidu, Youdao, Caiyun | the characters of the texts sent, spaces and line breaks included |
+
+- Counted are translations, the analyses of precise translation, summaries and images, and also "Test connection", "Test image", the check of the free routes and the sample message of the setup guide.
+- An AI service that reports no tokens counts with its requests only.
+- A character is a Unicode code point, as DeepL counts them. Azure counts a character outside the basic plane, such as most emoji, as two.
+- A request that brought no answer is not counted: one refused with an error, one that timed out, or one ended because you left the message. A service may still charge the tokens of a request that timed out or was ended.
+- "Read models" and the characters used that "Test connection" reads from DeepL are no translations and are not counted. The dictionary and Bergamot send nothing and do not appear.
+
+"Period" chooses today, a month or all time. Days and months are those of the clock of this computer. The list holds the services used in the period and the added services that charge, each with its models; it follows the counts while the page is open.
+
+The record lies in `storage.local` under `usage`. It holds numbers only: for today and for each month, by service and model, the requests, the input and the output. It is written one second after an answer. "Reset usage" deletes it once you confirm.
+
+### Prices and cost
+
+A service that charges has fields for the price per million input and output tokens, or per million characters. The extension knows no prices, since they change often; the link "Prices" next to OpenAI, Anthropic and Gemini opens their price page.
+
+- The cost of a model is what it used times its prices. It is computed when it is shown, so a new price applies to earlier months as well.
+- A price of 0 is a price. A model without a price shows "–" as its cost.
+- The numbers carry no currency: enter the prices of a service, and its limit, in the currency of its price list. The page adds up no costs of different services, whose currencies may differ.
+- The cost is an estimate. Many services charge input they had cached at a lower price, and some add a price per request; what you pay is on the bill of the service.
+
+### Monthly limits
+
+Each service that charges can have two limits per calendar month, one for the tokens or characters and one for the cost. An empty field sets none.
+
+1. From 80 % of a limit on, the settings page shows the use in orange, and the popup names the service while a tier, the summary or image translation uses it.
+2. At the limit the use turns red, and the extension sends the service no more requests until the next month begins, you raise the limit or you reset the usage.
+3. A paragraph whose AI tier or machine tier is stopped this way keeps the translation of a lower tier; hovering over its mark shows "<service>: the monthly limit is reached (<used> of <limit>). No more requests go to this service until next month; you can change the limit on the settings page under “Usage and limits”.". A summary and an image show the same text. Nothing is retried by itself, and results in the cache still appear.
+4. After a change of a limit or a price, the tiers that failed on the message on screen are asked again. After a reset, or in the next month, a click on the mark asks again.
+
+The background script checks the limits as each request leaves its queue. The requests on their way at that moment end and are counted, so the use can pass a limit by what they use. The limits stop neither "Test connection" and "Test image" nor the sample message of the setup guide.
+
+The limit for the cost counts only models with a price. A line under the limits names the models in use without one.
+
+Google Translate, Microsoft Translator without a key, DeepLX, Ollama and LM Studio need no paid account: their use is counted, without prices and limits.
+
+The extension counts its own requests in this Thunderbird profile. What other programs use with the same key is on the usage page of the service, and a limit for the whole account is set there as well, where the service has one.
 
 ## Offline services
 
@@ -756,7 +817,7 @@ Settings of version 3.0.0 and later are read as they are. Settings of earlier ve
 | `messagesModify` | showing translations inside the displayed message: Thunderbird runs the content script of `messageDisplayScripts` and injects it into a message already on screen only with this permission. The extension changes no stored message. |
 | `messagesRead` | reading the header of the displayed message with `messageDisplay.getDisplayedMessage()`: its sender, date and subject go with the request of its summary. The extension reads no message body this way and stores no header. Image translation reads the id of the displayed message and, with `messages.getAttachmentFile()`, the image parts of that message whose images pass the filters of [Which images](#which-images): inline images of the body and image attachments, never another attachment. For a remote image it reads the HTML of that message with `messages.getFull()`, to check that the message names the address of the image. |
 | `sensitiveDataUpload` | sending the paragraphs of a message to the online services of the tiers in use, the message to the AI service of its summary, and the images you ask to translate, or that mode "On" takes, to the vision service |
-| `storage` | the settings and the state of the setup guide in `storage.local` |
+| `storage` | the settings, the state of the setup guide and the record of the usage in `storage.local` |
 | `unlimitedStorage` | the dictionary packs, the Bergamot models (13 to 48 MB per direction) and the translation cache in IndexedDB, which the browser then neither evicts nor caps |
 | host permissions | the addresses that work without an account, listed as `FIXED_HOSTS` in `src/shared/hosts.ts`: Google Translate, the free route of Microsoft Translator, Mozilla Remote Settings with its attachment CDN, and the GitHub releases with the host GitHub redirects downloads to |
 | optional host permissions | the default addresses of the services that need your key (`KEYED_HOSTS`): Microsoft Translator with an Azure key, both DeepL addresses (free and Pro keys), Baidu Translate, Youdao, Caiyun and the default endpoint of every AI preset; then `http://*/*` and `https://*/*` for any other address |
@@ -767,7 +828,7 @@ The address of a service with your key and an address you type need your permiss
 - In the setup guide, "Next" and "Skip this step" on the step of a service ask for its permission when it is missing; a skipped step keeps the service chosen in it.
 - "Test image" under the vision service asks for the permission of the vision service first.
 - An update from 3.0 or earlier keeps the permissions of the services that version had as host permissions: Thunderbird keeps a permission granted when an update moves it from the required to the optional permissions.
-- "Test connection" asks for the permission first, so testing a new endpoint grants it in one step.
+- "Test connection" and "Read models" ask for the permission first, so testing a new endpoint grants it in one step.
 - The permission covers the host with every port and path. The line disappears once it is granted, also when it was granted on another page.
 - A translation through a service without the permission sends nothing and fails with "The extension may not connect to <host> yet. Open this service in the settings and click “Allow access”."
 - The permissions granted this way are listed in the Add-ons Manager under the extension's permissions and can be removed there.
@@ -789,10 +850,12 @@ The endpoint field of a local service notes that `localhost` is this computer (t
 - An image goes to the vision service only with precise translation on, after a click on its button or, in mode "On", by itself, and only once the service is allowed to receive images, see [Consent for images](#consent-for-images). It goes scaled down and encoded again, without its file name and metadata. Remote images that Thunderbird does not show, and images under the filters of [Which images](#which-images), are never sent; images in signatures are left out by default, a filter the settings can turn off. To look up cached results, the first images that pass the filters are read on the computer when a translation starts.
 - The extension connects only to the hosts of its manifest, to the endpoints you allowed, and, with the access to remote images, to the addresses of the remote images Thunderbird shows, see [Permissions](#permissions).
 - The settings page and the setup guide send the fixed test sentence of "Test connection" to Google Translate (free) and Microsoft Translator (free) when they show the service as added, once per page, to tell whether it can be reached ([Connection check of the free routes](#connection-check-of-the-free-routes)). No message text goes with it; the service sees the IP address of the computer.
+- "Read models" sends the API key to the endpoint of the AI service and asks for the names of its models; no text goes with it.
 - Two lists come from the network, without any message text: the list of dictionary packs from this repository's GitHub releases and the list of Bergamot models from Mozilla. The background script reads them and keeps the copy it read; the settings page and the setup guide show the offline lists from that copy.
 - The background script reads a list when a page shows it and, while the dictionary or Bergamot is the service of a tier, when Thunderbird starts, when the settings change, and when the popup or the settings page asks what is missing. It reads either list again once the copy in memory is older than 6 hours (the dictionary list per release tag). After a failed read, either list is read again 10 minutes later at the earliest; until then it answers with the copy in memory, and the Bergamot list also with the copy saved by an earlier session, if there is one. "Reload list" in either offline section of the settings page reads its list at once. Translating a message reads neither list, also when a pack or model is missing.
-- The packs and models themselves are downloaded only when you click "Download" or one of the download buttons. The extension collects no statistics and contacts no other network address.
+- The packs and models themselves are downloaded only when you click "Download" or one of the download buttons. The extension contacts no other network address.
 - The translation cache is stored locally and can be turned off or cleared on the settings page.
+- The record under [Usage and limits](#usage-and-limits) holds numbers of requests, tokens and characters by service, model and month, and no text. It stays on this computer, and "Reset usage" deletes it. The extension sends no statistics to anyone.
 
 ## Known limitations
 
