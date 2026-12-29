@@ -275,7 +275,7 @@ describe("RequestQueue retries", () => {
         : chatCompletion("你好"),
     )
     const provider = resolveProviderConfig("openai", { apiKey: "sk-test", baseURL: "", model: "" })
-    const out = await queue.run(() => llmTranslateSingle({ text: "Hello" }, { provider, systemPrompt: "", targetLanguageName: "Chinese", fetchFn: asFetch(fetchFn) }))
+    const out = await queue.run(() => llmTranslateSingle({ text: "Hello" }, { provider, systemPrompt: "", targetLanguageName: "Chinese", fetchFn: asFetch(fetchFn), onUsage: () => {} }))
     expect(out).toBe("你好")
     expect(delays).toEqual([6000])
   })

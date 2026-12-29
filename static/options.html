@@ -77,7 +77,7 @@
               </select>
             </label>
             <label data-i18n-title="tipImageProvider"><span data-i18n="labelImageProvider"></span><select id="imageProvider"></select></label>
-            <label data-i18n-title="tipImageModel"><span data-i18n="labelModel"></span><input type="text" id="imageModel" list="imageModels" spellcheck="false" /><datalist id="imageModels"></datalist></label>
+            <label data-i18n-title="tipImageModel"><span data-i18n="labelModel"></span><input type="text" id="imageModel" spellcheck="false" /></label>
           </div>
           <p class="hint" data-i18n="hintImage"></p>
           <p id="imageRemote" class="row" role="status">
@@ -180,6 +180,23 @@
           <ul id="providerList" class="provider-list"></ul>
           <div id="providerPanel" class="provider-panel"></div>
         </div>
+      </section>
+
+      <section id="usage">
+        <h2 data-i18n="sectionUsage"></h2>
+        <p class="hint" data-i18n="usageHint"></p>
+        <div class="row">
+          <label class="row" data-i18n-title="tipUsagePeriod"><span data-i18n="labelUsagePeriod"></span><select id="usagePeriod"></select></label>
+          <button type="button" id="usageReset" data-i18n="buttonResetUsage" data-i18n-title="tipResetUsage"></button>
+        </div>
+        <div id="usageResetAsk" class="field-warning" hidden>
+          <span data-i18n="usageResetAsk"></span>
+          <div class="row">
+            <button type="button" id="usageResetConfirm" data-i18n="buttonDelete" data-i18n-title="tipResetUsage"></button>
+            <button type="button" id="usageResetCancel" data-i18n="buttonCancel" data-i18n-title="tipResetUsageCancel"></button>
+          </div>
+        </div>
+        <ul id="usageList" class="dict-list usage-list"></ul>
       </section>
 
       <section id="dictionaries">

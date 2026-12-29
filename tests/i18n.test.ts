@@ -594,6 +594,14 @@ describe("keyboard shortcuts", () => {
 })
 
 describe("numbers, lists and counts", () => {
+  it("write a number as the interface language does, with as many decimal places as asked for", () => {
+    expect([i18nFor("de").number(1234567.891), i18nFor("de").number(0.00012, 4), ENGLISH.number(0.12345, 4), ENGLISH.number(12)]).toEqual(["1.234.567,891", "0,0001", "0.1235", "12"])
+    // A language tag the environment does not know still gives a number.
+    const broken = new I18n("en", {})
+    Object.assign(broken, { lang: "not a tag" })
+    expect(broken.number(1234)).toBe("1234")
+  })
+
   it("write megabytes and lists as the interface language does, and counts as label and number", () => {
     const de = i18nFor("de")
     setI18n(de)

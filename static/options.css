@@ -236,7 +236,7 @@ fieldset:disabled button {
   flex-wrap: wrap;
 }
 
-.row input {
+.row > input {
   flex: 1;
   min-width: 200px;
 }
@@ -442,6 +442,65 @@ fieldset:disabled button {
 
 .dict-list .test-result {
   flex-basis: 100%;
+}
+
+/* "Read models" with the selector of the models read, whose names may be longer than the field. */
+.models select {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+
+/* "Usage and limits": a service per row with the table of its models. */
+#usageResetAsk {
+  margin: 8px 0;
+}
+
+/* In a narrow window the table scrolls within its row. */
+.usage-list > li {
+  overflow-x: auto;
+}
+
+.usage-list > li > :not(table) {
+  flex-basis: 100%;
+}
+
+.usage-list h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.usage-list table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-list th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.usage-list :is(th, td) {
+  padding: 3px 0 3px 16px;
+  text-align: end;
+}
+
+.usage-list :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.usage-list td input {
+  width: 6em;
+  text-align: end;
+}
+
+.hint.near {
+  color: var(--warn);
+}
+
+.hint.reached {
+  color: var(--fail);
 }
 
 details summary {

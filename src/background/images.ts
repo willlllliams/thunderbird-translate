@@ -3,7 +3,7 @@
  *
  *   request(image) → bytes of the part (messages.getAttachmentFile), of the data: URI or of the remote image, two at a time
  *     → filters on the bytes (size, animation, pixels from the header) → SHA-256 → cache
- *     → consent → limits of the message → decode, scale, encode, one at a time → queue image:<service> → the model
+ *     → consent → limits of the message → decode, scale, encode, one at a time → image queue of the service (outbound.ts) → the model
  *
  * The content script hands over an image that passed its own filters (shared/image.ts) and asks either to "peek",
  * which reads the image on this computer only, to know whether a result is cached and whether the image passes the
@@ -55,6 +55,7 @@ import { imageDetailOptions } from "../shared/vision"
 import { cacheKey, LruCache, type PersistentCache } from "./cache"
 import type { DisplayedMessage } from "./displayed"
 import { buildImageSystem, buildImageUserText, imageOutputTokens } from "../shared/image-prompt"
+import type { Outbound } from "./outbound"
 import { RequestQueue } from "./queue/request-queue"
 import { LAZY_LLM } from "./translators/lazy-llm"
 import { aborted, checkOrigin, errorContext, requestTimeout } from "./requests"
@@ -212,6 +213,8 @@ interface Plan {
 
 export interface ImageDeps {
   getSettings: () => Settings
+  /** Every request to a service leaves through it (outbound.ts). */
+  outbound: Outbound
   cache: PersistentCache
   fetchFn?: typeof fetch
   /** Reads an image with the AI SDK (translators/llm.ts); by default the SDK loaded on first use. */
@@ -235,7 +238,6 @@ export interface ImageDeps {
   codec?: ImageCodec
   hasOrigin?: (origin: string) => Promise<boolean>
   i18n?: () => I18n
-  sleep?: (ms: number) => Promise<void>
 }
 
 /** Content scripts whose rounds and consent are kept; one per displayed message. */
@@ -259,7 +261,6 @@ const fileName = (name: string) => name.normalize("NFC").trim().toLowerCase()
 const partFileName = (file: File) => (file.name === "undefined" ? "" : file.name)
 
 export class ImageService {
-  private readonly queues = new Map<string, RequestQueue>()
   private readonly sessions = new LruCache<Session>(MAX_SESSIONS, (s) => this.end(s))
   private readonly codec: ImageCodec
   private readonly read: NonNullable<ImageDeps["read"]>
@@ -333,19 +334,7 @@ export class ImageService {
     return done
   }
 
-  private queue(id: string): RequestQueue {
-    const key = `image:${id}`
-    let queue = this.queues.get(key)
-    if (!queue) {
-      const settings = () => this.deps.getSettings()
-      // A model that was too slow once is too slow again, and every attempt is charged.
-      queue = new RequestQueue({ concurrency: () => settings().image.concurrency, maxRetries: () => settings().batch.maxRetries, timeoutRetries: 0, sleep: this.deps.sleep })
-      this.queues.set(key, queue)
-    }
-    return queue
-  }
-
-  private options(provider: ResolvedProvider, settings: Settings, systemPrompt: string): LlmCallOptions {
+  private options(provider: ResolvedProvider, settings: Settings, systemPrompt: string): Omit<LlmCallOptions, "onUsage"> {
     return {
       provider,
       systemPrompt,
@@ -626,9 +615,8 @@ export class ImageService {
     const options = imageDetailOptions(provider.id, s.detail)
     const image: ImageInput = { bytes: upload.bytes, mediaType: upload.type, ...(options ? { providerOptions: options } : {}) }
     try {
-      const answer = await this.queue(provider.id).run(() => {
-        this.assertSend(session, provider, plan.service, signal)
-        return this.read(image, text, { ...this.options(provider, settings, plan.systemPrompt), abortSignal: signal })
+      const answer = await this.deps.outbound.send("image", provider, (onUsage) => this.read(image, text, { ...this.options(provider, settings, plan.systemPrompt), abortSignal: signal, onUsage }), {
+        check: () => this.assertSend(session, provider, plan.service, signal),
       })
       const stored = toCache(answer)
       await this.deps.cache.set(job.key, stored)
@@ -678,7 +666,8 @@ export class ImageService {
     const image: ImageInput = { bytes: new Uint8Array(await blob.arrayBuffer()), mediaType: "image/png" }
     let answer: ImageAnswer
     try {
-      answer = await this.queue(providerId).run(() => this.read(image, buildImageUserText(1, getLanguage(settings.targetLang).english), this.options(provider, settings, systemPrompt)))
+      const text = buildImageUserText(1, getLanguage(settings.targetLang).english)
+      answer = await this.deps.outbound.send("image", provider, (onUsage) => this.read(image, text, { ...this.options(provider, settings, systemPrompt), onUsage }), { sample: true })
     } catch (error) {
       // Described here, where the service is known: the description leaves the key out.
       throw new Error(describeError(error, this.i18n, errorContext(provider)))

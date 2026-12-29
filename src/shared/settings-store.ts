@@ -13,12 +13,15 @@ export async function loadSettings(): Promise<Settings> {
   return readSettings((await ext.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY])
 }
 
-/** Calls `listener` with the stored settings, as they are in storage, after every change; registered at once. */
-export function onStoredSettings(listener: (stored: unknown) => void): void {
+/** Calls `listener` with the value of `key` in storage.local after every change; registered at once. */
+export function onStored(key: string, listener: (stored: unknown) => void): void {
   ext.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[SETTINGS_KEY]) listener(changes[SETTINGS_KEY].newValue)
+    if (area === "local" && changes[key]) listener(changes[key].newValue)
   })
 }
+
+/** Calls `listener` with the stored settings, as they are in storage, after every change. */
+export const onStoredSettings = (listener: (stored: unknown) => void): void => onStored(SETTINGS_KEY, listener)
 
 export async function saveSettings(settings: Settings): Promise<void> {
   await ext.storage.local.set({ [SETTINGS_KEY]: settings })

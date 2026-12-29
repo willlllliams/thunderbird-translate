@@ -35,6 +35,22 @@ describe("settings of the background script", () => {
     expect(stored()).toMatchObject({ targetLang: "ja", tiers: { dictionary: null, machine: null, ai: "deepseek" }, mode: "bilingual" })
   })
 
+  it("counts a change of a monthly limit or a price, so that the paragraphs that failed at the limit are asked again", async () => {
+    const { settings } = state(createDefaultSettings())
+    await settings.ready()
+    const s = createDefaultSettings()
+    const counted = (change: () => void) => {
+      const before = settings.credentials()
+      change()
+      settings.adopt(structuredClone(s))
+      return settings.credentials() - before
+    }
+    expect(counted(() => (s.providers.openai.monthlyAmount = 100))).toBe(1)
+    expect(counted(() => (s.providers.openai.monthlyCost = 2))).toBe(1)
+    expect(counted(() => (s.providers.openai.prices = { m: { input: 1, output: 2 } }))).toBe(1)
+    expect(counted(() => {})).toBe(0)
+  })
+
   it("counts a change of a key or an app ID, which leaves the signatures alone, and no other change", async () => {
     const { settings } = state(createDefaultSettings())
     await settings.ready()

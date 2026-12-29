@@ -2,7 +2,9 @@
 import { createHash } from "node:crypto"
 import { vi } from "vitest"
 import { type CacheEntry, type CacheStore, type KeyValueStorage, PersistentCache } from "../src/background/cache"
+import { Outbound, type OutboundDeps } from "../src/background/outbound"
 import { type ServiceDeps, TranslationService } from "../src/background/service"
+import { UsageRecord } from "../src/background/usage"
 import type { TranslateRequest, TranslateResponse } from "../src/shared/messages"
 import { getPreset, PROVIDER_PRESETS, tierOf } from "../src/shared/providers"
 import { consentEntry, isOnlineService, type Settings } from "../src/shared/settings"
@@ -113,11 +115,15 @@ export function allowed(settings: Settings, ...ids: string[]): string[] {
 /** Every online service, allowed to receive message text: what a user has after answering the consent panel once per service. */
 export const ALL_CONSENT = PROVIDER_PRESETS.map((p) => p.id).filter(isOnlineService)
 
+/** The way out for the requests under the settings: retries without waiting, a record of the usage in memory. */
+export const testOutbound = (getSettings: () => Settings, deps: Partial<OutboundDeps> = {}) => new Outbound({ getSettings, usage: new UsageRecord(memoryStorage()), sleep: async () => {}, ...deps })
+
 /**
  * Translation service over `settings`: 5 ms batch window, in-memory cache, retries without waiting. Every online service
- * is allowed to receive message text unless `consent` is false (the tests of the consent itself).
+ * is allowed to receive message text unless `consent` is false (the tests of the consent itself). `way` replaces parts
+ * of its way out.
  */
-export function createService(settings: Settings, deps: Partial<ServiceDeps> = {}, { consent = true }: { consent?: boolean } = {}) {
+export function createService(settings: Settings, deps: Partial<ServiceDeps> = {}, { consent = true, ...way }: { consent?: boolean } & Partial<OutboundDeps> = {}) {
   settings.batch.batchDelayMs = 5
   const cache = deps.cache ?? new PersistentCache(memoryStorage(), 100, 10, memoryCacheStore())
   // The consent follows the endpoints a test sets, until the test sets a list of its own.
@@ -127,7 +133,8 @@ export function createService(settings: Settings, deps: Partial<ServiceDeps> = {
     if (consent && settings.onlineConsent === granted) settings.onlineConsent = granted = allowed(settings, ...ALL_CONSENT)
     return settings
   }
-  const service = new TranslationService({ getSettings, sleep: async () => {}, ...deps, cache })
+  const outbound = testOutbound(getSettings, { i18n: deps.i18n, ...way })
+  const service = new TranslationService({ getSettings, outbound, ...deps, cache })
   serviceSettings.set(service, settings)
   return { settings, service, cache }
 }

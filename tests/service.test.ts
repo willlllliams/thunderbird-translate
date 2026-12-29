@@ -68,7 +68,7 @@ describe("TranslationService with Google", () => {
     const sleep = vi.fn(async () => {})
     const settings = createDefaultSettings()
     settings.providers.deeplx = { enabled: true, apiKey: "", baseURL: "localhost:1188/translate", model: "" }
-    const { service } = createService(settings, { fetchFn: asFetch(fetchFn), sleep, i18n: () => ENGLISH })
+    const { service } = createService(settings, { fetchFn: asFetch(fetchFn), i18n: () => ENGLISH }, { sleep })
     await expect(translateOne(service, { text: "Hello", targetLang: "de", providerId: "deeplx" })).rejects.toThrow(ENGLISH.t("errEndpointInvalid", ["DeepLX"]))
     expect(fetchFn).not.toHaveBeenCalled()
     expect(sleep).not.toHaveBeenCalled()

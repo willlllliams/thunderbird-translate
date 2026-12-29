@@ -122,7 +122,7 @@ describe("Baidu Translate", () => {
     settings.providers.baidu = { ...emptyProviderConfig(), enabled: true, appId: "id", apiKey: "key" }
     const sleep = vi.fn(async (_ms: number) => {})
     const fetchFn = stub((_url, init) => ({ trans_result: form(init.body).get("q")!.split("\n").map((line) => ({ dst: `B(${line.length})` })) }))
-    const run = createService(settings, { fetchFn: asFetch(fetchFn), sleep }).service
+    const run = createService(settings, { fetchFn: asFetch(fetchFn) }, { sleep }).service
     const two = () => Promise.all(["a".repeat(600), "b".repeat(600)].map((t) => translateOne(run, { providerId: "baidu", text: t, sourceLang: "en" })))
     expect(await two()).toEqual(["B(600)", "B(600)"])
     // Standard edition: 950 characters per request, so two requests, the second about 1.1 s after the first.

@@ -20,7 +20,7 @@ import type { DictionarySection } from "../options/dictionaries"
 import { h } from "../shared/dom"
 import type { PromptEditor } from "../options/prompt-editor"
 import { requestHostAccess } from "../options/host-access"
-import { providerConfig, servicePanel } from "../options/provider-panel"
+import { servicePanel } from "../options/provider-panel"
 import type { SettingsSession } from "../options/session"
 import { welcomeProbe } from "../hooks/welcome"
 import { TierDemo, TierTour } from "./demo"
@@ -226,7 +226,7 @@ function renderServicePanel(box: HTMLElement, id: string | null): void {
   if (!p) return void box.replaceChildren()
   box.replaceChildren(
     ...servicePanel(session, p, (value) => {
-      if (value) providerConfig(session, p.id).enabled = true
+      if (value) session.provider(p.id).enabled = true
     }),
   )
 }

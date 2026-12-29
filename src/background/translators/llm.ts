@@ -5,6 +5,7 @@ import { LocalizedError, TimeoutError } from "../../shared/errors"
 import { timeoutSignal } from "../../shared/http"
 import { getPreset } from "../../shared/providers"
 import type { ResolvedProvider } from "../../shared/settings"
+import type { OnUsage } from "../outbound"
 import { createLanguageModel } from "../providers/factory"
 import { modelRejectsTemperature, thinkingOptions } from "../../shared/thinking"
 import { BatchParseError } from "./common"
@@ -37,6 +38,8 @@ export interface LlmCallOptions {
   maxOutputTokens?: number
   /** Ends the request once no one waits for its answer, the request on its way included. */
   abortSignal?: AbortSignal
+  /** Told the tokens of every answer as the service counts them, also of one that is cut off, empty or unreadable; 0 when it names none. */
+  onUsage: OnUsage
 }
 
 /** What one request asks: a prompt, or messages with the parts of an image. */
@@ -52,7 +55,7 @@ async function generate(instructions: SystemModelMessage, input: ModelInput, opt
   const signals = [timeout?.signal, opts.abortSignal].filter((signal) => signal !== undefined)
   const abortSignal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
   try {
-    return await generateText({
+    const answer = await generateText({
       model: createLanguageModel(opts.provider, opts.fetchFn),
       instructions,
       ...input,
@@ -63,6 +66,8 @@ async function generate(instructions: SystemModelMessage, input: ModelInput, opt
       // Retries are handled by our RequestQueue.
       maxRetries: 0,
     })
+    opts.onUsage(answer.usage.inputTokens ?? 0, answer.usage.outputTokens ?? 0)
+    return answer
   } catch (error) {
     if (opts.abortSignal?.aborted) throw opts.abortSignal.reason
     if (timeout?.signal.aborted) throw new TimeoutError(getPreset(id)?.name ?? id, opts.timeoutMs!)

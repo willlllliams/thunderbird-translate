@@ -11,20 +11,19 @@
  * of its own: the line names those services, which lose their access with it.
  */
 
-import { describeError } from "../shared/errors"
 import { ext } from "../shared/ext"
 import { providerOrigin, REMOTE_ORIGINS } from "../shared/hosts"
-import { getI18n, t } from "../shared/i18n"
+import { t } from "../shared/i18n"
 import { imagePromptTokens } from "../shared/image-prompt"
 import { getLanguage } from "../shared/languages"
 import { send } from "../shared/messages"
 import { $, fillAiServiceSelect, fillSelect, showImagePreciseNote, visionHint } from "../shared/page"
 import { promptText } from "../shared/prompts"
-import { getPreset, providerDisplayName } from "../shared/providers"
-import { addedProviders, emptyProviderConfig, IMAGE_DECIMALS, type ImageSettings, imageStatus, resolveProvider, type Settings } from "../shared/settings"
-import { imageTokens, PRICE_PAGES, SUGGESTED_VISION_MODELS } from "../shared/vision"
-import { h } from "../shared/dom"
-import { requestHostAccess } from "./host-access"
+import { providerDisplayName } from "../shared/providers"
+import { addedProviders, IMAGE_DECIMALS, type ImageSettings, imageStatus, resolveProvider, type Settings } from "../shared/settings"
+import { imageTokens, PRICE_PAGES } from "../shared/vision"
+import { modelField } from "./model-field"
+import { probe } from "./probe"
 import type { SettingsSession } from "./session"
 
 /** The size of the image of the token estimate. */
@@ -79,7 +78,7 @@ export function costHint(settings: Settings): string {
 }
 
 export class ImageSettingsSection {
-  private readonly result = $("imageTestResult")
+  private readonly model: { refresh: () => void }
   /** Counts the reads of the access to remote images: only the latest one draws. */
   private remoteCalls = 0
 
@@ -97,12 +96,13 @@ export class ImageSettingsSection {
       s().provider = el.value || null
       this.refresh()
     })
-    session.bind("imageModel", "input", (el) => (el.value = s().model), (el) => {
+    const model = session.bind("imageModel", "input", (el) => (el.value = s().model), (el) => {
       s().model = el.value.trim()
       this.refresh()
     })
+    this.model = modelField(session, model, () => imageStatus(session.settings).id, true)
     for (const id of ["imageMode", "imageDetail", "imageOutput", "imageNoText", "imageShowSource"]) $(id).addEventListener("change", () => this.refresh())
-    $("imageTest").addEventListener("click", () => void this.test())
+    $("imageTest").addEventListener("click", () => this.test())
     // permissions.request() is the first call of the click handler: Thunderbird asks the user only from a user action.
     $("imageRemoteAllow").addEventListener("click", () => void ext.permissions.request({ origins: [...REMOTE_ORIGINS] }).catch(() => false).then(() => this.refreshRemote()))
     $("imageRemoteRevoke").addEventListener("click", () => void ext.permissions.remove({ origins: [...REMOTE_ORIGINS] }).catch(() => false).then(() => this.refreshRemote()))
@@ -150,10 +150,8 @@ export class ImageSettingsSection {
     const settings = this.session.settings
     $<HTMLFieldSetElement>("imageGroup").disabled = !showImagePreciseNote(settings)
     const status = imageStatus(settings)
-    const preset = status.id ? getPreset(status.id) : undefined
     fillAiServiceSelect($<HTMLSelectElement>("imageProvider"), $<HTMLInputElement>("imageModel"), settings, settings.image.provider, status.id)
-    const suggested = status.id ? SUGGESTED_VISION_MODELS[status.id] : undefined
-    $("imageModels").replaceChildren(...[...new Set([...(suggested ? [suggested] : []), ...(preset?.models ?? [])])].map((m) => h("option", { value: m })))
+    this.model.refresh()
     const hint = visionHint(status)
     $("imageSupport").hidden = !hint
     $("imageSupport").textContent = hint
@@ -167,28 +165,18 @@ export class ImageSettingsSection {
     void this.refreshRemote()
   }
 
-  /** Send the built-in test image to the vision service with its configuration on this page, saved or not. */
-  private async test(): Promise<void> {
-    const settings = this.session.settings
-    const id = imageStatus(settings).id
+  /** Sends the built-in test image to the vision service. */
+  private test(): void {
+    const { settings } = this.session
+    const { id } = imageStatus(settings)
     if (!id) return
-    const config = { ...(settings.providers[id] ?? emptyProviderConfig()) }
-    // First, while the click is being handled: Thunderbird asks the user only from a user action.
-    const access = requestHostAccess(id, config)
-    const button = $<HTMLButtonElement>("imageTest")
-    this.result.className = "test-result"
-    this.result.textContent = t("testRunning")
-    button.disabled = true
-    try {
-      await access
-      const r = await send({ type: "testVision", providerId: id, config, model: settings.image.model })
-      this.result.className = `test-result ${r?.ok ? "ok" : "fail"}`
-      this.result.textContent = r?.ok ? t("testImageOk", [r.text]) : (r?.error ?? describeError(undefined, getI18n()))
-    } catch (error) {
-      this.result.className = "test-result fail"
-      this.result.textContent = describeError(error, getI18n())
-    } finally {
-      button.disabled = false
-    }
+    void probe(this.session, {
+      button: $<HTMLButtonElement>("imageTest"),
+      box: $("imageTestResult"),
+      id,
+      ask: (config) => send({ type: "testVision", providerId: id, config, model: settings.image.model }),
+      done: ({ text }) => t("testImageOk", [text]),
+      failed: "testImageFailed",
+    })
   }
 }

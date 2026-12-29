@@ -8,6 +8,7 @@ import type { MailContext } from "./mail-context"
 import type { Tier } from "./providers"
 import type { ProviderConfig, PublicSettings, TierSettings } from "./settings"
 import type { SummaryResponse } from "./summary"
+import type { VisionSupport } from "./vision"
 
 /** Fields of a request that carries nothing besides its type. */
 type NoFields = Record<never, never>
@@ -26,8 +27,12 @@ export interface BackgroundApi {
   testProvider: { req: { providerId: string; config: ProviderConfig; targetLang: string }; res: TranslateResponse }
   /** Reads the built-in test image with an unsaved configuration of an AI service and `model` ("" = the model of the configuration); ok when the answer names its number. */
   testVision: { req: { providerId: string; config: ProviderConfig; model: string }; res: TranslateResponse }
+  /** The models an AI service offers, read from it with an unsaved configuration. */
+  listModels: { req: { providerId: string; config: ProviderConfig }; res: ModelListResponse }
   clearCache: { req: NoFields; res: void }
   cacheStats: { req: NoFields; res: { size: number } }
+  /** Deletes the record of the usage (shared/usage.ts); the pages read it from storage.local. */
+  resetUsage: { req: NoFields; res: void }
   getLocaleMessages: { req: { uiLanguage: UiLanguageSetting }; res: LocaleMessages }
   /** A content script opens the settings page (content scripts cannot), e.g. at the offline downloads filtered to what a message needs. */
   openOptions: { req: { place: OptionsPlace }; res: void }
@@ -79,7 +84,7 @@ export type OfflineStatus = Partial<Record<OfflineService, OfflineState>>
 
 /** A place on the settings page: a section, the filters of the two offline lists, the tier whose services the service list shows. */
 export interface OptionsPlace {
-  section: "providers" | "dictionaries" | "bergamot" | "imageRemote"
+  section: "providers" | "dictionaries" | "bergamot" | "imageRemote" | "usage"
   /** Filter terms of the dictionary list: language pairs ("en>zh-Hans") or parts of them. */
   dictionaries?: string[]
   /** Filter terms of the offline model list. */
@@ -178,6 +183,15 @@ export interface TranslateRequest {
 
 /** Result of one tier for one paragraph, and the answer to testProvider. A failure for lack of a dictionary pack or offline model names what is missing. */
 export type TranslateResponse = { ok: true; text: string } | { ok: false; error: string; missing?: MissingData }
+
+/** A model of an AI service, by the name to call it with, and whether it reads images. */
+export interface ModelInfo {
+  id: string
+  vision: VisionSupport
+}
+
+/** Answer to listModels. */
+export type ModelListResponse = { ok: true; models: ModelInfo[] } | { ok: false; error: string }
 
 export interface TabState {
   connected: boolean

@@ -21,7 +21,7 @@ import type { ImageRequest, ImageResponse } from "../src/shared/messages"
 import { createDefaultSettings, defaultImageSettings, resolveProviderConfig, type Settings, toPublicSettings } from "../src/shared/settings"
 import { stubBrowser } from "./fixtures/browser"
 import { connectPort, tabRegistry } from "./fixtures/tabs"
-import { allowed, anthropicMessage, chatCompletion, createService, jsonResponse, memoryStorage, nextTask, until } from "./helpers"
+import { allowed, anthropicMessage, chatCompletion, createService, jsonResponse, memoryStorage, nextTask, testOutbound, until } from "./helpers"
 
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0))
 
@@ -211,7 +211,7 @@ function service({ settings = settingsWithImages(), file = new File([png()], "ch
   const part = vi.fn(async (_message: number, _part: string) => file)
   const recordConsent = vi.fn(async (ids: string[]) => void (settings.imageConsent = [...settings.imageConsent, ...allowed(settings, ...ids)]))
   const glossary = vi.fn(async (_context: string) => [{ source: "Umsatz", target: "Revenue" }])
-  const images = new ImageService({ getSettings: () => settings, cache, read, displayed: async () => shownMessage(42), part, recordConsent, glossary, codec, sleep: async () => {}, ...deps })
+  const images = new ImageService({ getSettings: () => settings, cache, read, displayed: async () => shownMessage(42), part, recordConsent, glossary, codec, outbound: testOutbound(() => settings), ...deps })
   const ask = (over: Partial<ImageRequest> = {}, session = "s1") => images.request(session, 3, { source: { part: "1.2" }, width: 400, height: 200, index: 1, action: "translate", round: 1, ...over })
   return { images, settings, cache, read, part, codec, recordConsent, glossary, ask }
 }
@@ -665,6 +665,7 @@ describe("the request of the AI SDK", () => {
     systemPrompt: "Read it.",
     targetLanguageName: "English",
     fetchFn,
+    onUsage: () => {},
   })
 
   it("puts the image as a data URL into the content of an OpenAI-compatible request, with the text after it", async () => {

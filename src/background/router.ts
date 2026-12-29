@@ -19,10 +19,11 @@ import type { ImageService } from "./images"
 import { offlineHandlers } from "./offline-admin"
 import type { TranslationService } from "./service"
 import type { TabRegistry } from "./tabs"
+import type { UsageRecord } from "./usage"
 
 export interface RouterDeps {
   tabs: Pick<TabRegistry, "postToTab" | "stateOf" | "broadcast" | "answerConsent">
-  service: Pick<TranslationService, "testProvider" | "clearMemory">
+  service: Pick<TranslationService, "testProvider" | "listModels" | "clearMemory">
   /** The test image of the settings page. */
   images: Pick<ImageService, "test">
   /** The interface messages of a language for a content script. */
@@ -32,9 +33,19 @@ export interface RouterDeps {
   /** What the offline services among `tiers` lack for the languages. */
   offlineStatus: (sourceLang: string, targetLang: string, tiers: TierSettings) => Promise<OfflineStatus>
   cache: Pick<PersistentCache, "clear" | "size">
+  usage: Pick<UsageRecord, "reset">
 }
 
-export function createHandlers({ tabs, service, images, localeMessages, offlineManager, offlineStatus, cache }: RouterDeps): BackgroundHandlers {
+/** The answer to a button of the settings page that asks a service: what `ask` resolves with, or why it failed. */
+async function answer<T extends object>(ask: () => Promise<T>): Promise<({ ok: true } & T) | { ok: false; error: string }> {
+  try {
+    return { ok: true, ...(await ask()) }
+  } catch (error) {
+    return { ok: false, error: describeError(error, getI18n()) }
+  }
+}
+
+export function createHandlers({ tabs, service, images, localeMessages, offlineManager, offlineStatus, cache, usage }: RouterDeps): BackgroundHandlers {
   /** A notice to the extension pages; without an open page it goes nowhere. */
   const toPages = (notice: PageNotice) => void ext.runtime.sendMessage(notice).catch(() => {})
   return {
@@ -42,20 +53,9 @@ export function createHandlers({ tabs, service, images, localeMessages, offlineM
     retranslateTab: (req) => tabs.postToTab(req.tabId, { type: "retranslate" }),
     summarizeTab: (req) => tabs.postToTab(req.tabId, { type: "summarize" }),
     getTabState: (req) => tabs.stateOf(req.tabId),
-    testProvider: async (req) => {
-      try {
-        return { ok: true, text: await service.testProvider(req.providerId, req.config, req.targetLang) }
-      } catch (error) {
-        return { ok: false, error: describeError(error, getI18n()) }
-      }
-    },
-    testVision: async (req) => {
-      try {
-        return { ok: true, text: await images.test(req.providerId, req.config, req.model) }
-      } catch (error) {
-        return { ok: false, error: describeError(error, getI18n()) }
-      }
-    },
+    testProvider: (req) => answer(async () => ({ text: await service.testProvider(req.providerId, req.config, req.targetLang) })),
+    testVision: (req) => answer(async () => ({ text: await images.test(req.providerId, req.config, req.model) })),
+    listModels: (req) => answer(async () => ({ models: await service.listModels(req.providerId, req.config) })),
     getLocaleMessages: (req) => localeMessages(req.uiLanguage),
     offlineStatus: (req) => offlineStatus(req.sourceLang, req.targetLang, req.tiers),
     openOptions: (req) => openOptionsAt(req.place),
@@ -79,6 +79,7 @@ export function createHandlers({ tabs, service, images, localeMessages, offlineM
       await cache.clear()
     },
     cacheStats: async () => ({ size: await cache.size() }),
+    resetUsage: () => usage.reset(),
   }
 }
 

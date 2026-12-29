@@ -35,6 +35,18 @@ export interface ProviderConfig {
   edition?: BaiduEdition
   /** DeepL: formality and the variants of English and Portuguese as target languages. */
   deepl?: DeeplOptions
+  /** The prices the user entered, by model ("" for a machine translator); see shared/usage.ts. */
+  prices?: Record<string, ModelPrice>
+  /** The most to use per calendar month, in tokens (AI services) or characters (machine translators); no limit when absent. */
+  monthlyAmount?: number
+  /** The most to spend per calendar month at `prices`; no limit when absent. */
+  monthlyCost?: number
+}
+
+/** A price per million tokens (AI services) or characters (machine translators, as `input`), in the currency of the price list. */
+export interface ModelPrice {
+  input: number
+  output: number
 }
 
 type MicrosoftMode = "free" | "key"
@@ -335,6 +347,14 @@ function num(value: unknown, fallback: number, min: number, max: number): number
 /** A count or a size: num() rounded to a whole number. The AI SDK refuses a fraction of a token, and the queues count whole requests. */
 const int = (value: unknown, fallback: number, min: number, max: number): number => Math.round(num(value, fallback, min, max))
 
+/** `value` as a positive number, else undefined. */
+const positive = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined)
+
+/** Prices from stored settings; a price of 0, or one that is no number, counts as 0. */
+function normalizePrices(stored: object): Record<string, ModelPrice> {
+  return Object.fromEntries(Object.entries(stored).map(([model, price]: [string, Partial<ModelPrice> | null]) => [model, { input: positive(price?.input) ?? 0, output: positive(price?.output) ?? 0 }]))
+}
+
 /** A service id when it exists and belongs to the tier, else null. */
 function serviceOfTier(tier: Tier, id: unknown): string | null {
   const preset = getPreset(String(id))
@@ -384,6 +404,9 @@ export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
       ...(typeof cfg.appId === "string" && cfg.appId ? { appId: cfg.appId } : {}),
       ...(BAIDU_EDITIONS.includes(cfg.edition as BaiduEdition) ? { edition: cfg.edition } : {}),
       ...(cfg.deepl && typeof cfg.deepl === "object" ? { deepl: normalizeDeepl(cfg.deepl) } : {}),
+      ...(cfg.prices && typeof cfg.prices === "object" ? { prices: normalizePrices(cfg.prices) } : {}),
+      ...(positive(cfg.monthlyAmount) ? { monthlyAmount: cfg.monthlyAmount } : {}),
+      ...(positive(cfg.monthlyCost) ? { monthlyCost: cfg.monthlyCost } : {}),
     }
   }
   const b = (s.batch ?? {}) as Partial<BatchSettings>
@@ -703,8 +726,8 @@ export interface PublicSettings {
    */
   signatures: Partial<Record<Tier, string>>
   /**
-   * Counts the changes of the keys, app IDs, regions and editions of the services, which decide whether a request
-   * succeeds but not its result: a new count asks again the tiers that failed. It tells nothing of the values.
+   * Counts the changes of the keys, app IDs, regions, editions and monthly limits of the services, which decide whether
+   * a request succeeds but not its result: a new count asks again the tiers that failed. It tells nothing of the values.
    */
   credentials: number
   /** Precise mode applies: the content script sends the message text as context. */
@@ -771,9 +794,9 @@ function publicImageSettings(settings: Settings, hostAccess: number): PublicImag
   }
 }
 
-/** What decides whether the requests of the services succeed without changing their results: the keys, app IDs, regions and editions. */
+/** What decides whether the requests of the services succeed without changing their results: the keys, app IDs, regions, editions and monthly limits. */
 export function credentialsOf(settings: Settings): string {
-  return JSON.stringify(Object.entries(settings.providers).map(([id, p]) => [id, p.apiKey, p.appId ?? "", p.region ?? "", p.edition ?? ""]))
+  return JSON.stringify(Object.entries(settings.providers).map(([id, p]) => [id, p.apiKey, p.appId, p.region, p.edition, p.monthlyAmount, p.monthlyCost, p.prices]))
 }
 
 /** `credentials`: the count of changes of credentialsOf() the background script keeps; `hostAccess`: the count of changes of the host permissions. */

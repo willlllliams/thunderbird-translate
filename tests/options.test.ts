@@ -604,9 +604,10 @@ describe("service panel", () => {
       const test = button(ENGLISH.t("buttonTest"))
       test.click()
       expect(test.disabled).toBe(true)
-      expect(panel().querySelector(".test-result")!.textContent).toBe(ENGLISH.t("testRunning"))
+      const result = panel().lastElementChild as HTMLElement
+      expect(result.textContent).toBe(ENGLISH.t("testRunning"))
       await until(() => expect(test.disabled).toBe(false))
-      return panel().querySelector<HTMLElement>(".test-result")!
+      return result
     }
 
     it("shows the sample translation", async () => {

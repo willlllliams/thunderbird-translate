@@ -215,6 +215,17 @@ describe("normalization of each field", () => {
     expect(PROVIDER_PRESETS.some((p) => p.id.startsWith("removed"))).toBe(false)
   })
 
+  it("keeps the prices and the monthly limits of a service that are numbers above 0; a price may be 0", () => {
+    const provider = (stored: object) => normalizeSettings({ providers: { openai: { ...cfg(), ...stored } } }).providers.openai
+    const kept = { prices: { "gpt-6-luna": { input: 0.4, output: 2 }, free: { input: 0, output: 0 } }, monthlyAmount: 5e6, monthlyCost: 2.5 }
+    expect(provider(kept)).toEqual({ ...emptyProviderConfig(), ...kept })
+    expect(provider({ prices: { a: null, b: { input: "2", output: -1 }, c: { input: Infinity, output: 3 } }, monthlyAmount: 0, monthlyCost: "5" })).toEqual({
+      ...emptyProviderConfig(),
+      prices: { a: { input: 0, output: 0 }, b: { input: 0, output: 0 }, c: { input: 0, output: 3 } },
+    })
+    expect(provider({ prices: "2", monthlyAmount: null, monthlyCost: -1 })).toEqual(emptyProviderConfig())
+  })
+
   it("adds the services of the tiers even when their configuration is missing", () => {
     const s = normalizeSettings({ tiers: { dictionary: null, machine: "deeplx", ai: "custom" }, providers: { custom: null } })
     expect(s.providers.deeplx.enabled).toBe(true)

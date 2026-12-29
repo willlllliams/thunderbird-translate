@@ -8,6 +8,7 @@ import { DictionaryStore } from "../src/offline/dictionary/store"
 import { createMailContext } from "../src/shared/mail-context"
 import { IDLE_TAB_STATE, type PortPush, type TranslateRequest } from "../src/shared/messages"
 import { createDefaultSettings, SETTINGS_KEY, type Settings, toPublicSettings } from "../src/shared/settings"
+import { USAGE_KEY, type UsageLog } from "../src/shared/usage"
 import { localeText, stubBackgroundApi } from "./fixtures/background-api"
 import { packEntry, releaseServer, tsv } from "./fixtures/dictionary"
 import { asFetch, chatCompletion, googleAnswer, jsonResponse, until, useFakeTimers } from "./helpers"
@@ -130,6 +131,19 @@ describe("settings", () => {
     bg.storageChanged({ [SETTINGS_KEY]: { newValue: s } }, "local")
     await translate(3)
     expect(google).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("usage", () => {
+  it("is counted in storage.local with every answer, until the settings page resets it", async () => {
+    const bg = await start({ stored: stored(allowed()) })
+    const port = bg.connect(1)
+    port.send({ type: "translate", id: 1, request: request("Hello") })
+    await until(() => expect(port.posted.at(-1)).toEqual({ type: "done", id: 1 }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(Object.values(bg.local[USAGE_KEY] as UsageLog)).toEqual([{ "google-free|": [1, 5, 0] }])
+    await bg.send({ type: "resetUsage" })
+    expect(bg.local[USAGE_KEY]).toEqual({})
   })
 })
 

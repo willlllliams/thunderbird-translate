@@ -22,6 +22,7 @@ import { createDispatch, createHandlers } from "./router"
 import { createSettingsState } from "./settings-state"
 import { displayedHeader, displayedMessage, messageImageAddresses, messagePart } from "./displayed"
 import { ImageService } from "./images"
+import { Outbound } from "./outbound"
 import { offerRemoteAccess } from "./remote-images"
 import { openOptionsAt } from "../shared/options-tab"
 import { createTabRegistry } from "./tabs"
@@ -31,6 +32,7 @@ import type { OfflineManager } from "../offline/manager"
 import type { OfflineItem } from "../shared/messages"
 import type { OfflineService } from "../shared/offline-needs"
 import { TranslationService } from "./service"
+import { UsageRecord } from "./usage"
 import { openWelcomeOnInstall } from "./welcome"
 import { beforeSettingsRead } from "../hooks/background"
 import { localImageOrigin, releaseFetch } from "../hooks/servers"
@@ -72,9 +74,14 @@ const settings = createSettingsState({
   onUiLanguage: (s) => applyUiLanguage(s.uiLanguage),
 })
 
+/** How much the services were used, and the way out for every request: in the queue of its service, within its monthly limits, counted. */
+const usage = new UsageRecord(storage)
 // Badge, button title and error messages use the current i18n instance, set by applyUiLanguage().
+const outbound = new Outbound({ getSettings: () => settings.current(), usage, i18n: getI18n })
+
 const service = new TranslationService({
   getSettings: () => settings.current(),
+  outbound,
   cache,
   dictionary,
   detect,
@@ -102,6 +109,7 @@ const openPopup = (windowId: number | undefined) => ext.messageDisplayAction.ope
 // Images go to their own queue per service; the AI SDK is loaded with the first of them, as with text.
 const images = new ImageService({
   getSettings: () => settings.current(),
+  outbound,
   cache,
   displayed: displayedMessage,
   part: messagePart,
@@ -166,6 +174,7 @@ const handlers = createHandlers({
   offlineManager,
   offlineStatus: offline.status,
   cache,
+  usage,
 })
 
 /* ---------- listeners: all of them in this first run ---------- */

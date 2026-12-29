@@ -3,7 +3,7 @@
  *
  *   translateForPage(request) → per tier: cache → in-flight dedupe
  *     → pieces within the batch limit → BatchQueue (50 ms window)
- *     → executor per provider kind → RequestQueue of the provider (concurrency, retry)
+ *     → executor per provider kind → Outbound (queue of the provider, monthly limit, count of what was used)
  *
  * A paragraph on screen runs this pipeline once per enabled tier (dictionary,
  * machine translation, AI), all at the same time, and every tier reports its
@@ -35,16 +35,18 @@ import { ENGLISH, type I18n } from "../shared/i18n"
 import { detectSourceLanguage, type LanguageDetector } from "../shared/lang-detect"
 import { appLang, findLanguage, getLanguage, languageTag } from "../shared/languages"
 import type { MailContext } from "../shared/mail-context"
-import type { TranslateRequest, TranslateResponse } from "../shared/messages"
+import type { FetchOptions } from "../shared/http"
+import type { ModelInfo, TranslateRequest, TranslateResponse } from "../shared/messages"
 import { promptText } from "../shared/prompts"
 import { outputLimit } from "../shared/thinking"
 import { getPreset, providerDisplayName, type Tier, TIERS } from "../shared/providers"
-import { allowsRequest, isOnlineService, preciseApplies, type ProviderConfig, type ResolvedProvider, resolveProvider, resolveProviderConfig, resultInputs, type Settings } from "../shared/settings"
+import { allowsRequest, isOnlineService, preciseApplies, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, resultInputs, type Settings } from "../shared/settings"
 import type { SummaryResponse } from "../shared/summary"
 import { cacheKey, LruCache, type PersistentCache } from "./cache"
 import { Dictionary } from "../offline/dictionary"
 import { type BatchLimits, BatchQueue, joinParts, splitText } from "./queue/batch-queue"
-import { RequestQueue } from "./queue/request-queue"
+import { listModels } from "./models"
+import type { OnUsage, Outbound } from "./outbound"
 import { buildCombinedSystem, buildSummaryPrompt, type MailHeader, parseCombined, parseSummary, type SummaryInputs, summaryInputs } from "./summary"
 import { BAIDU_LIMITS, baiduTranslateBatch, baiduTranslateSingle } from "./translators/baidu"
 import { bergamotTranslateBatch } from "./translators/bergamot"
@@ -132,12 +134,14 @@ interface Waiter {
 interface AnalysisRequest {
   provider: ResolvedProvider
   sample?: boolean
-  run: () => Promise<MailAnalysis | null>
+  run: (onUsage: OnUsage) => Promise<MailAnalysis | null>
 }
 
 
 export interface ServiceDeps {
   getSettings: () => Settings
+  /** Every request leaves through it (outbound.ts). */
+  outbound: Outbound
   cache: PersistentCache
   fetchFn?: typeof fetch
   /** Injection points for tests; a call of the AI SDK left out of `llm` loads the AI SDK. */
@@ -147,7 +151,6 @@ export interface ServiceDeps {
   bergamot?: Pick<BergamotManager, "translate" | "signature">
   /** Detector of sourceDetector() for the offline models and the batches of Baidu, with source language "auto". */
   detect?: LanguageDetector
-  sleep?: (ms: number) => Promise<void>
   /** Language of error messages; English when absent. */
   i18n?: () => I18n
   /** Whether the extension may connect to a host (a match pattern such as "https://example.com/*"); every host when absent. */
@@ -162,8 +165,6 @@ const analysisKey = (provider: ResolvedProvider, languages: string, text: string
 
 
 export class TranslationService {
-  /** One request queue per provider: its concurrency limit and retries apply to that provider only. */
-  private readonly queues = new Map<string, RequestQueue>()
   private readonly batchQueue: BatchQueue<Job, ItemResult>
   private readonly inflight = new Map<string, Running>()
   /** The request that started last for each cache key of a running request: only its result is cached. */
@@ -199,23 +200,6 @@ export class TranslationService {
       dropError: aborted,
       execute: (_key, jobs) => this.executeBatch(jobs),
     })
-  }
-
-  private queue(provider: ResolvedProvider): RequestQueue {
-    let queue = this.queues.get(provider.id)
-    if (!queue) {
-      const batch = () => this.deps.getSettings().batch
-      queue = new RequestQueue({
-        concurrency: () => batch().concurrency,
-        maxRetries: () => batch().maxRetries,
-        timeoutRetries: getPreset(provider.id)?.kind === "llm" ? 0 : 1,
-        // The requests per second of the edition of a Baidu account.
-        minIntervalMs: () => (getPreset(provider.id)?.kind === "baidu" ? BAIDU_LIMITS[resolveProvider(this.deps.getSettings(), provider.id).edition].intervalMs : 0),
-        sleep: this.deps.sleep,
-      })
-      this.queues.set(provider.id, queue)
-    }
-    return queue
   }
 
   /** Request timeout for a provider: the setting, multiplied for local models and models that reason first. */
@@ -420,18 +404,29 @@ export class TranslationService {
     this.summarized.clear()
   }
 
+  /** A request of the settings page that is not charged. Its error is described here, where the service is known. */
+  private async inquire<T>(provider: ResolvedProvider, ask: (opts: FetchOptions) => Promise<T>): Promise<T> {
+    try {
+      return await this.deps.outbound.send("text", provider, () => ask({ fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(provider) }), { sample: true })
+    } catch (error) {
+      throw new Error(this.errorMessage(error, provider))
+    }
+  }
+
+  /** The models of an AI service, read with an unsaved configuration. */
+  async listModels(providerId: string, config: Omit<ProviderConfig, "enabled">): Promise<ModelInfo[]> {
+    const provider = resolveProviderConfig(providerId, config)
+    await this.checkOrigin(provider)
+    return this.inquire(provider, (opts) => listModels(provider, opts))
+  }
+
   /** Translate with an unsaved configuration, bypassing cache and batching. */
   async testProvider(providerId: string, config: Omit<ProviderConfig, "enabled">, targetLang: string): Promise<string> {
     const provider = resolveProviderConfig(providerId, config)
     await this.checkOrigin(provider)
-    // DeepL tells the characters used, at no cost.
     if (getPreset(providerId)?.kind === "deepl") {
-      try {
-        const { used, limit } = await this.queue(provider).run(() => deeplUsage(provider, { fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(provider) }))
-        return this.i18n.t("testDeeplUsage", [used, limit])
-      } catch (error) {
-        throw new Error(this.errorMessage(error, provider))
-      }
+      const { used, limit } = await this.inquire(provider, (opts) => deeplUsage(provider, opts))
+      return this.i18n.t("testDeeplUsage", [used, limit])
     }
     const sample = "Hello! This is a connection test from Multi Translate for Thunderbird."
     const prompt = promptText(this.deps.getSettings().prompts, "bilingual")
@@ -479,10 +474,11 @@ export class TranslationService {
         (await this.latest(
           key,
           () =>
-            this.queue(provider).run(() => {
-              if (signal?.aborted) throw aborted()
-              this.assertConsent(provider)
-              return this.llm.summarize(prompt, opts)
+            this.deps.outbound.send("text", provider, (onUsage) => this.llm.summarize(prompt, { ...opts, onUsage }), {
+              check: () => {
+                if (signal?.aborted) throw aborted()
+                this.assertConsent(provider)
+              },
             }),
           async (answer) => {
             if (!read(answer)) return
@@ -537,7 +533,7 @@ export class TranslationService {
     return chars > limits.maxChars || context.targets.length > limits.maxItems
   }
 
-  private llmOptions(job: Job): LlmCallOptions {
+  private llmOptions(job: Job): Omit<LlmCallOptions, "onUsage"> {
     return {
       provider: job.provider,
       systemPrompt: job.prompt ?? "",
@@ -593,7 +589,7 @@ export class TranslationService {
       const header = this.headers.get(context.id)
       const withSummary = !job.sample && header && inputs && settings.summary.auto !== "off" && !this.summarized.get(hashText(context.text)) && this.writesSummary(settings, inputs, job.provider)
       if (withSummary) return this.analysisWithSummary(context.text, job.provider, inputs, header)
-      return { provider: job.provider, sample: job.sample, run: () => this.llm.analyze(context.text, this.llmOptions(job)) }
+      return { provider: job.provider, sample: job.sample, run: (onUsage) => this.llm.analyze(context.text, { ...this.llmOptions(job), onUsage }) }
     })
   }
 
@@ -620,7 +616,7 @@ export class TranslationService {
   private analysisWithSummary(text: string, provider: ResolvedProvider, inputs: SummaryInputs, header: () => Promise<MailHeader | null>): AnalysisRequest {
     return {
       provider,
-      run: async () => {
+      run: async (onUsage) => {
         this.assertConsent(inputs.provider)
         this.summarized.set(hashText(text), true)
         const settings = this.deps.getSettings()
@@ -633,6 +629,7 @@ export class TranslationService {
           timeoutMs: this.timeoutMs(provider),
           // The length setting of the summary, room for the analysis, and for a model that reasons first room for that.
           maxOutputTokens: outputLimit(provider.id, provider.model, provider.thinking, settings.summary.maxOutputTokens + ANALYSIS_OUTPUT_TOKENS),
+          onUsage,
         })
         const { analysis, digest } = parseCombined(raw)
         const key = this.summaryKey(inputs, settings.targetLang, buildSummaryPrompt(text, head, analysis?.glossary))
@@ -653,11 +650,13 @@ export class TranslationService {
       return await this.latest(
         key,
         () =>
-          this.queue(request.provider).run(() => {
-            // The glossary for images reuses an analysis and never asks for one of its own.
-            if (waiters.every((waiter) => waiter.signal?.aborted)) throw aborted()
-            this.assertConsent(request.provider, request.sample)
-            return request.run()
+          this.deps.outbound.send("text", request.provider, request.run, {
+            sample: request.sample,
+            check: () => {
+              // The glossary for images reuses an analysis and never asks for one of its own.
+              if (waiters.every((waiter) => waiter.signal?.aborted)) throw aborted()
+              this.assertConsent(request.provider, request.sample)
+            },
           }),
         (analysis) => (analysis ? this.deps.cache.set(key, JSON.stringify(analysis)) : undefined),
       )
@@ -673,16 +672,14 @@ export class TranslationService {
     const first = jobs[0]
     // Jobs carry a resolved provider, and resolving fails for unknown presets.
     const preset = getPreset(first.provider.id)!
-    const providerQueue = this.queue(first.provider)
     // The consent is checked again as each request leaves the queue, and a batch no page waits for is dropped.
-    const queue = {
-      run: <T>(task: () => Promise<T>) =>
-        providerQueue.run(() => {
-          if (jobs.every((job) => job.signal?.aborted)) throw aborted()
-          this.assertConsent(first.provider, first.sample)
-          return task()
-        }),
+    const check = () => {
+      if (jobs.every((job) => job.signal?.aborted)) throw aborted()
+      this.assertConsent(first.provider, first.sample)
     }
+    /** One request with the text of `sent`. */
+    const send = <T>(task: (onUsage: OnUsage) => Promise<T>, sent = jobs) =>
+      this.deps.outbound.send("text", first.provider, task, { check, sample: first.sample, ...(preset.kind === "llm" ? {} : { texts: sent.map((job) => job.text) }) })
     const texts = jobs.map((j) => j.text)
     const fetchOpts = { fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(first.provider) }
 
@@ -691,15 +688,15 @@ export class TranslationService {
     const failAll = (error: unknown) => jobs.map(() => fail(error))
     /** One request for the whole batch, answering for every paragraph on its own. */
     const settled = (fn: () => Promise<PromiseSettledResult<string>[]>): Promise<ItemResult[]> =>
-      queue.run(fn).then((out) => out.map((r) => (r.status === "fulfilled" ? ok(r.value) : fail(r.reason))), failAll)
+      send(fn).then((out) => out.map((r) => (r.status === "fulfilled" ? ok(r.value) : fail(r.reason))), failAll)
     /** One request for the whole batch. */
-    const all = (fn: () => Promise<string[]>): Promise<ItemResult[]> => queue.run(fn).then((out) => out.map(ok), failAll)
+    const all = (fn: () => Promise<string[]>): Promise<ItemResult[]> => send(fn).then((out) => out.map(ok), failAll)
     /** One request per paragraph; a failure affects its paragraph only. */
-    const each = (fn: (job: Job) => Promise<string>): Promise<ItemResult[]> => Promise.all(jobs.map((job) => queue.run(() => fn(job)).then(ok, fail)))
+    const each = (fn: (job: Job, onUsage: OnUsage) => Promise<string>): Promise<ItemResult[]> => Promise.all(jobs.map((job) => send((onUsage) => fn(job, onUsage), [job]).then(ok, fail)))
     /** One request for the whole batch; one per paragraph when its answer does not line up. */
-    const batchOrEach = async (batch: () => Promise<string[]>, single: (job: Job) => Promise<string>): Promise<ItemResult[]> => {
+    const batchOrEach = async (batch: (onUsage: OnUsage) => Promise<string[]>, single: (job: Job, onUsage: OnUsage) => Promise<string>): Promise<ItemResult[]> => {
       try {
-        const out = await queue.run(batch)
+        const out = await send(batch)
         if (out.length === jobs.length) return out.map(ok)
       } catch (error) {
         if (!(error instanceof BatchParseError)) return failAll(error)
@@ -733,8 +730,8 @@ export class TranslationService {
         const opts = this.llmOptions(first)
         // The batch queue gives no batch here that no page waits for; the analysis checks that again as it leaves the queue.
         if (first.mail) opts.contextPrefix = await this.contextPrefix(first, jobs)
-        const single = (job: Job) => this.llm.single(this.segments([job])[0], opts)
-        return jobs.length > 1 ? batchOrEach(() => this.llm.batch(this.segments(jobs), opts), single) : each(single)
+        const single = (job: Job, onUsage: OnUsage) => this.llm.single(this.segments([job])[0], { ...opts, onUsage })
+        return jobs.length > 1 ? batchOrEach((onUsage) => this.llm.batch(this.segments(jobs), { ...opts, onUsage }), single) : each(single)
       }
     }
   }

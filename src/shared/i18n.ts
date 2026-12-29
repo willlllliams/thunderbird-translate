@@ -58,7 +58,6 @@ export class I18n {
   /** BCP 47 tag, e.g. "zh-CN". */
   readonly lang: string
   readonly dir: "ltr" | "rtl"
-  private numberFormat: Intl.NumberFormat | null = null
   private displayNames: Intl.DisplayNames | null | undefined
 
   constructor(
@@ -89,10 +88,10 @@ export class I18n {
     }
   }
 
-  private number(n: number): string {
+  /** A number as the interface language writes it, with at most `digits` decimal places. */
+  number(n: number, digits = 3): string {
     try {
-      this.numberFormat ??= new Intl.NumberFormat(this.lang)
-      return this.numberFormat.format(n)
+      return n.toLocaleString(this.lang, { maximumFractionDigits: digits })
     } catch {
       return String(n)
     }

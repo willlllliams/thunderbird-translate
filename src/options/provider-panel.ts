@@ -5,13 +5,15 @@
 
 import { supportsThinkingControl } from "../shared/thinking"
 import { describeError } from "../shared/errors"
-import { getI18n, type MessageKey, t } from "../shared/i18n"
+import { getI18n, t } from "../shared/i18n"
 import { send } from "../shared/messages"
 import { checkBaseURL, type ProviderPreset, providerDisplayName } from "../shared/providers"
-import { type BaiduEdition, DEFAULT_DEEPL, emptyProviderConfig, type ProviderConfig } from "../shared/settings"
+import { type BaiduEdition, DEFAULT_DEEPL, type ProviderConfig } from "../shared/settings"
 import { button, h, setTitle } from "../shared/dom"
 import { isLoopback } from "../shared/hosts"
-import { hostAccessLine, requestHostAccess } from "./host-access"
+import { hostAccessLine } from "./host-access"
+import { modelField } from "./model-field"
+import { probe, resultBox, showFailure } from "./probe"
 import type { SettingsSession } from "./session"
 
 /** The service shown and its configuration. */
@@ -21,12 +23,6 @@ interface PanelState {
   session: SettingsSession
   /** Typing a key (or the DeepLX endpoint) adds the service; the fields are not redrawn, so the field keeps the focus. */
   addWhileTyping: (value: string) => void
-}
-
-/** The configuration of a service in the settings, created when missing. */
-export function providerConfig(session: SettingsSession, id: string): ProviderConfig {
-  session.settings.providers[id] ??= emptyProviderConfig()
-  return session.settings.providers[id]
 }
 
 /** A labelled field; `tip` is the hover text of the label and its control. */
@@ -53,18 +49,6 @@ function renderBaseUrlWarning(box: HTMLElement, p: ProviderPreset, input: HTMLIn
   }
   box.replaceChildren(...children)
   box.hidden = false
-}
-
-/** Failure of the connection test: a title, then reason, server message, suggestions and URL on their own lines. */
-function showTestFailure(box: HTMLElement, description: string | undefined, title: MessageKey = "testFailed"): void {
-  const text = description?.trim() ? description : describeError(undefined, getI18n())
-  const [reason, ...rest] = text.split("\n").filter((line) => line.trim())
-  box.className = `test-result fail${box.classList.contains("reach") ? " reach" : ""}`
-  box.replaceChildren(
-    h("div", { className: "test-title", text: t(title) }),
-    h("div", { className: "test-reason", text: reason }),
-    ...rest.map((line) => h("div", { className: "test-line", text: line })),
-  )
 }
 
 /** Endpoint field with the URL check, the note on an address of this computer, and the line asking for access to the endpoint. */
@@ -201,10 +185,9 @@ function baiduFields(state: PanelState): HTMLElement[] {
 
 /** Model, temperature and thinking switch of an AI service. */
 function llmFields({ p, cfg, session }: PanelState): HTMLElement[] {
-  const listId = `models-${p.id}`
-  const model = h("input", { type: "text", value: cfg.model, placeholder: p.defaultModel, list: listId, spellcheck: "false" })
-  const datalist = h("datalist", { id: listId }, ...p.models.map((m) => h("option", { value: m })))
+  const model = h("input", { id: "providerModel", type: "text", value: cfg.model, placeholder: p.defaultModel, spellcheck: "false" })
   session.typed(model, () => (cfg.model = model.value.trim()))
+  field(t("labelModel"), model, t("tipModel"))
 
   const temperature = cfg.temperature === undefined ? p.defaultTemperature : cfg.temperature
   const temp = h("input", { type: "number", min: "0", max: "2", step: "0.1", value: temperature === null ? "" : String(temperature) })
@@ -222,7 +205,7 @@ function llmFields({ p, cfg, session }: PanelState): HTMLElement[] {
     session.save()
   })
   return [
-    field(t("labelModel"), h("div", {}, model, datalist), t("tipModel")),
+    modelField(session, model, () => p.id).el,
     field(t("labelTemperature"), temp, t("tipTemperature")),
     h(
       "div",
@@ -272,35 +255,22 @@ function providerFields(state: PanelState): HTMLElement[] {
   ]
 }
 
-/** Connection test with the configuration as it is on screen, saved or not; the result goes into `result`. */
-function testButton({ p, cfg, session }: PanelState, result: HTMLElement): HTMLButtonElement {
-  const test = h("button", { type: "button", text: t("buttonTest"), title: t("tipTest") })
-  test.addEventListener("click", async () => {
-    // First, while the click is being handled: Thunderbird asks the user only from a user action.
-    const access = requestHostAccess(p.id, cfg)
-    result.className = "test-result"
-    result.textContent = t("testRunning")
-    test.disabled = true
-    try {
-      // Without the permission the background script refuses the test and says why.
-      await access
-      const r = await send({ type: "testProvider", providerId: p.id, config: { ...cfg }, targetLang: session.settings.targetLang })
-      if (r?.ok) {
-        result.className = "test-result ok"
-        result.textContent = t("testOk", [r.text])
-      } else showTestFailure(result, r?.error)
-    } catch (error) {
-      showTestFailure(result, describeError(error, getI18n()))
-    } finally {
-      test.disabled = false
-    }
-  })
+/** Connection test; the result goes into `box`. */
+function testButton({ p, session }: PanelState, box: HTMLElement): HTMLButtonElement {
+  const test = button(
+    t("buttonTest"),
+    () =>
+      void probe(session, {
+        button: test,
+        box,
+        id: p.id,
+        ask: (config) => send({ type: "testProvider", providerId: p.id, config, targetLang: session.settings.targetLang }),
+        done: ({ text }) => t("testOk", [text]),
+      }),
+    false,
+    t("tipTest"),
+  )
   return test
-}
-
-/** Box for the result of the connection test. */
-function testResult(): HTMLElement {
-  return h("div", { className: "test-result", "aria-live": "polite" })
 }
 
 /** The free routes the pages check by themselves when they show them: some networks block them, Google in mainland China. */
@@ -346,7 +316,7 @@ function reachLine(state: PanelState): HTMLElement | null {
       if (r.ok) {
         line.className = "test-result reach ok"
         line.textContent = t("reachOk", [r.ms])
-      } else showTestFailure(line, r.error, "reachFailed")
+      } else showFailure(line, r.error, "reachFailed")
     })
   }, REACH_DELAY_MS)
   return line
@@ -358,8 +328,8 @@ function reachLine(state: PanelState): HTMLElement | null {
  * first) and `after` the row, then the result of the test.
  */
 export function servicePanel(session: SettingsSession, p: ProviderPreset, addWhileTyping: PanelState["addWhileTyping"], actions?: (test: HTMLButtonElement) => HTMLElement, after: Node[] = []): Node[] {
-  const state: PanelState = { p, cfg: providerConfig(session, p.id), session, addWhileTyping }
-  const result = testResult()
+  const state: PanelState = { p, cfg: session.provider(p.id), session, addWhileTyping }
+  const result = resultBox()
   const test = testButton(state, result)
   const reach = reachLine(state)
   return [providerTitle(p), ...providerFields(state), ...(reach ? [reach] : []), actions ? actions(test) : h("div", { className: "row" }, test), ...after, result]

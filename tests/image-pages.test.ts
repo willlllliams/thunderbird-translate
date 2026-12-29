@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { costHint } from "../src/options/image-settings"
+import { describeError } from "../src/shared/errors"
 import { ENGLISH } from "../src/shared/i18n"
 import { type BackgroundRequest, IDLE_TAB_STATE } from "../src/shared/messages"
 import { createDefaultSettings, defaultImageSettings, type Settings } from "../src/shared/settings"
@@ -197,16 +198,17 @@ describe("settings page", () => {
       if (answer instanceof Error) throw answer
       return answer
     })
+    const reason = () => $("imageTestResult").querySelector(".test-reason")?.textContent
     $("imageTest").click()
-    await until(() => expect($("imageTestResult").textContent).toBe("The answer does not contain 42"))
+    await until(() => expect(reason()).toBe("The answer does not contain 42"))
     expect($("imageTestResult").className).toBe("test-result fail")
+    expect($("imageTestResult").querySelector(".test-title")!.textContent).toBe(ENGLISH.t("testImageFailed"))
     answer = new Error("Receiving end does not exist.")
     $("imageTest").click()
-    await until(() => expect($("imageTestResult").textContent).toBe("Receiving end does not exist."))
+    await until(() => expect(reason()).toBe("Receiving end does not exist."))
     answer = { ok: false }
     $("imageTest").click()
-    await until(() => expect($("imageTestResult").textContent).not.toBe(ENGLISH.t("testRunning")))
-    expect($("imageTestResult").textContent).not.toBe("")
+    await until(() => expect(reason()).toBe(describeError(undefined, ENGLISH)))
   })
 
   it("has no test without a vision service", async () => {

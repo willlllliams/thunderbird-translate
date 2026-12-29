@@ -11,7 +11,7 @@
  */
 
 import { $ } from "../shared/page"
-import type { Settings } from "../shared/settings"
+import { emptyProviderConfig, type ProviderConfig, type Settings } from "../shared/settings"
 import { loadSettings, mergeChanges, onStoredSettings, readSettings, saveChanges, saveSettings } from "../shared/settings-store"
 
 /** Edits are saved this long after the last change, together. */
@@ -71,6 +71,11 @@ export class SettingsSession {
     for (const show of this.controls) show()
     for (const follow of this.followers) follow()
     this.onRemoteChange(before)
+  }
+
+  /** The configuration of a service in the settings, created when missing. */
+  provider(id: string): ProviderConfig {
+    return (this.settings.providers[id] ??= emptyProviderConfig())
   }
 
   /** Save soon; changes within SAVE_DELAY_MS go into one write. */

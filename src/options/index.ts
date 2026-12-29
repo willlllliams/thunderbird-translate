@@ -11,10 +11,12 @@ import type { BergamotSection } from "./bergamot"
 import type { DictionarySection } from "./dictionaries"
 import { button, h } from "../shared/dom"
 import { ImageSettingsSection } from "./image-settings"
+import { modelField } from "./model-field"
 import type { PromptEditor } from "./prompt-editor"
-import { providerConfig, servicePanel } from "./provider-panel"
+import { servicePanel } from "./provider-panel"
 import type { SettingsSession } from "./session"
 import { fillLanguageControls, openSettingsPage } from "./page-setup"
+import { UsageSection } from "./usage"
 
 let session: SettingsSession
 /** Settings as edited on this page. */
@@ -24,6 +26,8 @@ let dictionaries: DictionarySection
 let bergamot: BergamotSection
 let prompts: PromptEditor
 let images: ImageSettingsSection
+let summaryModel: { refresh: () => void }
+let usage: UsageSection
 /** The service list shows the services of this tier; "" = all. */
 let providerTier: Tier | "" = ""
 /** What the selected offline services lack for the languages. */
@@ -99,6 +103,7 @@ function renderConsent(): void {
 function fillSummaryProviders(): void {
   const id = summaryProvider(settings)
   fillAiServiceSelect($<HTMLSelectElement>("summaryProvider"), $<HTMLInputElement>("summaryModel"), settings, settings.summary.provider, id)
+  summaryModel.refresh()
   $("summaryNone").hidden = id !== null
 }
 
@@ -163,7 +168,7 @@ function showTierControls(): void {
 
 function renderProviderPanel(): void {
   const p = getPreset(selectedProvider)!
-  const cfg = providerConfig(session, p.id)
+  const cfg = session.provider(p.id)
   // Not added: "Add". Added: "Use this service" (in its tier) and "Remove"; the services of the tiers cannot be removed.
   const actions = h("div", { className: "row" })
   const blockedHint = h("p", { className: "hint remove-hint" })
@@ -245,6 +250,7 @@ function applyLanguage(): void {
   dictionaries.render()
   bergamot.render()
   prompts.refresh()
+  usage.refresh()
   void refreshCacheCount()
 }
 
@@ -252,6 +258,8 @@ async function main(): Promise<void> {
   ;({ session, settings, dictionaries, bergamot, prompts } = await openSettingsPage({ stylePreview: applyPreview, applyLanguage, onRemoteChange: remoteChanged }))
   selectedProvider = settings.tiers[enabledTiers(settings.tiers).at(-1)!]!
   images = new ImageSettingsSection(session)
+  summaryModel = modelField(session, $<HTMLInputElement>("summaryModel"), () => summaryProvider(settings))
+  usage = new UsageSection(session)
   // The popup, the notice above a message and the tier selectors link to a place: options.html?dict=…&bergamot=…&tier=…#section.
   const placeOfLocation = () => {
     const query = new URLSearchParams(location.search)

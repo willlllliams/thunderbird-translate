@@ -8,8 +8,11 @@ import { followUiLanguage, loadExtensionI18n } from "../shared/i18n-ext"
 import { REMOTE_ORIGINS } from "../shared/hosts"
 import { IDLE_TAB_STATE, type OfflineStatus, type OptionsPlace, type PageNotice, send, type TabState } from "../shared/messages"
 import { $, bindRadios, fillSelect, fillTierSelects, languageOptions, offlineStatus, onTierChange, showImagePreciseNote, showOfflineHint, showSameLanguage, showVisionUnsupported, sourceLanguageOptions } from "../shared/page"
+import { getPreset, providerDisplayName } from "../shared/providers"
 import { type DisplayMode, type ImageMode, imageStatus, summaryProvider } from "../shared/settings"
 import { loadSettings, onStoredSettings, readSettings, updateSettings } from "../shared/settings-store"
+import { nearLimit, type UsageLog } from "../shared/usage"
+import { followUsage } from "../shared/usage-store"
 import { REFRESH_AFTER_ACTION_MS, REFRESH_INTERVAL_MS } from "./timing"
 
 async function main(): Promise<void> {
@@ -51,6 +54,18 @@ async function main(): Promise<void> {
   }
   const showModes = bindRadios<DisplayMode>("mode", () => settings.mode, (mode) => void updateSettings((s) => (s.mode = mode)))
   const showImageModes = bindRadios<ImageMode>("imageMode", () => settings.image.mode, (mode) => void updateSettings((s) => (s.image.mode = mode)))
+  // The services in use near or at a monthly limit.
+  let usage: UsageLog = {}
+  const showLimits = () => {
+    const services = nearLimit(settings, usage, new Date())
+    $("usageLimits").hidden = services.length === 0
+    $("usageLimitsText").textContent = services
+      .map(({ id, share }) => {
+        const name = providerDisplayName(getPreset(id)!)
+        return share < 1 ? t("popupLimitNear", [name, Math.floor(share * 100)]) : t("popupLimitReached", [name])
+      })
+      .join(" ")
+  }
   // The switches follow settings changed elsewhere, e.g. on the settings page. Precise translation applies to the AI tier only.
   const showSwitches = () => {
     autoTranslate.checked = settings.autoTranslate
@@ -63,9 +78,14 @@ async function main(): Promise<void> {
     showImageModes(precise)
     showVisionUnsupported(imageStatus(settings), precise)
     showSameLanguage(settings)
+    showLimits()
   }
   fillSelects()
   showSwitches()
+  void followUsage((log) => {
+    usage = log
+    showLimits()
+  })
 
   sourceLang.addEventListener("change", () => void updateSettings((s) => (s.sourceLang = sourceLang.value)))
   targetLang.addEventListener("change", () => void updateSettings((s) => (s.targetLang = targetLang.value)))
@@ -77,6 +97,7 @@ async function main(): Promise<void> {
   autoTranslate.addEventListener("change", () => void updateSettings((s) => (s.autoTranslate = autoTranslate.checked)))
   preciseEnabled.addEventListener("change", () => void updateSettings((s) => (s.precise.enabled = preciseEnabled.checked)))
   $("imagePreciseOn").addEventListener("click", () => void updateSettings((s) => (s.precise.enabled = true)))
+  $("openUsage").addEventListener("click", () => openOptions({ section: "usage" }))
   $("openOptions").addEventListener("click", (e) => {
     e.preventDefault()
     void ext.runtime.openOptionsPage()
@@ -177,6 +198,7 @@ async function main(): Promise<void> {
   const followLanguage = followUiLanguage(settings.uiLanguage, () => {
     localizeDocument()
     fillSelects()
+    showSwitches()
     render(last)
   })
   // The popup and the settings page change the settings; the interface language may change too.

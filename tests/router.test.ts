@@ -33,12 +33,13 @@ function router(settings: Settings = createDefaultSettings()) {
       stateOf: vi.fn(() => IDLE_TAB_STATE),
       answerConsent: vi.fn(async (_tabId: number, _kind: string, _id: number, _allowed: boolean) => true),
     },
-    service: { testProvider: vi.fn(async () => "Hallo"), clearMemory: vi.fn() },
+    service: { testProvider: vi.fn(async () => "Hallo"), listModels: vi.fn(async () => [{ id: "gpt-6-luna", vision: "yes" as const }]), clearMemory: vi.fn() },
     images: { test: vi.fn(async () => "42") },
     localeMessages: vi.fn(async () => ({ locale: "de" as const, messages: {} })),
     offlineManager: () => bergamot,
     offlineStatus: vi.fn(async () => ({})),
     cache: { clear: vi.fn(async () => {}), size: vi.fn(async () => 2) },
+    usage: { reset: vi.fn(async () => {}) },
   }
   const handlers = createHandlers(deps)
   const send = (req: BackgroundRequest) => createDispatch(handlers, () => Promise.resolve())(req, PAGE)
@@ -70,6 +71,21 @@ describe("requests from pages", () => {
     expect(deps.service.testProvider).toHaveBeenCalledWith("google-free", config, "de")
     deps.service.testProvider.mockRejectedValueOnce(new LocalizedError("errUnknownProvider", ["nope"]))
     expect(await send({ type: "testProvider", providerId: "nope", config, targetLang: "de" })).toEqual({ ok: false, error: ENGLISH.t("errUnknownProvider", ["nope"]) })
+  })
+
+  it("reads the models of a service, and describes a failure", async () => {
+    const { send, deps } = router()
+    const config = { enabled: true, apiKey: "k", baseURL: "", model: "" }
+    expect(await send({ type: "listModels", providerId: "openai", config })).toEqual({ ok: true, models: [{ id: "gpt-6-luna", vision: "yes" }] })
+    expect(deps.service.listModels).toHaveBeenCalledWith("openai", config)
+    deps.service.listModels.mockRejectedValueOnce(new LocalizedError("errApiKeyRequired", ["OpenAI"]))
+    expect(await send({ type: "listModels", providerId: "openai", config })).toEqual({ ok: false, error: ENGLISH.t("errApiKeyRequired", ["OpenAI"]) })
+  })
+
+  it("resets the usage", async () => {
+    const { send, deps } = router()
+    expect(await send({ type: "resetUsage" })).toBeUndefined()
+    expect(deps.usage.reset).toHaveBeenCalledTimes(1)
   })
 
   it("answers the messages of a locale", async () => {
@@ -163,6 +179,8 @@ describe("requests from pages", () => {
       offlineRemove: true,
       summarizeTab: true,
       testVision: true,
+      listModels: true,
+      resetUsage: true,
     } satisfies Record<RequestType, true>)
     expect(Object.keys(router().handlers).sort()).toEqual(types.sort())
   })

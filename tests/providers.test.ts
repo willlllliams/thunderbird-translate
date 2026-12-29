@@ -320,7 +320,7 @@ describe("thinking switch", () => {
       body = JSON.parse(String(init?.body))
       return fakeResponse(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
     }) as typeof fetch
-    await llmTranslateSingle({ text: "Hello" }, { provider: { ...configFor(id), thinking }, systemPrompt: "", targetLanguageName: "Chinese", fetchFn })
+    await llmTranslateSingle({ text: "Hello" }, { provider: { ...configFor(id), thinking }, systemPrompt: "", targetLanguageName: "Chinese", fetchFn, onUsage: () => {} })
     return body
   }
 
@@ -354,7 +354,7 @@ describe("LLM calls", () => {
     }) as typeof fetch
     return { bodies, fetchFn }
   }
-  const opts = (provider: ReturnType<typeof configFor>, fetchFn: typeof fetch) => ({ provider, systemPrompt: "Into {{to}}.", targetLanguageName: "Chinese", fetchFn })
+  const opts = (provider: ReturnType<typeof configFor>, fetchFn: typeof fetch) => ({ provider, systemPrompt: "Into {{to}}.", targetLanguageName: "Chinese", fetchFn, onUsage: () => {} })
 
   it("refuses services that are not AI services", () => {
     for (const id of ["google-free", "deeplx", "no-such"]) {

@@ -10,12 +10,12 @@
  * in the provider's error format, so Error.message alone is often "".
  */
 
-import { ENGLISH, type I18n, type MessageKey } from "./i18n"
+import { ENGLISH, type I18n, type MessageKey, type Substitution } from "./i18n"
 import { isKnownWebHost, type ProviderKind, sameEndpoint, urlHost } from "./providers"
 
 export interface ErrorText {
   key: MessageKey
-  args?: string[]
+  args?: Substitution[]
   /** Untranslated detail appended after the message, e.g. a server response. */
   detail?: string
   /** Suggestion shown on its own line by describeError(). */
@@ -30,7 +30,7 @@ export function renderErrorText(text: ErrorText, i18n: I18n): string {
 export class LocalizedError extends Error {
   readonly i18nText: ErrorText
 
-  constructor(key: MessageKey, args: string[] = [], detail?: string, hint?: MessageKey) {
+  constructor(key: MessageKey, args: Substitution[] = [], detail?: string, hint?: MessageKey) {
     const text: ErrorText = { key, args, detail, hint }
     super(renderErrorText(text, ENGLISH))
     this.name = "LocalizedError"

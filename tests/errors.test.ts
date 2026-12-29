@@ -304,7 +304,7 @@ describe("settings page", () => {
     const restore = Array.from(warning.querySelectorAll("button")).find((b) => b.textContent === zh.t("buttonRestoreBaseUrl"))!
     restore.click()
     expect(warning.hidden).toBe(true)
-    const input = document.querySelector<HTMLInputElement>('.field-group input[type="text"]')!
+    const input = document.querySelector<HTMLInputElement>('#providerPanel .field-group input[type="text"]')!
     expect(input.value).toBe("")
     expect(input.placeholder).toBe("https://api.deepseek.com")
 
