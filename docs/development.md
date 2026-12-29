@@ -214,7 +214,7 @@ After editing any Markdown file, run `npm run docs:check`. It resolves every rel
 
 `npm run docs:check` also checks the paths in code spans: a path whose first part is a directory of the repository, such as `docs/settings.md` or `background/router.ts`, and a bare name of a source file, such as `offline-admin.ts`, must name a file or directory that exists, from the repository root, from the document's directory, from `src/` or as the end of a path of the repository. `CHANGELOG.md` and `docs/archive/` are left out, since they name the files of their time.
 
-`tests/doc-facts.test.ts` checks the numbers and names the documents state against the code: the number of AI provider presets in the 12 READMEs and in the package description, the interface languages, and the keyboard shortcuts of the manifest.
+`tests/doc-facts.test.ts` checks what the documents state against the code: numbers, names of functions, quoted texts of the interface, key pages of the services, and the keyboard shortcuts of the manifest.
 
 ## Release process
 
@@ -234,7 +234,7 @@ Runs of the same branch or pull request do not overlap. A new push to a pull req
 
 To check the text of a release before pushing, run `node scripts/release-notes.mjs <version> <file>`.
 
-Before a version goes to addons.thunderbird.net, run webext-linter on its xpi and its source archive and compare the output with every statement of `store/reviewer-notes.md` and `store/reviewer-notes.zh-CN.md`. `tests/doc-facts.test.ts` compares the version those notes name with the manifest only; that the run took place is a step of the release.
+Before a version goes to addons.thunderbird.net, run webext-linter on its xpi and its source archive and compare the output with every statement of `store/reviewer-notes.md` and `store/reviewer-notes.zh-CN.md`. `tests/doc-facts.test.ts` compares the version those notes name with the manifest only; that the run took place is a step of the release. The notes describe the extension by feature; the one section about versions, "Changes since …", starts from the version published there.
 
 A version for addons.thunderbird.net (ATN) needs the source code next to the xpi, since the bundles are minified. The release workflow attaches it to the release; `npm run source-zip` (`scripts/source-zip.mjs`) writes the same `web-ext-artifacts/thunderbird-translate-<version>-source.zip` locally. It holds the files git tracks, as the last commit holds them, and refuses to run while the paths of the archive have changes that are not committed: `src/` without `src/e2e/`, `static/`, `scripts/` without the live endpoint test, `locales/`, `vendor/`, `licenses/`, the package files, `tsconfig.json`, `LICENSE`, [VENDOR.md](../VENDOR.md), which declares the two unmodified files of the Bergamot engine with their upstream addresses, and [SOURCE-BUILD.md](../SOURCE-BUILD.md), which tells the reviewer how to build. Its files are sorted and carry one time stamp, like the entries of the xpi, so `npm ci` and `npm run build` in the unpacked archive give the same xpi byte for byte; `tests/source-zip.test.ts` checks the contents, that the archive is the same when made again, that untracked and changed files stay out, and that the command refuses a tree with changes.
 

@@ -16,6 +16,9 @@ const READMES = ["README.md", ...readdirSync(join(root, "readmes")).map((name) =
 const DOCS = readdirSync(join(root, "docs"))
   .filter((name) => name.endsWith(".md"))
   .map((name) => `docs/${name}`)
+const STORE = readdirSync(join(root, "store"))
+  .filter((name) => name.endsWith(".md"))
+  .map((name) => `store/${name}`)
 
 /** A text of the interface with its $1, $2, … filled in. */
 const fill = (template: string, ...args: string[]) => args.reduce((text, arg, i) => text.replace(`$${i + 1}`, arg), template)
@@ -94,6 +97,14 @@ describe("facts in the documents", () => {
     const version = (JSON.parse(read("static/manifest.json")) as { version: string }).version
     expect(read("store/reviewer-notes.md").match(/webext-linter [\d.]+ on the xpi of (\d+\.\d+\.\d+)/)?.[1]).toBe(version)
     expect(read("store/reviewer-notes.zh-CN.md").match(/webext-linter [\d.]+ 检查 (\d+\.\d+\.\d+) 的 xpi/)?.[1]).toBe(version)
+  })
+
+  it("name only functions the sources have", () => {
+    const sources = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".ts")).map((name) => read(`src/${name}`)).join("\n")
+    for (const file of [...DOCS, ...STORE]) {
+      const names = [...read(file).matchAll(/`(?:[\w.]+\.)?(\w+)\([^`]*\)`/g)].map((m) => m[1])
+      expect([file, names.filter((name) => !sources.includes(name))]).toEqual([file, []])
+    }
   })
 
   it("quote in settings.md the errors of a missing consent or host access and the note about the limit of images as the extension shows them", () => {
