@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BatchQueue, joinParts, splitText } from "../src/background/queue/batch-queue"
-import { backoffDelay, isRetryableError, RequestQueue } from "../src/background/queue/request-queue"
-import { NetworkError } from "../src/shared/errors"
-import { HttpError } from "../src/shared/http"
 import { useFakeTimers } from "./helpers"
 
 describe("BatchQueue", () => {
@@ -77,79 +74,6 @@ describe("BatchQueue", () => {
     const msgs = await Promise.all(ps)
     expect(msgs[0]).toMatch(/1 results for 2 items/)
     expect(msgs[1]).toMatch(/1 results for 2 items/)
-  })
-})
-
-describe("RequestQueue", () => {
-  it("never runs more tasks than the concurrency limit", async () => {
-    const q = new RequestQueue({ concurrency: () => 2, maxRetries: () => 0 })
-    let running = 0
-    let peak = 0
-    const task = async () => {
-      running++
-      peak = Math.max(peak, running)
-      await new Promise((r) => setTimeout(r, 5))
-      running--
-      return 1
-    }
-    await Promise.all(Array.from({ length: 8 }, () => q.run(task)))
-    expect(peak).toBe(2)
-    expect(q.activeCount).toBe(0)
-  })
-
-  it("retries retryable errors with backoff, then succeeds", async () => {
-    const delays: number[] = []
-    const q = new RequestQueue({
-      concurrency: () => 1,
-      maxRetries: () => 3,
-      sleep: async (ms) => {
-        delays.push(ms)
-      },
-    })
-    let attempts = 0
-    const result = await q.run(async () => {
-      attempts++
-      if (attempts < 3) throw new HttpError("rate limited", 429)
-      return "ok"
-    })
-    expect(result).toBe("ok")
-    expect(attempts).toBe(3)
-    expect(delays).toHaveLength(2)
-    expect(delays[1]).toBeGreaterThanOrEqual(delays[0] / 2)
-  })
-
-  it("does not retry client errors and honours Retry-After", async () => {
-    const delays: number[] = []
-    const q = new RequestQueue({ concurrency: () => 1, maxRetries: () => 2, sleep: async (ms) => void delays.push(ms) })
-    let attempts = 0
-    await expect(
-      q.run(async () => {
-        attempts++
-        throw new HttpError("bad key", 401)
-      }),
-    ).rejects.toThrow("bad key")
-    expect(attempts).toBe(1)
-
-    attempts = 0
-    await expect(
-      q.run(async () => {
-        attempts++
-        throw new HttpError("slow down", 429, 2000)
-      }),
-    ).rejects.toThrow("slow down")
-    expect(attempts).toBe(3)
-    expect(delays).toEqual([2000, 2000])
-  })
-
-  it("classifies errors and computes exponential delays", () => {
-    expect(isRetryableError(new HttpError("x", 503))).toBe(true)
-    expect(isRetryableError(new HttpError("x", 400))).toBe(false)
-    expect(isRetryableError(new NetworkError("https://x.example", new TypeError("NetworkError when attempting to fetch resource.")))).toBe(true)
-    // An address that is no URL, or a bug, fails the same way again.
-    expect(isRetryableError(new TypeError("x is not a function"))).toBe(false)
-    expect(isRetryableError({ name: "AI_APICallError", isRetryable: false, statusCode: 500 })).toBe(false)
-    const fixed = () => 1
-    expect([0, 1, 2, 3, 10].map((a) => backoffDelay(a, 500, 8000, fixed))).toEqual([500, 1000, 2000, 4000, 8000])
   })
 })
 

@@ -1,6 +1,6 @@
 /** fetchOk(), Retry-After, retry classification and the concurrency limit of the RequestQueue. */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isRetryableError, RequestQueue } from "../src/background/queue/request-queue"
+import { backoffDelay, isRetryableError, RequestQueue } from "../src/background/queue/request-queue"
 import { fetchOk, HttpError, parseRetryAfter, timeoutSignal } from "../src/shared/http"
 import { llmTranslateSingle } from "../src/background/translators/llm"
 import { NetworkError, TimeoutError } from "../src/shared/errors"
@@ -195,6 +195,19 @@ describe("RequestQueue retries", () => {
     delays.forEach((d, attempt) => expect(d).toBeLessThanOrEqual(500 * 2 ** attempt))
   })
 
+  it("waits for Retry-After before every retry and then throws the server's error", async () => {
+    const { queue, delays } = recordingQueue()
+    const task = flaky(new HttpError("slow down", 429, 2000), 5)
+    await expect(queue.run(task)).rejects.toThrow("slow down")
+    expect(task).toHaveBeenCalledTimes(3)
+    expect(delays).toEqual([2000, 2000])
+  })
+
+  it("computes exponential delays up to the maximum", () => {
+    const fixed = () => 1
+    expect([0, 1, 2, 3, 10].map((a) => backoffDelay(a, 500, 8000, fixed))).toEqual([500, 1000, 2000, 4000, 8000])
+  })
+
   it("retries a timeout once and reports the time of both attempts", async () => {
     const { queue, delays } = recordingQueue(3)
     const task = flaky(new TimeoutError("Google", 60_000), 5)
@@ -236,12 +249,16 @@ describe("RequestQueue retries", () => {
     ["408", { status: 408 }, true],
     ["429", { status: 429 }, true],
     ["500 as statusCode", { statusCode: 500 }, true],
+    ["503", { status: 503 }, true],
+    ["400", { status: 400 }, false],
+    ["401", { status: 401 }, false],
     ["404", { status: 404 }, false],
     ["fetch failure as fetchOk() reports it", new NetworkError("https://x.example", new TypeError("Failed to fetch")), true],
     ["the TypeError of fetch() in Gecko, which the AI SDK does not wrap", new TypeError("NetworkError when attempting to fetch resource."), true],
     ["a TypeError of a bug", new TypeError("x is not a function"), false],
     ["a TypeError of an address that is no URL", new TypeError("localhost:1188/translate is not a valid URL."), false],
     ["isRetryable wins over status", { status: 503, isRetryable: false }, false],
+    ["isRetryable wins over statusCode", { name: "AI_APICallError", statusCode: 500, isRetryable: false }, false],
     ["plain Error", new Error("parse"), false],
     ["string", "boom", false],
     ["null", null, false],
@@ -289,6 +306,22 @@ describe("RequestQueue concurrency", () => {
     gates[2]()
     expect(await Promise.all(runs)).toEqual([1, 2, 3])
     expect(queue.activeCount).toBe(0)
+  })
+
+  it("never runs more tasks than the concurrency limit", async () => {
+    const q = new RequestQueue({ concurrency: () => 2, maxRetries: () => 0 })
+    let running = 0
+    let peak = 0
+    const task = async () => {
+      running++
+      peak = Math.max(peak, running)
+      await new Promise((r) => setTimeout(r, 5))
+      running--
+      return 1
+    }
+    await Promise.all(Array.from({ length: 8 }, () => q.run(task)))
+    expect(peak).toBe(2)
+    expect(q.activeCount).toBe(0)
   })
 
   it("frees the slot of a failed task", async () => {

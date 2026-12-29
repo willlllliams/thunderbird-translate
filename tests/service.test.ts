@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { IDBFactory } from "fake-indexeddb"
-import { CACHE_STORAGE_KEY, cacheKey, idbCacheStore, LruCache, PersistentCache } from "../src/background/cache"
+import { PersistentCache } from "../src/background/cache"
 import { errorContext } from "../src/background/requests"
 import type { TranslationService } from "../src/background/service"
 import type { LlmImpl } from "../src/background/translators/lazy-llm"
@@ -19,57 +18,6 @@ function setup(over: (s: Settings) => void = () => {}, extra: { llm?: Partial<Ll
   over(settings)
   return createService(settings, { llm: extra.llm, fetchFn: asFetch(extra.fetchFn), ...(extra.cache ? { cache: extra.cache } : {}) })
 }
-
-describe("LRU cache", () => {
-  it("evicts the least recently used entry", () => {
-    const lru = new LruCache<string>(2)
-    lru.set("a", "1")
-    lru.set("b", "2")
-    lru.get("a")
-    lru.set("c", "3")
-    expect(lru.entries().map(([k]) => k)).toEqual(["a", "c"])
-  })
-
-  it("persists to the database and reloads in a new instance", async () => {
-    const idb = new IDBFactory()
-    const c1 = new PersistentCache(memoryStorage(), 10, 0, idbCacheStore(() => idb))
-    await c1.set("k1", "v1")
-    const c2 = new PersistentCache(memoryStorage(), 10, 0, idbCacheStore(() => idb))
-    await until(async () => expect(await c2.get("k1")).toBe("v1"))
-    await c2.clear()
-    expect(await new PersistentCache(memoryStorage(), 10, 0, idbCacheStore(() => idb)).size()).toBe(0)
-  })
-
-  it("stays empty when cleared while the stored entries are still loading", async () => {
-    const storage = memoryStorage()
-    storage.data.set(CACHE_STORAGE_KEY, [["k1", "v1"]])
-    let release!: () => void
-    const gate = new Promise<void>((r) => (release = r))
-    const read = storage.get
-    // The read answers with the entries stored at the time of the request.
-    storage.get = (k) => {
-      const answer = read(k)
-      return gate.then(() => answer)
-    }
-    const cache = new PersistentCache(storage, 10, 0, memoryCacheStore())
-    const first = cache.get("k1")
-    const cleared = cache.clear()
-    release()
-    await Promise.all([first, cleared])
-    expect(await cache.get("k1")).toBeUndefined()
-    expect(await cache.size()).toBe(0)
-    expect(storage.data.has(CACHE_STORAGE_KEY)).toBe(false)
-  })
-
-  it("keys depend on provider, model, language and text", () => {
-    const base = cacheKey("openai", "gpt", "zh-CN", "Hello")
-    expect(cacheKey("openai", "gpt", "zh-CN", "Hello")).toBe(base)
-    expect(cacheKey("openai", "gpt2", "zh-CN", "Hello")).not.toBe(base)
-    expect(cacheKey("openai", "gpt", "ja", "Hello")).not.toBe(base)
-    expect(cacheKey("deepseek", "gpt", "zh-CN", "Hello")).not.toBe(base)
-    expect(cacheKey("openai", "gpt", "zh-CN", "Hello!")).not.toBe(base)
-  })
-})
 
 describe("TranslationService with Google", () => {
   it("asks the cache once for a paragraph of the highest tier that it does not hold", async () => {

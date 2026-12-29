@@ -30,6 +30,15 @@ describe("LruCache", () => {
     lru.clear()
     expect(lru.size).toBe(0)
   })
+
+  it("evicts the least recently used entry", () => {
+    const lru = new LruCache<string>(2)
+    lru.set("a", "1")
+    lru.set("b", "2")
+    lru.get("a")
+    lru.set("c", "3")
+    expect(lru.entries().map(([k]) => k)).toEqual(["a", "c"])
+  })
 })
 
 describe("PersistentCache", () => {
@@ -152,6 +161,7 @@ describe("PersistentCache", () => {
     expect(await reopen(idb).get("a")).toBeUndefined()
     await cache.clear()
     expect([await cache.size(), await cache.get("b"), await reopen(idb).get("b")]).toEqual([0, undefined, undefined])
+    expect(await reopen(idb).size()).toBe(0)
   })
 
   it("answers nothing and stores nothing while disabled, and resizes with configure()", async () => {
@@ -186,6 +196,27 @@ describe("PersistentCache", () => {
     expect(await cache.get("k")).toBe("v")
     expect(await cache.get("other")).toBeUndefined()
     expect(await cache.size()).toBe(1)
+  })
+
+  it("stays empty when cleared while the stored entries are still loading", async () => {
+    const storage = memoryStorage()
+    storage.data.set(CACHE_STORAGE_KEY, [["k1", "v1"]])
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const read = storage.get
+    // The read answers with the entries stored at the time of the request.
+    storage.get = (k) => {
+      const answer = read(k)
+      return gate.then(() => answer)
+    }
+    const cache = new PersistentCache(storage, 10, 0, memoryCacheStore())
+    const first = cache.get("k1")
+    const cleared = cache.clear()
+    release()
+    await Promise.all([first, cleared])
+    expect(await cache.get("k1")).toBeUndefined()
+    expect(await cache.size()).toBe(0)
+    expect(storage.data.has(CACHE_STORAGE_KEY)).toBe(false)
   })
 })
 
