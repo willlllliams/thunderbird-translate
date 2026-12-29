@@ -28,12 +28,11 @@ describe("settings of the background script", () => {
     expect(stored().tiers).toEqual(createDefaultSettings().tiers)
   })
 
-  it("rewrites settings of 1.3 and earlier in the current form", async () => {
-    const { settings, stored } = state({ activeProviderId: "deepseek", targetLang: "ja" })
+  it("stores incomplete settings again with the defaults of the missing fields", async () => {
+    const { settings, stored } = state({ targetLang: "ja", tiers: { ai: "deepseek" } })
     await settings.ready()
-    expect(stored().tiers).toEqual({ dictionary: null, machine: null, ai: "deepseek" })
-    expect(stored().targetLang).toBe("ja")
-    expect(settings.current().tiers.ai).toBe("deepseek")
+    expect(stored()).toEqual(settings.current())
+    expect(stored()).toMatchObject({ targetLang: "ja", tiers: { dictionary: null, machine: null, ai: "deepseek" }, mode: "bilingual" })
   })
 
   it("counts a change of a key or an app ID, which leaves the signatures alone, and no other change", async () => {
@@ -61,7 +60,7 @@ describe("settings of the background script", () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it("stores current settings again when reading them migrated a copy of a built-in prompt", async () => {
+  it("stores the settings again when they held a copy of a built-in prompt", async () => {
     const s = createDefaultSettings()
     s.prompts.bilingual = `  ${DEFAULT_PROMPTS.bilingual}
 `
@@ -122,8 +121,8 @@ describe("settings of the background script", () => {
   it("keeps a change taken over before the first read ended: the older stored settings are neither applied nor written back", async () => {
     let settle!: () => void
     const beforeRead = () => new Promise<void>((resolve) => (settle = resolve))
-    // Settings of 1.3, which reading would migrate and write back.
-    const { settings, set, onAdopt, stored } = state({ activeProviderId: "deepseek", targetLang: "ja" }, beforeRead)
+    // Incomplete settings, which reading would complete and write back.
+    const { settings, set, onAdopt, stored } = state({ targetLang: "ja" }, beforeRead)
     const newer = createDefaultSettings()
     newer.targetLang = "fr"
     settings.adopt(newer)
@@ -132,11 +131,11 @@ describe("settings of the background script", () => {
     expect(settings.current().targetLang).toBe("fr")
     expect(onAdopt.mock.calls.map(([s]) => s.targetLang)).toEqual(["fr"])
     expect(set).not.toHaveBeenCalled()
-    expect(stored()).toEqual({ activeProviderId: "deepseek", targetLang: "ja" })
+    expect(stored()).toEqual({ targetLang: "ja" })
   })
 
-  it("is ready although writing the migrated settings back fails, and says why", async () => {
-    const { settings, onUiLanguage, warn } = state({ activeProviderId: "deepseek" }, undefined, { set: () => Promise.reject(new Error("quota exceeded")) })
+  it("is ready although writing the completed settings back fails, and says why", async () => {
+    const { settings, onUiLanguage, warn } = state({ tiers: { ai: "deepseek" } }, undefined, { set: () => Promise.reject(new Error("quota exceeded")) })
     await expect(settings.ready()).resolves.toBeUndefined()
     expect(settings.current().tiers.ai).toBe("deepseek")
     expect(onUiLanguage).toHaveBeenCalledTimes(1)

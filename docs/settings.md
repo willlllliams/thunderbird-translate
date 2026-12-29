@@ -29,7 +29,7 @@ This page describes every setting of Multi Translate for Thunderbird and how the
 - [Retranslate and the cache](#retranslate-and-the-cache)
 - [Translation style](#translation-style)
 - [Markdown in AI translations](#markdown-in-ai-translations)
-- [Settings from older versions](#settings-from-older-versions)
+- [Stored settings](#stored-settings)
 - [Permissions](#permissions)
 - [Privacy details](#privacy-details)
 - [Known limitations](#known-limitations)
@@ -202,9 +202,7 @@ When a translation starts (the toolbar button, Alt+A, automatic translation, Ret
 
 Until a service is allowed, no request reaches it: the background script refuses a request for it as well, also a request that already waits in its queue when the consent is revoked, and reports "<service> has not been allowed to receive message text yet. Try again and choose “Allow”.". A tier changed to a service not allowed yet, while a message is translated, makes the panel appear again.
 
-The allowed services are listed in the Translation tiers section of the settings page, each with its host and "Revoke"; after a revocation the panel asks again, also in the message on screen, and the requests of the service still waiting in a queue are not sent. Settings saved before 3.0.0 hold the services alone; they count as allowed for the endpoint the service has when the settings are read. The sample message of the setup guide is built into the extension and is no mail of yours, so its trial translation asks nothing.
-
-Settings of version 1.x hold no consent: after the update to 2.0 the first translation with an online service asks once.
+The allowed services are listed in the Translation tiers section of the settings page, each with its host and "Revoke"; after a revocation the panel asks again, also in the message on screen, and the requests of the service still waiting in a queue are not sent. The sample message of the setup guide is built into the extension and is no mail of yours, so its trial translation asks nothing.
 
 ## Source language
 
@@ -255,7 +253,7 @@ The AI tier has three system prompts. Each can be edited on the settings page an
 | Translation-only display | the AI tier in translation-only mode | fluent text that reads as an email written in the target language; clauses may be reordered and sentences split or joined, with the complete meaning kept |
 | Precise translation | the AI tier while precise translation is on, in both display modes | consistent terms, names and forms of address across the message, using the glossary, the summary and the neighbouring paragraphs |
 
-The settings store only prompts you changed. An unchanged prompt is stored as empty and stands for the built-in text, which the box shows, so a later version of the extension brings its improved built-in prompts to you. "Restore built-in prompt" and a box whose text equals the built-in prompt both store empty. Copies of a built-in prompt saved by earlier versions are recognised and cleared when the settings are read, and the settings are written back in this form at once.
+The settings store only prompts you changed. An unchanged prompt is stored as empty and stands for the built-in text, which the box shows, so a later version of the extension brings its improved built-in prompts to you. "Restore built-in prompt" and a box whose text equals the built-in prompt both store empty. A stored copy of the built-in prompt is cleared when the settings are read.
 
 `{{to}}` is replaced by the English name of the target language. The extension adds the source language and the batch format to every request itself.
 
@@ -745,31 +743,11 @@ The rendered elements sit inside the translation block, so the style of the tran
 
 The cache and the memory of the page keep each translation as the service returned it; the renderer formats it when it is shown. Turning the switch on or off therefore redraws the message on screen at once and sends no request, and the switch is part of no cache key.
 
-## Settings from older versions
+## Stored settings
 
-Settings saved by older versions are converted once when they are read.
+A field that is missing from the stored settings, or holds a value the extension does not know, takes its default; a number outside its range takes the nearest limit. Fields the extension does not have are dropped. When this changes something, the background script writes the settings back in full at once.
 
-When settings from version 1.1 or earlier are loaded, a service counts as added in these cases:
-
-| Service | Counts as added when |
-| --- | --- |
-| Google Translate, Microsoft Translator | always |
-| DeepLX | an endpoint is filled in |
-| AI services that need a key | an API key is saved |
-| Ollama, LM Studio, custom OpenAI-compatible | the endpoint, model or temperature was changed |
-| the services of the tiers | always |
-
-Settings saved by version 1.3 and earlier have no tiers. An AI service as current service becomes tier 3, together with the fast service of race translation as tier 2 when race translation was on. Any other current service becomes tier 2. The dictionary tier starts unused. A custom system prompt saved by version 1.3 or earlier becomes the prompt of both display modes; the precise prompt starts with its built-in text.
-
-Settings saved before version 1.9.0 have no text color; translations keep the color of the message text, as before. A text color that is not a hex color such as `#202124` is ignored in the same way.
-
-Settings saved before version 2.2.0 have no switch for the Markdown of AI translations; it is on.
-
-Settings saved before version 2.3.0 have no summary settings and no summary prompt: the summary uses the AI tier with the defaults of [Summary and to-dos](#summary-and-to-dos) and the built-in prompt. They have no app ID, Baidu edition or DeepL options either: Baidu starts as the standard edition, DeepL with default formality, American English and Brazilian Portuguese.
-
-Settings saved before version 3.0.0 have no automatic summary: it starts as "Off". The setting "Translate the subject as well" of earlier versions is dropped when 3.0 reads the settings, and the settings are written back without it at once; every other setting keeps its value.
-
-Settings saved before version 3.0.0 have no image settings, no image prompt and no service allowed to receive images: image translation starts in mode "Ask under each image" with the defaults of [Image settings](#image-settings), which takes effect once precise translation is on, and the first image asks before it is sent. A service in the list of services allowed for images that is not an online AI service is dropped when the settings are read.
+Settings of version 3.0.0 and later are read as they are. Settings of earlier versions are read in the same way, without a conversion: API keys, endpoints, languages and the style stay, and the consents of 2.x are asked again. From 1.3 and earlier, the chosen service and the custom system prompt are not taken over; from 1.1 and earlier, a service with a key has to be added again, with the key still filled in.
 
 ## Permissions
 

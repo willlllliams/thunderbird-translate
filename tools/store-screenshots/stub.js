@@ -83,7 +83,7 @@
     },
     precise: { enabled: imagesShot },
     image: { mode: imagesShot ? "auto" : "ask" },
-    onlineConsent: ["google-free", "openai"],
+    onlineConsent: ["google-free@translate.googleapis.com", "openai@api.openai.com"],
   }
   const stored = { settings, welcome: { step: "tiers", toured: true } }
 

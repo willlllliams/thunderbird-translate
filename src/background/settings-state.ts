@@ -1,11 +1,11 @@
 /**
  * The settings of the background script: read from storage.local when it
- * starts, stored again in the current form when reading migrated them, then
+ * starts, stored again when reading completed or corrected them, then
  * taken over from every change made elsewhere (storage.onChanged).
  *
  * A failure of storage leaves the extension working: when the settings
  * cannot be read, the defaults apply and the next request reads them again;
- * when the migrated settings cannot be written back, they apply all the
+ * when the settings cannot be written back, they apply all the
  * same. A change taken over before the first read ended is newer than what
  * the read returns, so the read neither applies nor writes back its result.
  */
@@ -31,7 +31,7 @@ export interface SettingsState {
   /** The settings now; the defaults until the first read. */
   current(): Settings
   /**
-   * Settles once the settings are read, stored in the current form and their
+   * Settles once the settings are read, stored again where reading changed them, and their
    * interface language applied; never rejects. After a failed read the
    * defaults apply and the next call reads again.
    */
@@ -75,8 +75,8 @@ export function createSettingsState({ storage, beforeRead, onAdopt, onUiLanguage
     done = true
     if (!adopted) {
       apply(stored)
-      // A fresh installation, or settings that reading migrated (earlier forms, copies of built-in prompts): store them in the current form.
-      if (JSON.stringify(settings) !== JSON.stringify(stored)) await storage.set(SETTINGS_KEY, settings).catch((error) => warn("could not store the settings in their current form", error))
+      // A fresh installation, or settings with a field that was missing, unknown or out of range: store them as they apply.
+      if (JSON.stringify(settings) !== JSON.stringify(stored)) await storage.set(SETTINGS_KEY, settings).catch((error) => warn("could not store the settings", error))
     }
     await uiLanguage()
   }

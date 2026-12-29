@@ -35,7 +35,7 @@ async function start(options: Parameters<typeof stubBackgroundApi>[0] = {}) {
 
 const stored = (s: Settings) => ({ [SETTINGS_KEY]: structuredClone(s) })
 /** The default settings after the user allowed Google Translate in the consent panel. */
-const allowed = () => Object.assign(createDefaultSettings(), { onlineConsent: ["google-free"] })
+const allowed = () => Object.assign(createDefaultSettings(), { onlineConsent: ["google-free@translate.googleapis.com"] })
 const settingsWrites = (bg: Awaited<ReturnType<typeof start>>) => bg.api.storage.local.set.mock.calls.filter(([v]) => SETTINGS_KEY in v)
 const request = (text: string): TranslateRequest => ({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] })
 
@@ -454,7 +454,7 @@ describe("images of the displayed message", () => {
     s.tiers.ai = "openai"
     s.providers.openai = { enabled: true, apiKey: "sk-image", baseURL: "", model: "" }
     s.precise.enabled = true
-    s.onlineConsent.push("openai")
+    s.onlineConsent.push("openai@api.openai.com")
     const bodies: Record<string, unknown>[] = []
     const fetchUrl = vi.fn(async (url: string, init?: RequestInit) => {
       if (!url.startsWith("https://api.openai.com/")) return google(url, init)

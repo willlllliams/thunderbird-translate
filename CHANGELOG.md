@@ -22,6 +22,10 @@ All notable changes to this project are documented in this file, with the date o
 - An error of "Test image" or of the offline lists that has several lines shows them on separate lines.
 - A failed connection test of DeepL names DeepL and hides the API key when the server repeats it in its answer, as the tests of the other services do.
 
+### Updating from versions before 3.0.0
+
+- Settings last used with a version before 3.0.0 are no longer converted. API keys, endpoints, languages and the style stay; services allowed to receive message text ask again, and from 1.3 and earlier the chosen service and the custom system prompt are not taken over. Settings used with 3.0.0 or later are not affected.
+
 ## 3.1.2 - 2026-12-24
 
 ### Consent

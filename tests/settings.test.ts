@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { consentKey, consentParts } from "../src/shared/consent"
 import { DEFAULT_PROMPTS, PROMPT_KINDS, promptText } from "../src/shared/prompts"
-import { getPreset } from "../src/shared/providers"
 import {
-  addedByDefault,
   addedProviders,
   consentNeeds,
   createDefaultSettings,
@@ -11,108 +9,21 @@ import {
   isOnlineService,
   normalizeSettings,
   promptKindFor,
-  type ProviderConfig,
   removalBlocker,
   resultInputs,
   tiersValid,
   toPublicSettings,
 } from "../src/shared/settings"
 
-/** Provider entry as stored by 1.1.x: no "enabled" field. */
-const old = (over: Partial<ProviderConfig> = {}) => ({ apiKey: "", baseURL: "", model: "", ...over })
-
-describe("added services: migration of settings saved before 1.2.0", () => {
-  const stored = {
-    activeProviderId: "gemini",
-    providers: {
-      "google-free": old(),
-      "microsoft-free": old(),
-      deeplx: old({ baseURL: "https://deeplx.example.com/translate" }),
-      openai: old({ apiKey: "sk-1" }),
-      anthropic: old(),
-      gemini: old(),
-      ollama: old({ model: "qwen3:8b" }),
-      lmstudio: old(),
-      custom: old({ baseURL: "http://localhost:8080/v1" }),
-      groq: old({ model: "llama-3.1-8b-instant" }),
-    },
-  }
-  const s = normalizeSettings(stored)
-  const enabled = (id: string) => s.providers[id].enabled
-
-  it("adds the free Google and Microsoft translators", () => {
-    expect(enabled("google-free")).toBe(true)
-    expect(enabled("microsoft-free")).toBe(true)
-  })
-
-  it("adds DeepLX with an endpoint and AI services with a key", () => {
-    expect(enabled("deeplx")).toBe(true)
-    expect(enabled("openai")).toBe(true)
-    expect(enabled("anthropic")).toBe(false)
-  })
-
-  it("adds keyless local services only when their configuration was changed", () => {
-    expect(enabled("ollama")).toBe(true)
-    expect(enabled("custom")).toBe(true)
-    expect(enabled("lmstudio")).toBe(false)
-    // A model alone does not add a service that needs a key.
-    expect(enabled("groq")).toBe(false)
-  })
-
-  it("always adds the current service", () => {
-    expect(s.tiers.ai).toBe("gemini")
-    expect(enabled("gemini")).toBe(true)
-  })
-
-  it("keeps an explicit choice, except for the services in use", () => {
-    const next = normalizeSettings({
-      activeProviderId: "openai",
-      race: { enabled: true, fastProviderId: "microsoft-free" },
-      providers: { "google-free": { ...old(), enabled: false }, openai: { ...old({ apiKey: "k" }), enabled: false }, "microsoft-free": { ...old(), enabled: false } },
-    })
-    expect(next.providers["google-free"].enabled).toBe(false)
-    expect(next.providers.openai.enabled).toBe(true)
-    expect(next.providers["microsoft-free"].enabled).toBe(true)
-  })
-
-  it("starts a fresh installation with the two free translators", () => {
+describe("added services", () => {
+  it("are the two free translators in a fresh installation", () => {
     expect(addedProviders(createDefaultSettings()).map((p) => p.id)).toEqual(["google-free", "microsoft-free"])
   })
 
-  it("derives the default from the configuration alone", () => {
-    expect(addedByDefault(getPreset("deeplx")!, { enabled: false, ...old() })).toBe(false)
-    expect(addedByDefault(getPreset("lmstudio")!, { enabled: false, ...old({ temperature: 0.2 }) })).toBe(true)
-  })
-})
-
-describe("tiers: migration of settings saved before 1.4.0", () => {
-  it("turns an AI service into the AI tier, with the fast service of race mode as machine tier", () => {
-    const s = normalizeSettings({ activeProviderId: "openai", race: { enabled: true, fastProviderId: "deeplx" } })
-    expect(s.tiers).toEqual({ dictionary: null, machine: "deeplx", ai: "openai" })
-    expect(s.providers.deeplx.enabled).toBe(true)
-  })
-
-  it("leaves the machine tier empty when race mode was off", () => {
-    expect(normalizeSettings({ activeProviderId: "openai", race: { enabled: false, fastProviderId: "deeplx" } }).tiers).toEqual({ dictionary: null, machine: null, ai: "openai" })
-  })
-
-  it("takes Google as machine tier when the old fast service is unusable", () => {
-    expect(normalizeSettings({ activeProviderId: "openai", race: { enabled: true, fastProviderId: "anthropic" } }).tiers.machine).toBe("google-free")
-  })
-
-  it("turns a machine translator into the machine tier", () => {
-    expect(normalizeSettings({ activeProviderId: "microsoft-free", race: { enabled: true, fastProviderId: "google-free" } }).tiers).toEqual({
-      dictionary: null,
-      machine: "microsoft-free",
-      ai: null,
-    })
-  })
-
-  it("drops the old fields", () => {
-    const s = normalizeSettings({ activeProviderId: "openai", race: { enabled: true, fastProviderId: "google-free" }, systemPrompt: "x" }) as unknown as Record<string, unknown>
-    expect(s.activeProviderId).toBeUndefined()
-    expect(s.race).toBeUndefined()
-    expect(s.systemPrompt).toBeUndefined()
+  it("follow the choice of the user, except for the services in use", () => {
+    const config = { apiKey: "k", baseURL: "", model: "", enabled: false }
+    const s = normalizeSettings({ tiers: { dictionary: null, machine: "microsoft-free", ai: "openai" }, providers: { "google-free": config, "microsoft-free": config, openai: config, gemini: config } })
+    expect(addedProviders(s).map((p) => p.id)).toEqual(["microsoft-free", "openai"])
   })
 })
 
@@ -139,7 +50,7 @@ describe("tiers", () => {
   })
 
   it("are always added", () => {
-    const s = normalizeSettings({ tiers: { dictionary: "dictionary", machine: "bergamot", ai: null }, providers: { dictionary: { ...old(), enabled: false } } })
+    const s = normalizeSettings({ tiers: { dictionary: "dictionary", machine: "bergamot", ai: null }, providers: { dictionary: { apiKey: "", baseURL: "", model: "", enabled: false } } })
     expect(addedProviders(s).map((p) => p.id)).toEqual(["dictionary", "bergamot", "google-free", "microsoft-free"])
   })
 })
@@ -157,25 +68,6 @@ describe("prompts", () => {
     const s = createDefaultSettings()
     expect(s.prompts).toEqual({ bilingual: "", translationOnly: "", precise: "", summary: "", image: "" })
     expect(PROMPT_KINDS.map((kind) => promptText(s.prompts, kind))).toEqual(PROMPT_KINDS.map((kind) => DEFAULT_PROMPTS[kind]))
-  })
-
-  it("migrate a custom system prompt to both display modes", () => {
-    const s = normalizeSettings({ systemPrompt: "Translate into {{to}} like a pirate." })
-    expect(s.prompts).toEqual({ precise: "", summary: "", image: "", bilingual: "Translate into {{to}} like a pirate.", translationOnly: "Translate into {{to}} like a pirate." })
-  })
-
-  it("do not migrate an empty system prompt or a copy of the old built-in one", () => {
-    const builtIn = { bilingual: "", translationOnly: "", precise: "", summary: "", image: "" }
-    expect(normalizeSettings({ systemPrompt: "" }).prompts).toEqual(builtIn)
-    const oldDefault = `You are a professional translator working on email messages.
-Translate the user's text into {{to}}.
-Rules:
-- Preserve the meaning, tone and level of politeness of the original email.
-- Keep names, email addresses, URLs, numbers, dates, code and product names unchanged unless they have an established translation.
-- Keep line breaks and list markers.
-- If a passage is already in {{to}}, return it unchanged.
-- Output only the translation. Do not add explanations, notes, quotes or labels.`
-    expect(normalizeSettings({ systemPrompt: oldDefault }).prompts).toEqual(builtIn)
   })
 
   it("fall back to the default when a prompt is emptied", () => {
@@ -281,7 +173,7 @@ describe("muted notices about missing offline data", () => {
 
 describe("consent to online services", () => {
   it("keeps online services once each with their hosts, and asks for the online tiers in use only", () => {
-    expect(normalizeSettings({ onlineConsent: ["openai", "openai@api.openai.com", "dictionary", "bergamot@", "nope", "nope@x", 3] }).onlineConsent).toEqual(["openai@api.openai.com"])
+    expect(normalizeSettings({ onlineConsent: ["openai", "openai@api.openai.com", "openai@api.openai.com", "dictionary@", "bergamot@", "nope@x", 3] }).onlineConsent).toEqual(["openai@api.openai.com"])
     expect(normalizeSettings({ onlineConsent: "openai" }).onlineConsent).toEqual([])
     expect(createDefaultSettings().onlineConsent).toEqual([])
     const s = createDefaultSettings()
@@ -299,9 +191,7 @@ describe("consent to online services", () => {
   })
 
   it("asks again when the endpoint of an allowed service moves to another host", () => {
-    // Saved before 3.0.0: the id alone stands for the endpoint the service has now.
-    const s = normalizeSettings({ tiers: { machine: "google-free", ai: "ollama" }, onlineConsent: ["ollama"], imageConsent: ["ollama"] })
-    expect([s.onlineConsent, s.imageConsent]).toEqual([["ollama@localhost"], ["ollama@localhost"]])
+    const s = normalizeSettings({ tiers: { machine: "google-free", ai: "ollama" }, onlineConsent: ["ollama@localhost"], imageConsent: ["ollama@localhost"] })
     expect(consentNeeds(s)).toEqual([{ id: "google-free", host: "translate.googleapis.com" }])
     expect(hasConsent(s, "onlineConsent", "ollama")).toBe(true)
     s.providers.ollama.baseURL = "https://gateway.example.com/v1"

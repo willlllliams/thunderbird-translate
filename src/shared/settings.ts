@@ -6,7 +6,7 @@ import { buildImageSystem } from "./image-prompt"
 import { appLang, getLanguage, LANGUAGES, languageTag } from "./languages"
 import { normalizeUiLanguageSetting, type UiLanguageSetting } from "./locales"
 import { offlineServiceOf } from "./offline-needs"
-import { DEFAULT_PROMPTS, PROMPT_NAMES, type PromptKind, type PromptName, promptText, REPLACED_PROMPTS } from "./prompts"
+import { DEFAULT_PROMPTS, type PromptKind, type PromptName, promptText } from "./prompts"
 import { DEFAULT_PROVIDER_ID, getPreset, isAiProvider, PROVIDER_PRESETS, type ProviderPreset, type Tier, TIERS, tierOf } from "./providers"
 import { type UploadFormat, uploadFormat, type VisionSupport, visionSupport } from "./vision"
 
@@ -212,11 +212,8 @@ export function defaultTargetLang(uiLang?: string): string {
 
 export function createDefaultSettings(uiLang?: string): Settings {
   const providers: Record<string, ProviderConfig> = {}
-  for (const p of PROVIDER_PRESETS) {
-    const cfg = emptyProviderConfig()
-    cfg.enabled = addedByDefault(p, cfg)
-    providers[p.id] = cfg
-  }
+  // Added from the start: the two translators that need neither a key nor data.
+  for (const p of PROVIDER_PRESETS) providers[p.id] = { ...emptyProviderConfig(), enabled: p.kind === "google" || p.kind === "microsoft" }
   return {
     uiLanguage: "auto",
     sourceLang: "auto",
@@ -338,88 +335,43 @@ function num(value: unknown, fallback: number, min: number, max: number): number
 /** A count or a size: num() rounded to a whole number. The AI SDK refuses a fraction of a token, and the queues count whole requests. */
 const int = (value: unknown, fallback: number, min: number, max: number): number => Math.round(num(value, fallback, min, max))
 
-/** Fields of settings saved before 1.4.0: one current service, race mode and one system prompt. */
-interface LegacySettings {
-  activeProviderId?: unknown
-  race?: { enabled?: unknown; fastProviderId?: unknown }
-  systemPrompt?: unknown
-}
-
-/** The built-in system prompt of 1.0 – 1.3, for every kind. */
-const PROMPT_1_0 = `You are a professional translator working on email messages.
-Translate the user's text into {{to}}.
-Rules:
-- Preserve the meaning, tone and level of politeness of the original email.
-- Keep names, email addresses, URLs, numbers, dates, code and product names unchanged unless they have an established translation.
-- Keep line breaks and list markers.
-- If a passage is already in {{to}}, return it unchanged.
-- Output only the translation. Do not add explanations, notes, quotes or labels.`
-
 /** A service id when it exists and belongs to the tier, else null. */
 function serviceOfTier(tier: Tier, id: unknown): string | null {
   const preset = getPreset(String(id))
   return preset && tierOf(preset) === tier ? preset.id : null
 }
 
-/**
- * Tiers from stored settings. Before 1.4.0 the settings held one current
- * service: an AI service becomes the AI tier, with the fast service of race
- * mode as machine tier; any other service becomes the machine tier.
- */
-function normalizeTiers(stored: Partial<Settings> & LegacySettings): TierSettings {
-  let tiers: TierSettings
-  if (stored.tiers && typeof stored.tiers === "object") {
-    const t = stored.tiers as Partial<Record<Tier, unknown>>
-    tiers = { dictionary: serviceOfTier("dictionary", t.dictionary), machine: serviceOfTier("machine", t.machine), ai: serviceOfTier("ai", t.ai) }
-  } else {
-    tiers = { dictionary: null, machine: null, ai: null }
-    const active = getPreset(String(stored.activeProviderId))
-    if (active) tiers[tierOf(active)] = active.id
-    if (tiers.ai && stored.race?.enabled === true) tiers.machine = serviceOfTier("machine", stored.race.fastProviderId) ?? DEFAULT_PROVIDER_ID
-  }
+/** Tiers from stored settings; the default ones when none has a service of its own kind. */
+function normalizeTiers(stored: Partial<Record<Tier, unknown>>): TierSettings {
+  const tiers = { dictionary: serviceOfTier("dictionary", stored.dictionary), machine: serviceOfTier("machine", stored.machine), ai: serviceOfTier("ai", stored.ai) }
   return tiersValid(tiers) ? tiers : { ...DEFAULT_TIERS }
 }
 
 /**
- * Whether `text` is a built-in prompt of some release, the current one
- * included: a stored copy of one of them is not the user's own prompt. A
- * release that changes DEFAULT_PROMPTS adds the prompts it replaces here.
+ * Prompts from stored settings; empty stands for the built-in prompt, so a new release brings its improved prompts to
+ * everyone who did not write their own.
  */
-const isBuiltInPrompt = (kind: PromptName, text: string) => [PROMPT_1_0, ...(REPLACED_PROMPTS[kind] ?? []), DEFAULT_PROMPTS[kind]].includes(text.trim())
-
-/**
- * Prompts from stored settings; empty stands for the built-in prompt, so a
- * new release brings its improved prompts to everyone who did not write
- * their own. A custom system prompt of 1.3 and earlier becomes the prompt of
- * both display modes.
- */
-function normalizePrompts(stored: Partial<Settings> & LegacySettings): Record<PromptName, string> {
-  const prompts: Record<PromptName, string> = { bilingual: "", translationOnly: "", precise: "", summary: "", image: "" }
-  const own = (kind: PromptName, value: unknown) => (typeof value === "string" && value.trim() && !isBuiltInPrompt(kind, value) ? value : "")
-  if (stored.prompts && typeof stored.prompts === "object") {
-    // Settings saved before 2.3.0 have no summary prompt, those before 3.0.0 no image prompt: each stands for the built-in one.
-    for (const kind of PROMPT_NAMES) prompts[kind] = own(kind, (stored.prompts as Partial<Record<PromptName, unknown>>)[kind])
-  } else {
-    prompts.bilingual = own("bilingual", stored.systemPrompt)
-    prompts.translationOnly = own("translationOnly", stored.systemPrompt)
+function normalizePrompts(stored: Partial<Record<PromptName, unknown>>): Record<PromptName, string> {
+  const own = (name: PromptName) => {
+    const text = stored[name]
+    return typeof text === "string" && text.trim() && text.trim() !== DEFAULT_PROMPTS[name] ? text : ""
   }
-  return prompts
+  return { bilingual: own("bilingual"), translationOnly: own("translationOnly"), precise: own("precise"), summary: own("summary"), image: own("image") }
 }
 
 /**
- * Merge stored (possibly partial or outdated) settings over defaults and clamp values. Fields the extension no longer
- * has stay behind, such as translateSubject of 2.1 – 2.3 (3.0.0 translates no subjects): the background script
- * stores the result once it differs from what it read (background/settings-state.ts).
+ * Merge stored (possibly partial) settings over defaults and clamp values. A field the extension does not have stays
+ * behind: the background script stores the result once it differs from what it read (background/settings-state.ts).
  */
 export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
   const d = createDefaultSettings(uiLang)
   if (!stored || typeof stored !== "object") return d
-  const s = stored as Partial<Settings> & LegacySettings
+  const s = stored as Partial<Settings>
   const providers = { ...d.providers }
   for (const [id, cfg] of Object.entries(s.providers ?? {})) {
     if (!cfg || typeof cfg !== "object") continue
-    const next: ProviderConfig = {
-      enabled: false,
+    providers[id] = {
+      enabled: cfg.enabled === true,
       apiKey: typeof cfg.apiKey === "string" ? cfg.apiKey : "",
       baseURL: typeof cfg.baseURL === "string" ? cfg.baseURL : "",
       model: typeof cfg.model === "string" ? cfg.model : "",
@@ -433,10 +385,6 @@ export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
       ...(BAIDU_EDITIONS.includes(cfg.edition as BaiduEdition) ? { edition: cfg.edition } : {}),
       ...(cfg.deepl && typeof cfg.deepl === "object" ? { deepl: normalizeDeepl(cfg.deepl) } : {}),
     }
-    // Settings saved before 1.2.0 have no "enabled": derive it from what the user configured.
-    const preset = getPreset(id)
-    next.enabled = typeof cfg.enabled === "boolean" ? cfg.enabled : preset ? addedByDefault(preset, next) : false
-    providers[id] = next
   }
   const b = (s.batch ?? {}) as Partial<BatchSettings>
   const sum = (s.summary ?? {}) as Partial<SummarySettings>
@@ -448,29 +396,25 @@ export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
     targetLang: LANGUAGES.some((l) => l.code === s.targetLang) ? (s.targetLang as string) : d.targetLang,
     mode: s.mode === "translation-only" ? "translation-only" : "bilingual",
     autoTranslate: s.autoTranslate === true,
-    // On unless switched off: settings saved before 2.2.0 have no such field.
     renderMarkdown: s.renderMarkdown !== false,
-    tiers: normalizeTiers(s),
+    tiers: normalizeTiers((s.tiers ?? {}) as Partial<Record<Tier, unknown>>),
     providers,
-    prompts: normalizePrompts(s),
+    prompts: normalizePrompts((s.prompts ?? {}) as Partial<Record<PromptName, unknown>>),
     precise: { enabled: s.precise?.enabled === true },
     dictionary: { releaseTag: tag || d.dictionary.releaseTag },
     offlineMutedPairs: Array.isArray(s.offlineMutedPairs) ? [...new Set(s.offlineMutedPairs.filter((p): p is string => typeof p === "string" && MUTED_KEY.test(p)))] : [],
-    onlineConsent: [],
-    // Settings saved before 2.3.0 have no summary settings: the defaults.
+    onlineConsent: normalizeConsent(s.onlineConsent, isOnlineService),
     summary: {
       provider: isAiProvider(getPreset(String(sum.provider))) ? (sum.provider as string) : null,
       model: typeof sum.model === "string" ? sum.model.trim() : "",
       inlineButton: sum.inlineButton === true,
-      // Settings saved before 3.0.0 have no automatic summary: off.
       auto: oneOf(sum.auto, SUMMARY_AUTO),
       parts: Array.isArray(sum.parts) ? SUMMARY_PARTS.filter((part) => (sum.parts as unknown[]).includes(part)) : [...SUMMARY_PARTS],
       maxOutputTokens: int(sum.maxOutputTokens, d.summary.maxOutputTokens, 200, 4000),
       display: sum.display === "collapsed" ? "collapsed" : "expanded",
     },
-    // Settings saved before 3.0.0 have no image settings and no image consent: the defaults.
     image: normalizeImage(s.image),
-    imageConsent: [],
+    imageConsent: normalizeConsent(s.imageConsent, (id) => isOnlineService(id) && isAiProvider(getPreset(id))),
     batch: {
       batchDelayMs: int(b.batchDelayMs, d.batch.batchDelayMs, 0, 2000),
       maxCharsPerBatch: int(b.maxCharsPerBatch, d.batch.maxCharsPerBatch, 200, 50000),
@@ -487,29 +431,20 @@ export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
     style: {
       preset: STYLE_PRESETS.includes(st.preset as StylePreset) ? (st.preset as StylePreset) : d.style.preset,
       color: isColor(st.color) ? st.color : d.style.color,
-      // Settings saved before 1.9.0 have no text colour: the translation keeps the colour of the message.
+      // Empty: the translation keeps the colour of the message.
       textColor: isColor(st.textColor) ? st.textColor : "",
       opacity: num(st.opacity, d.style.opacity, 0.3, 1),
       fontScale: num(st.fontScale, d.style.fontScale, 0.7, 1.5),
     },
   }
   addProvidersInUse(settings)
-  // Settings saved before 3.0.0 hold the ids alone: the consent stands for the endpoint the service has now.
-  settings.onlineConsent = normalizeConsent(settings, s.onlineConsent, isOnlineService)
-  settings.imageConsent = normalizeConsent(settings, s.imageConsent, (id) => isOnlineService(id) && isAiProvider(getPreset(id)))
   return settings
 }
 
-/** The entries of a stored consent list whose service passes `valid`, an id alone with the host the service sends to now. */
-function normalizeConsent(settings: Settings, stored: unknown, valid: (id: string) => boolean): string[] {
+/** The entries of a stored consent list, each a service with its host (consentEntry()), whose service passes `valid`. */
+function normalizeConsent(stored: unknown, valid: (id: string) => boolean): string[] {
   if (!Array.isArray(stored)) return []
-  const entries = stored.flatMap((entry) => {
-    if (typeof entry !== "string") return []
-    const { id } = consentParts(entry)
-    if (!valid(id)) return []
-    return [entry.includes("@") ? entry : consentEntry(settings, id)]
-  })
-  return [...new Set(entries)]
+  return [...new Set(stored.filter((entry): entry is string => typeof entry === "string" && entry.includes("@") && valid(consentParts(entry).id)))]
 }
 
 /** DeepL options from stored settings; a missing or unknown value takes the default. */
@@ -518,33 +453,6 @@ function normalizeDeepl(stored: Partial<Record<keyof DeeplOptions, unknown>>): D
     formality: oneOf(stored.formality, ["default", "more", "less"]),
     english: oneOf(stored.english, ["EN-US", "EN-GB"]),
     portuguese: oneOf(stored.portuguese, ["PT-BR", "PT-PT"]),
-  }
-}
-
-/**
- * Whether a provider counts as added when the settings carry no explicit
- * choice: the free translators always; DeepLX once it has an endpoint; the
- * other machine translators and AI services once they have a key, keyless ones (Ollama, LM Studio, custom)
- * once the user changed their configuration. The dictionary and the offline
- * translator need data the user installs, so they are added by hand.
- */
-export function addedByDefault(preset: ProviderPreset, cfg: ProviderConfig): boolean {
-  switch (preset.kind) {
-    case "google":
-    case "microsoft":
-      return true
-    case "dictionary":
-    case "bergamot":
-      return false
-    case "deeplx":
-      return Boolean(cfg.baseURL)
-    case "deepl":
-    case "baidu":
-    case "youdao":
-    case "caiyun":
-      return Boolean(cfg.apiKey)
-    case "llm":
-      return Boolean(cfg.apiKey) || (!preset.requiresKey && Boolean(cfg.baseURL || cfg.model || cfg.temperature !== undefined))
   }
 }
 

@@ -48,7 +48,7 @@
     },
     precise: { enabled: config.precise },
     image: { mode: config.image },
-    onlineConsent: ["google-free", "deepseek"],
+    onlineConsent: ["google-free@translate.googleapis.com", "deepseek@api.deepseek.com"],
   }
   const stored = { settings, welcome: { step: "tiers", toured: true } }
 

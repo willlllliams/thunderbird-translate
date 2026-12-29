@@ -19,8 +19,6 @@ export const CLS_TRANSLATION = "tt-translation"
 export const CLS_STATUS = "tt-status"
 /** The notice about missing offline data above the message (notice.ts). */
 export const CLS_NOTICE = "tt-notice"
-/** The line with the subject that versions before 3.0.0 put above the body; restoreLeftovers() removes one left behind. */
-const CLS_SUBJECT = "tt-subject"
 /** The button, panel or text under an image (images.ts). */
 export const CLS_IMAGE = "tt-image"
 /** Translation only: the hidden span that keeps the original children of a unit (render.ts). */
@@ -60,24 +58,17 @@ const SKIP_TAGS = new Set([
 const CODE_TAGS = new Set(["CODE", "KBD", "SAMP", "VAR", "TT"])
 
 function isOurs(el: Element): boolean {
-  return [CLS_TRANSLATION, CLS_STATUS, CLS_NOTICE, CLS_SUBJECT, CLS_IMAGE, CLS_ORIGINAL].some((cls) => el.classList.contains(cls))
+  return [CLS_TRANSLATION, CLS_STATUS, CLS_NOTICE, CLS_IMAGE, CLS_ORIGINAL].some((cls) => el.classList.contains(cls))
 }
 
 /**
  * Undo what an earlier content script of this message left behind: after an update or a reload of the extension, its
  * sandbox is gone and its nodes are still there. The original children of translation-only units come back, every
- * added element goes, and every wrapper span gives its children back. Before 3.0.0 translation-only kept the
- * originals in the memory of the content script: such a translation is all the unit still has, so it stays as plain
- * text, which the new content script translates like any other.
+ * added element goes, and every wrapper span gives its children back.
  */
 export function restoreLeftovers(root: HTMLElement): void {
-  for (const only of Array.from(root.querySelectorAll<HTMLElement>(`.${CLS_TRANSLATION}.tt-only`))) {
-    if (only.nextElementSibling?.classList.contains(CLS_ORIGINAL)) continue
-    for (const mark of Array.from(only.querySelectorAll(`.${CLS_STATUS}`))) mark.remove()
-    only.replaceWith(...Array.from(only.childNodes))
-  }
   for (const original of Array.from(root.querySelectorAll(`.${CLS_ORIGINAL}`))) original.replaceWith(...Array.from(original.childNodes))
-  for (const el of Array.from(root.querySelectorAll(`.${CLS_TRANSLATION}, .${CLS_STATUS}, .${CLS_SUBJECT}, .${CLS_NOTICE}, .${CLS_IMAGE}`))) el.remove()
+  for (const el of Array.from(root.querySelectorAll(`.${CLS_TRANSLATION}, .${CLS_STATUS}, .${CLS_NOTICE}, .${CLS_IMAGE}`))) el.remove()
   for (const seg of Array.from(root.querySelectorAll(`.${CLS_SEG}`))) seg.replaceWith(...Array.from(seg.childNodes))
   root.ownerDocument.getElementById(STYLE_ID)?.remove()
 }

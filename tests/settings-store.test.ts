@@ -61,9 +61,9 @@ describe("settings in storage", () => {
     expect(await loadSettings()).toEqual(createDefaultSettings("ko"))
   })
 
-  it("are migrated when read", async () => {
-    const { loadSettings, readSettings } = store({ activeProviderId: "openai", providers: { openai: { apiKey: "sk", baseURL: "", model: "" } } })
-    expect((await loadSettings()).tiers).toEqual({ dictionary: null, machine: null, ai: "openai" })
+  it("get the defaults of the fields they lack when read", async () => {
+    const { loadSettings, readSettings } = store({ tiers: { ai: "openai" } })
+    expect(await loadSettings()).toMatchObject({ tiers: { dictionary: null, machine: null, ai: "openai" }, mode: "bilingual", providers: { openai: { enabled: true, apiKey: "" } } })
     expect(readSettings(null).tiers.machine).toBe("google-free")
   })
 

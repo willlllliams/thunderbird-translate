@@ -1,7 +1,7 @@
 /**
  * Image translation in the shared layer: which models read images and what an image costs them (shared/vision.ts),
  * the prompts (shared/image-prompt.ts), the filters of the content script (shared/image.ts), and the image settings
- * with their defaults, migration and the part the content script sees (shared/settings.ts).
+ * with their defaults, their stored values and the part the content script sees (shared/settings.ts).
  */
 import { describe, expect, it } from "vitest"
 import { buildImageSystem, buildImageUserText, imageOutputTokens, imagePromptTokens, NO_TEXT, outputRules, SUMMARY_MAX_TOKENS } from "../src/shared/image-prompt"
@@ -240,7 +240,7 @@ describe("image settings", () => {
     expect(s.prompts.image).toBe("")
   })
 
-  it("take the defaults for settings saved before 3.0.0", () => {
+  it("take the defaults when the stored settings have none", () => {
     const s = normalizeSettings({ tiers: { dictionary: null, machine: "google-free", ai: null }, prompts: { bilingual: "", translationOnly: "", precise: "", summary: "" } })
     expect(s.image).toEqual(defaultImageSettings())
     expect(s.imageConsent).toEqual([])
@@ -269,7 +269,7 @@ describe("image settings", () => {
         confirmEachMessage: true,
         skipSignature: false,
       },
-      imageConsent: ["openai", "openai", "google-free", "dictionary", 7, "no-such"],
+      imageConsent: ["openai", "openai@api.openai.com", "openai@api.openai.com", "google-free@translate.googleapis.com", "dictionary@", 7, "no-such@example.com"],
     })
     expect(s.image).toEqual({
       ...defaultImageSettings(),

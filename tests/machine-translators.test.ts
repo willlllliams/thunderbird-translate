@@ -16,8 +16,7 @@ import { HttpError } from "../src/shared/http"
 import { ENGLISH } from "../src/shared/i18n"
 import { getLanguage, LANGUAGES } from "../src/shared/languages"
 import { md5 } from "../src/shared/md5"
-import { getPreset } from "../src/shared/providers"
-import { addedByDefault, type BaiduEdition, createDefaultSettings, DEEPL_FREE_URL, DEFAULT_DEEPL, emptyProviderConfig, normalizeSettings, resolveProviderConfig, resultInputs, toPublicSettings } from "../src/shared/settings"
+import { type BaiduEdition, createDefaultSettings, DEEPL_FREE_URL, DEFAULT_DEEPL, emptyProviderConfig, normalizeSettings, resolveProviderConfig, resultInputs, toPublicSettings } from "../src/shared/settings"
 import { asFetch, createService, jsonResponse, translateOne } from "./helpers"
 
 const text = (error: unknown) => describeError(error, ENGLISH)
@@ -390,17 +389,10 @@ describe("Caiyun", () => {
 })
 
 describe("settings of the four services", () => {
-  it("count as added once they have a key", () => {
-    for (const id of ["deepl", "baidu", "youdao", "caiyun"]) {
-      const preset = getPreset(id)!
-      expect([id, addedByDefault(preset, emptyProviderConfig()), addedByDefault(preset, { ...emptyProviderConfig(), apiKey: "k" })]).toEqual([id, false, true])
-    }
-  })
-
   it("keep app ID, edition and the DeepL options, and drop what is not one of their values", () => {
     const s = normalizeSettings({
       providers: {
-        baidu: { apiKey: "k", appId: "123", edition: "advanced" },
+        baidu: { enabled: true, apiKey: "k", appId: "123", edition: "advanced" },
         youdao: { apiKey: "k", appId: "", edition: "gold" },
         deepl: { apiKey: "k", deepl: { formality: "less", english: "EN-AU", portuguese: "PT-PT" } },
       },

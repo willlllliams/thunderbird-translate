@@ -40,7 +40,7 @@ export interface ManagerDeps {
   engine?: Partial<Pick<EngineOptions, "maxModels" | "idleMs" | "timeoutMs" | "loadTimeoutMs" | "pauseMs" | "now" | "setTimer" | "clearTimer">>
 }
 
-/** The model list as it is saved; a copy saved before 3.0.0 also has the time it was read, which nothing reads. */
+/** The model list as it is saved. */
 interface CachedRecords {
   attachmentsBase: string
   records: ModelRecord[]
