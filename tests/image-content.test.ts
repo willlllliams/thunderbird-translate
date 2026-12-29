@@ -289,7 +289,7 @@ describe("settings changes, retranslation and stop", () => {
     images.start(run({ mode: "auto" }, { targetLang: "ja" }))
     await until(() => expect(sent(request, "peek").length).toBe(peeks + 3))
     // update() of a translator that never started does nothing.
-    const idle = new ImageTranslator({ root: () => document.body, request, review: vi.fn(), closed: vi.fn() })
+    const idle = new ImageTranslator({ root: () => document.body, request, review: vi.fn(), closed: vi.fn(), requestAccess: vi.fn(), reportRemote: vi.fn() })
     idle.update(run().settings)
   })
 
@@ -380,7 +380,7 @@ describe("settings changes, retranslation and stop", () => {
 
   it("does nothing without a message body", async () => {
     const request = vi.fn()
-    const images = new ImageTranslator({ root: () => null, request, review: vi.fn(), closed: vi.fn() })
+    const images = new ImageTranslator({ root: () => null, request, review: vi.fn(), closed: vi.fn(), requestAccess: vi.fn(), reportRemote: vi.fn() })
     images.start({ settings: imageSettings({ mode: "ask" }), targetLang: "en", units: [] })
     await nextTask()
     expect(request).not.toHaveBeenCalled()
@@ -535,6 +535,24 @@ describe("with the controller", () => {
     await c.start()
     expect(images.start.mock.calls[0][0]).not.toHaveProperty("context")
     expect(images.start.mock.calls[0][0]).not.toHaveProperty("fresh")
+  })
+
+  it("starts the images with the settings as they are once the language of the paragraphs is known", async () => {
+    document.body.innerHTML = "<p>Hello world, this is a test.</p>"
+    const images = fakeImages()
+    let detected!: (value: null) => void
+    const detect = () => new Promise<null>((resolve) => (detected = resolve))
+    const c = new TranslationController({ root: () => document.body, translate: answering((t) => ({ ok: true, text: `T(${t})` })), images, detect })
+    // A German target: English text is left to the detector.
+    await c.updateSettings(tieredSettings(["ai"], { targetLang: "de", image: imageSettings({ mode: "ask" }) }))
+    const started = c.start()
+    await until(() => expect(detected).toBeDefined())
+    // Switched off on the settings page while the paragraphs wait for their language.
+    await c.updateSettings(tieredSettings(["ai"], { targetLang: "de", image: imageSettings({ mode: "off" }) }))
+    expect(images.start).not.toHaveBeenCalled()
+    detected(null)
+    await started
+    expect(images.start.mock.calls.map(([run]) => run.settings.mode)).toEqual(["off"])
   })
 })
 

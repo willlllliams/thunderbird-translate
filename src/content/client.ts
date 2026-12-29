@@ -105,11 +105,12 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
   const nextId = () => ++lastId
   const summaryRequests = answers<SummaryResponse>(nextId, () => ({ ok: false, error: getI18n().t("errUnknown") }))
   const imageRequests = answers<ImageResponse>(nextId, () => ({ status: "error", error: getI18n().t("errUnknown") }))
-  let mutedPairs: string[] = []
+  /** The settings applied last. */
+  let current: PublicSettings | null = null
   const notice = contentScript
     ? new MissingNotice({
         root,
-        muted: () => mutedPairs,
+        muted: () => current?.offlineMutedPairs ?? [],
         send: (req) => void send(req).catch(() => {}),
       })
     : undefined
@@ -121,8 +122,6 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
   /** The services allowed in the consent panel of the message, before the settings that record them arrive: for its translation and for its summary. */
   const allowed = new MessageConsent()
 
-  /** The settings applied last. */
-  let current: PublicSettings | null = null
   // Only the content script has a message to summarize.
   const summaryPanel = contentScript
     ? new SummaryPanel({
@@ -187,7 +186,6 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
     if (!isPortPush(msg)) return
     if (msg.type === "settings") {
       const next = msg.settings
-      mutedPairs = next.offlineMutedPairs
       // The service of the summary asked for anew is asked for again, as the controller does for the services of the translation.
       const needs = (consent: PublicSettings["summary"]["consent"] | undefined) => (consent ? [consent] : [])
       allowed.follow(needs(current?.summary.consent), needs(next.summary.consent))

@@ -118,6 +118,9 @@ function isBlockish(el: Element): boolean {
   return el.querySelector(BLOCK_SELECTOR) !== null
 }
 
+const isBr = (node: Node) => node.nodeType === 1 && (node as Element).tagName.toUpperCase() === "BR"
+const isBlank = (node: Node) => node.nodeType === 3 && !/\S/.test((node as Text).data)
+
 /** Thunderbird renders plain-text mail as <pre class="moz-quote-pre"> inside .moz-text-plain / .moz-text-flowed. */
 function isMailTextPre(el: Element): boolean {
   if (el.tagName.toUpperCase() !== "PRE") return false
@@ -259,100 +262,54 @@ export function collectParagraphs(root: HTMLElement): Collected {
     rebuild(container, original, out)
   }
 
+  /**
+   * Wraps each run with text among `parts`, the children of `container` as runs of nodes and single blocks, when there
+   * are at least `min` of them; returns their spans, each at the place of its run. Every run is read before a node moves.
+   */
+  const wrapRuns = (container: Element, children: Node[], parts: (Node[] | HTMLElement)[], min: number): (HTMLElement | undefined)[] => {
+    const texty = parts.map((part) => Array.isArray(part) && hasText(part, false))
+    if (texty.filter(Boolean).length < min) return []
+    const spans = parts.map((part, i) => (texty[i] ? wrap(part as Node[]) : undefined))
+    rebuild(container, children, parts.flatMap((part, i): Node | Node[] => spans[i] ?? part))
+    return spans
+  }
+
   /** Inline-only container: paragraphs are separated by two or more <br>. */
   const segmentByBr = (container: HTMLElement): boolean => {
     const children = Array.from(container.childNodes)
-    const groups: { nodes: Node[]; sep: boolean }[] = []
-    let current: Node[] = []
-    let i = 0
-    while (i < children.length) {
-      const node = children[i]
-      if (node.nodeType === 1 && (node as Element).tagName.toUpperCase() === "BR") {
-        // Collect the run of <br> (whitespace text allowed in between).
-        let j = i
-        let brs = 0
-        while (
-          j < children.length &&
-          ((children[j].nodeType === 1 && (children[j] as Element).tagName.toUpperCase() === "BR") ||
-            (children[j].nodeType === 3 && !/\S/.test((children[j] as Text).data)))
-        ) {
-          if (children[j].nodeType === 1) brs++
-          j++
-        }
-        if (brs >= 2) {
-          groups.push({ nodes: current, sep: false })
-          groups.push({ nodes: children.slice(i, j), sep: true })
-          current = []
-          i = j
-          continue
-        }
-      }
-      current.push(node)
-      i++
+    const runs: Node[][] = [[]]
+    for (let i = 0; i < children.length; ) {
+      // The <br> that follow each other from here on, whitespace text allowed in between.
+      let end = i
+      let brs = 0
+      if (isBr(children[i])) for (; end < children.length && (isBr(children[end]) || isBlank(children[end])); end++) if (isBr(children[end])) brs++
+      if (brs >= 2) {
+        runs.push(children.slice(i, end), [])
+        i = end
+      } else runs.at(-1)!.push(children[i++])
     }
-    groups.push({ nodes: current, sep: false })
-
-    // Read once: the text of a group does not change until it is wrapped.
-    const texty = groups.map((g) => !g.sep && hasText(g.nodes, false))
-    if (texty.filter(Boolean).length < 2) return false
-
-    const out: Node[] = []
-    const spans: HTMLElement[] = []
-    for (const [i, g] of groups.entries()) {
-      if (texty[i]) {
-        const span = wrap(g.nodes)
-        spans.push(span)
-        out.push(span)
-      } else {
-        out.push(...g.nodes)
-      }
-    }
-    rebuild(container, children, out)
-    for (const s of spans) addUnit(s, false)
-    return true
+    const spans = wrapRuns(container, children, runs, 2)
+    for (const span of spans) if (span) addUnit(span, false)
+    return spans.length > 0
   }
 
   /** Block container with block children: walk children, wrap loose inline runs. */
   const walkMixed = (container: HTMLElement) => {
     const children = Array.from(container.childNodes)
+    const parts: (Node[] | HTMLElement)[] = []
     let run: Node[] = []
-    const items: (Node[] | Element)[] = []
     for (const child of children) {
       if (child.nodeType === 1 && isBlockish(child as Element)) {
-        if (run.length) items.push(run)
+        parts.push(run, child as HTMLElement)
         run = []
-        items.push(child as Element)
-      } else {
-        run.push(child)
-      }
+      } else run.push(child)
     }
-    if (run.length) items.push(run)
-
-    // Read once: the text of a run does not change until it is wrapped.
-    const texty = items.map((it) => Array.isArray(it) && hasText(it, false))
-    if (texty.some(Boolean)) {
-      const out: Node[] = []
-      const spans: HTMLElement[] = []
-      for (const [i, it] of items.entries()) {
-        if (Array.isArray(it)) {
-          if (texty[i]) {
-            const span = wrap(it)
-            spans.push(span)
-            out.push(span)
-          } else out.push(...it)
-        } else out.push(it)
-      }
-      rebuild(container, children, out)
-      // Keep document order: walk items again, now with spans in place.
-      let s = 0
-      for (const [i, it] of items.entries()) {
-        if (Array.isArray(it)) {
-          if (texty[i]) visitLeaf(spans[s++])
-        } else walk(it as HTMLElement)
-      }
-    } else {
-      for (const it of items) if (!Array.isArray(it)) walk(it as HTMLElement)
-    }
+    parts.push(run)
+    const spans = wrapRuns(container, children, parts, 1)
+    parts.forEach((part, i) => {
+      if (!Array.isArray(part)) walk(part)
+      else if (spans[i]) visitLeaf(spans[i])
+    })
   }
 
   const visitLeaf = (el: HTMLElement) => {

@@ -114,6 +114,9 @@
 
 .tt-error {
   color: #c5221f;
+}
+
+button.tt-error {
   cursor: pointer;
   text-decoration: underline dotted;
 }
@@ -136,7 +139,7 @@
   cursor: help;
 }
 
-/* Notice above the message: an offline tier lacks a dictionary pack or model (notice.ts). */
+/* The panels above a message and under an image (noticeBox() in notice.ts). */
 .tt-notice {
   margin: 0 0 1em;
   padding: 0.5em 0.9em;
@@ -276,10 +279,6 @@
   opacity: 0.7;
 }
 
-.tt-error-text {
-  color: #c5221f;
-}
-
 /* The line about an image without text fades out before it goes. */
 .tt-image-fade {
   animation: tt-fade 3s ease-in forwards;
@@ -300,8 +299,7 @@
     background: color-mix(in srgb, var(--tt-color, #4c8bf5) 18%, transparent);
   }
 
-  .tt-error,
-  .tt-error-text {
+  .tt-error {
     color: #f28b82;
   }
 

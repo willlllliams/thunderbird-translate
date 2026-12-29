@@ -9,6 +9,11 @@ All notable changes to this project are documented in this file, with the date o
 - A new temperature of the service that reads the images translates the images of an open message again, as every other setting of their result already did.
 - In the image mode "Ask", the button under a remote image shows its earlier result also after Thunderbird restarted or the message moved to another folder. The cache notes the image under the Message-ID of the message; before this version it used the number Thunderbird gives a message, which changes at every start.
 - On OpenRouter, the suggested `deepseek/deepseek-v4.1-flash` counts as a model that reads images, and the settings page no longer calls it unknown.
+- A change of the image settings while a translation is just starting applies to that translation.
+
+### Summary
+
+- The text of a failed summary no longer looks like a button.
 
 ### Settings page
 

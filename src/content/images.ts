@@ -88,7 +88,6 @@ const pixels = (value: string | null) => (value && /^\s*\d+(\.\d+)?\s*(px)?\s*$/
 /** Whether the attributes or the inline style of `img` draw it at 2 px or less, as a tracking pixel. */
 const tiny = (img: HTMLImageElement) => [img.getAttribute("width"), img.getAttribute("height"), img.style.width, img.style.height].some((value) => pixels(value) <= 2)
 
-
 export interface ImageTranslatorDeps {
   root: () => HTMLElement | null
   /** An image request to the background script. */
@@ -98,9 +97,9 @@ export interface ImageTranslatorDeps {
   /** The panel went without an answer of the popup. */
   closed: () => void
   /** The user asked for the access to remote images: the background script opens the popup, which can request it. */
-  requestAccess?: () => void
+  requestAccess: () => void
   /** The count of remote images on screen that wait for that access, for the popup. */
-  reportRemote?: (count: number) => void
+  reportRemote: (count: number) => void
 }
 
 /** What the translation of the message tells: the settings, its paragraphs (an image inside one gets its block after it), the context of precise translation, and whether it is a retranslation. */
@@ -133,8 +132,8 @@ export class ImageTranslator {
   private sent = new Set<string>()
   /** Services allowed in a panel of this message, before the settings that record them arrive. */
   private allowed = new MessageConsent()
-  /** The open consent panel, its question and answer, shared by every image that waits for it. */
-  private consent: { el: HTMLElement; question: Extract<ConsentQuestion, { kind: "image" }>; answer: Promise<boolean>; settle: (allowed: boolean) => void } | null = null
+  /** The open consent panel and its answer, shared by every image that waits for it. */
+  private consent: { el: HTMLElement; answer: Promise<boolean>; settle: (allowed: boolean) => void } | null = null
   /** Results of this page by image and signature of the settings: a new mode draws them again without asking. */
   private memo = new Map<string, ImageResponse>()
   /** The remote images on screen that wait for the access to remote images, by sourceKey(). */
@@ -235,7 +234,7 @@ export class ImageTranslator {
   private report(): void {
     if (this.access.size === this.reported) return
     this.reported = this.access.size
-    this.deps.reportRemote?.(this.reported)
+    this.deps.reportRemote(this.reported)
   }
 
   /** The notice above the message, drawn again with every change of what it counts; none while nothing is left out or once closed. */
@@ -249,7 +248,7 @@ export class ImageTranslator {
       return
     }
     const lines = [
-      access > 0 ? h("li", {}, t("imageNoticeAccess", [access]), " ", button(t("buttonRemoteAccess"), () => this.askAccess(), false, t("tipRemoteAccess"))) : null,
+      access > 0 ? h("li", {}, t("imageNoticeAccess", [access]), " ", this.accessButton()) : null,
       unloaded > 0 ? h("li", { text: t("imageNoticeUnloaded", [unloaded]) }) : null,
       unreadable > 0 ? h("li", { text: t("imageNoticeUnreadable", [unreadable]) }) : null,
     ]
@@ -263,9 +262,9 @@ export class ImageTranslator {
     this.note = el
   }
 
-  /** Ask for the access to remote images; the background script opens the popup. */
-  private askAccess(): void {
-    this.deps.requestAccess?.()
+  /** Asks for the access to remote images, in the notice and under an image. */
+  private accessButton(): HTMLButtonElement {
+    return button(t("buttonRemoteAccess"), () => this.deps.requestAccess(), false, t("tipRemoteAccess"))
   }
 
   /**
@@ -427,8 +426,8 @@ export class ImageTranslator {
     const key = sourceKey(entry)
     if (this.access.has(key)) {
       this.pending = key
-      entry.slot.replaceChildren(h("span", { className: "tt-image-note", role: "status", text: t("imageAccessAsked") }), " ", button(t("buttonRemoteAccess"), () => this.askAccess(), false, t("tipRemoteAccess")))
-      return this.askAccess()
+      entry.slot.replaceChildren(h("span", { className: "tt-image-note", role: "status", text: t("imageAccessAsked") }), " ", this.accessButton())
+      return this.deps.requestAccess()
     }
     const round = this.round
     if (!(await this.ensureConsent(entry, 0, byUser))) {
@@ -470,7 +469,6 @@ export class ImageTranslator {
     const el = consentBox(question, { review: () => this.deps.review(question), cancel }, t("tipImageConsentCancel"), "tt-image-consent")
     this.consent = {
       el,
-      question,
       answer,
       settle: (allowed) => {
         const focused = el.contains(el.ownerDocument.activeElement)
@@ -511,7 +509,7 @@ export class ImageTranslator {
         return void slot.replaceChildren(...(answer.quiet ? [] : [h("span", { className: "tt-image-note", text: answer.reason })]))
       case "error": {
         const retry = button(t("imageRetry"), () => void this.click(entry), false, t("tipImageRetry"))
-        return void slot.replaceChildren(h("span", { className: "tt-image-note tt-error-text", text: answer.error }), " ", retry)
+        return void slot.replaceChildren(h("span", { className: "tt-image-note tt-error", text: answer.error }), " ", retry)
       }
       case "ready":
       case "access":

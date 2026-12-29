@@ -214,7 +214,7 @@ export class TranslationController {
    * translation started, else of those found now, whose DOM is put back at once.
    */
   messageText(): string {
-    const root = this.root()
+    const root = this.deps.root()
     if (!root) return ""
     const collected = this.collected ?? collectParagraphs(root)
     const text = createMailContext(collected.units.map((unit) => unit.text), []).text
@@ -298,7 +298,8 @@ export class TranslationController {
       this.context = createMailContext(all.map((u) => u.text), targets)
       this.deps.setContext?.(this.context, bypassCache)
     }
-    this.deps.images?.start({ settings: s.image, targetLang: s.targetLang, units: all, ...(this.context ? { context: this.context.id } : {}), ...(bypassCache ? { fresh: true } : {}) })
+    // The settings of the images may have changed while the language was detected; a change of the others started again.
+    this.deps.images?.start({ settings: this.settings!.image, targetLang: s.targetLang, units: all, ...(this.context ? { context: this.context.id } : {}), ...(bypassCache ? { fresh: true } : {}) })
     this.report()
     await Promise.all(candidates.map((unit) => this.translateUnit(unit, session)))
     if (session === this.session) this.deps.notice?.end()
@@ -322,12 +323,8 @@ export class TranslationController {
     this.results.clear()
     this.lastError = ""
     this.deps.notice?.clear(again)
-    this.root()?.ownerDocument.getElementById(STYLE_ID)?.remove()
+    this.deps.root()?.ownerDocument.getElementById(STYLE_ID)?.remove()
     this.report()
-  }
-
-  private root(): HTMLElement | null {
-    return this.deps.root()
   }
 
   private memoKey(tier: Tier, text: string): string {
@@ -467,7 +464,7 @@ export class TranslationController {
   }
 
   private applyStyleVars(): void {
-    const root = this.root()
+    const root = this.deps.root()
     const s = this.settings
     if (!root || !s || !this.active) return
     const doc = root.ownerDocument
