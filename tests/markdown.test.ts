@@ -40,6 +40,33 @@ function expectSafe(text: string): void {
   for (const node of Array.from(div.querySelectorAll("*")).flatMap((el) => Array.from(el.childNodes))) expect([1, 3]).toContain(node.nodeType)
 }
 
+/** Milliseconds of one rendering of each text, the fastest of seven rounds that take turns, so that a busy machine slows both alike. */
+function times(texts: string[], options?: Parameters<typeof markdownFragment>[2]): number[] {
+  const best = texts.map(() => Infinity)
+  for (let round = 0; round < 7; round++) {
+    texts.forEach((text, i) => {
+      const t0 = performance.now()
+      markdownFragment(document, text, options)
+      best[i] = Math.min(best[i], performance.now() - t0)
+    })
+  }
+  return best
+}
+
+/** Expect the time to render `make(n)` with `options` to grow linearly with the length of the text, and 10 KB to render at once. */
+function expectLinear(make: (n: number) => string, options?: Parameters<typeof markdownFragment>[2]): void {
+  // Characters added by one more repetition.
+  const unit = make(2).length - make(1).length
+  const ten = make(Math.ceil(10_000 / unit))
+  const eighty = make(Math.ceil(80_000 / unit))
+  expect(ten.length).toBeGreaterThanOrEqual(10_000)
+  const [t10, t80] = times([ten, eighty], options)
+  // Eight times the text: linear growth takes eight times the time, quadratic growth sixty-four.
+  expect(t80).toBeLessThan(Math.max(t10 * 24, 5))
+  // A bound for a hang only: the ratio above tells the growth, and a busy machine slows both runs alike.
+  expect(t10).toBeLessThan(1000)
+}
+
 describe("inline syntax", () => {
   it.each([
     ["**strong**", "<strong>strong</strong>"],
@@ -331,19 +358,6 @@ describe("safety", () => {
 })
 
 describe("time", () => {
-  /** Milliseconds of one rendering of each text, the fastest of seven rounds that take turns, so that a busy machine slows both alike. */
-  function times(texts: string[]): number[] {
-    const best = texts.map(() => Infinity)
-    for (let round = 0; round < 7; round++) {
-      texts.forEach((text, i) => {
-        const t0 = performance.now()
-        markdownFragment(document, text)
-        best[i] = Math.min(best[i], performance.now() - t0)
-      })
-    }
-    return best
-  }
-
   it.each([
     ["plain prose", (n: number) => "The meeting was moved to Thursday. ".repeat(n)],
     ["openers without closers", (n: number) => "*a ".repeat(n)],
@@ -356,18 +370,7 @@ describe("time", () => {
     ["destinations without a closing parenthesis", (n: number) => "[](".repeat(n)],
     ["links whose destination never ends", (n: number) => "[a](b(".repeat(n)],
     ["backtick runs of rising length", (n: number) => Array.from({ length: n }, (_, i) => "`".repeat((i % 40) + 1)).join(" a ")],
-  ])("%s: linear in the length, 10 KB at once", (_, make) => {
-    // Characters added by one more repetition.
-    const unit = make(2).length - make(1).length
-    const ten = make(Math.ceil(10_000 / unit))
-    const eighty = make(Math.ceil(80_000 / unit))
-    expect(ten.length).toBeGreaterThanOrEqual(10_000)
-    const [t10, t80] = times([ten, eighty])
-    // Eight times the text: linear growth takes eight times the time, quadratic growth sixty-four.
-    expect(t80).toBeLessThan(Math.max(t10 * 24, 5))
-    // A bound for a hang only: the ratio above tells the growth, and a busy machine slows both runs alike.
-    expect(t10).toBeLessThan(1000)
-  })
+  ])("%s: linear in the length, 10 KB at once", (_, make) => expectLinear(make))
 })
 
 it("lists only the allowed elements", () => {
@@ -482,19 +485,6 @@ describe("answers about images (rich)", () => {
 })
 
 describe("time of the answers about images", () => {
-  /** As above, with the reading of the answers about images. */
-  function times(texts: string[]): number[] {
-    const best = texts.map(() => Infinity)
-    for (let round = 0; round < 7; round++) {
-      texts.forEach((text, i) => {
-        const t0 = performance.now()
-        markdownFragment(document, text, { rich: true })
-        best[i] = Math.min(best[i], performance.now() - t0)
-      })
-    }
-    return best
-  }
-
   it.each([
     ["pipes only", (n: number) => "|".repeat(n)],
     ["lines of pipes", (n: number) => "|||||||||\n".repeat(n)],
@@ -506,15 +496,5 @@ describe("time of the answers about images", () => {
     ["escaped pipes", (n: number) => "\\|".repeat(n)],
     ["blank lines and headings", (n: number) => "# h\n\n\ntext\n".repeat(n)],
     ["heading lines of spaces", (n: number) => `#${" ".repeat(n)}x`],
-  ])("%s: linear in the length, 10 KB at once", (_, make) => {
-    const unit = make(2).length - make(1).length
-    const ten = make(Math.ceil(10_000 / unit))
-    const eighty = make(Math.ceil(80_000 / unit))
-    expect(ten.length).toBeGreaterThanOrEqual(10_000)
-    const [t10, t80] = times([ten, eighty])
-    // Eight times the text: linear growth takes eight times the time, quadratic growth sixty-four.
-    expect(t80).toBeLessThan(Math.max(t10 * 24, 5))
-    // A bound for a hang only: the ratio above tells the growth, and a busy machine slows both runs alike.
-    expect(t10).toBeLessThan(1000)
-  })
+  ])("%s: linear in the length, 10 KB at once", (_, make) => expectLinear(make, { rich: true }))
 })

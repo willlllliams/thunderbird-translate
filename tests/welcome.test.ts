@@ -3,14 +3,14 @@
 import { IDBFactory } from "fake-indexeddb"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ENGLISH } from "../src/shared/i18n"
-import type { BackgroundRequest, PortReport } from "../src/shared/messages"
+import type { BackgroundRequest } from "../src/shared/messages"
 import { getPromptPreset, NO_PRESET, presetBlock, removePresets } from "../src/shared/prompt-presets"
 import { DEFAULT_PROMPTS } from "../src/shared/prompts"
 import { openWelcomeOnInstall } from "../src/background/welcome"
 import { createDefaultSettings, type Settings, toPublicSettings } from "../src/shared/settings"
 import { neighbourStep, resumeStep, stepNeeded, trialLanguage, WELCOME_KEY } from "../src/welcome/steps"
 import { readLocaleSources } from "../scripts/locales.mjs"
-import { pagePort, stubBrowser } from "./fixtures/browser"
+import { stubBrowser, translatingPort } from "./fixtures/browser"
 import { bergamotStandIn } from "./fixtures/offline"
 import { flushSave, openPage } from "./fixtures/pages"
 import { jsonResponse, nextTask, until, useFakeTimers } from "./helpers"
@@ -173,20 +173,14 @@ describe("welcome page", () => {
   it("goes on after a failed save: shows the failure, moves to the next step and saves with the next change", async () => {
     const page = await openPage("welcome", settings())
     await ready()
-    const local = (globalThis as unknown as { browser: { storage: { local: { set: (v: Record<string, unknown>) => Promise<void> } } } }).browser.storage.local
-    const write = local.set
-    let refuse = true
-    local.set = async (v) => {
-      if ("settings" in v && refuse) throw new Error("quota exceeded")
-      return write(v)
-    }
+    page.browser.local.failWrites(new Error("quota exceeded"), "settings")
     choose("targetLang", "ja")
     await until(() => expect($("saved").textContent).toBe(ENGLISH.t("errSaveFailed", ["quota exceeded"])))
     expect($("saved").classList.contains("error")).toBe(true)
     // The failed save does not hold up the guide.
     $("nextStep").click()
     await until(() => expect(current()).toBe("display"))
-    refuse = false
+    page.browser.local.failWrites(false)
     const only = document.querySelector<HTMLInputElement>('input[name="mode"][value="translation-only"]')!
     only.checked = true
     only.dispatchEvent(new Event("change"))
@@ -207,13 +201,7 @@ describe("welcome page", () => {
   it("stays open with the failure on screen when the settings cannot be saved on leaving or finishing", async () => {
     const page = await openPage("welcome", settings(), { stored: { [WELCOME_KEY]: { step: "finish" } } })
     await until(() => expect(current()).toBe("finish"))
-    const local = (globalThis as unknown as { browser: { storage: { local: { set: (v: Record<string, unknown>) => Promise<void> } } } }).browser.storage.local
-    const write = local.set
-    let refuse = true
-    local.set = async (v) => {
-      if ("settings" in v && refuse) throw new Error("quota exceeded")
-      return write(v)
-    }
+    page.browser.local.failWrites(new Error("quota exceeded"), "settings")
     $<HTMLInputElement>("autoTranslate").click()
     for (const button of ["exitGuide", "nextStep"]) {
       $(button).click()
@@ -222,7 +210,7 @@ describe("welcome page", () => {
       expect(page.removed).toEqual([])
       $("saved").textContent = ""
     }
-    refuse = false
+    page.browser.local.failWrites(false)
     $("nextStep").click()
     await until(() => expect(page.removed).toEqual([7]))
     expect(page.stored().autoTranslate).toBe(true)
@@ -281,8 +269,8 @@ describe("welcome page", () => {
     expect(document.querySelectorAll('#machinePanel input[name="microsoftMode"]')).toHaveLength(2)
   })
 
-  /** Release index and Bergamot list of the offline step: `installed` Bergamot pairs; records the requests and fetched URLs. */
-  function offlineServices(installed: string[] = []) {
+  /** Release index and Bergamot list of the offline step, with `packs` in the index, `models` in the list and `installed` of those installed; records the requests and fetched URLs. */
+  function offlineServices(installed: string[] = [], packs = ["ja>en", "en>zh-Hans", "zh-Hans>en", "fr>en", "en>de"], models = ["ja>en", "en>zh-Hans", "zh-Hans>en", "fr>en", "en>fr"]) {
     const pack = (src: string, tgt: string) => ({
       src,
       tgt,
@@ -296,14 +284,17 @@ describe("welcome page", () => {
       license: "CC BY-SA 4.0",
       attribution: `Wiktionary ${src}-${tgt}`,
     })
-    const index = { version: 1, packs: [pack("ja", "en"), pack("en", "zh-Hans"), pack("zh-Hans", "en"), pack("fr", "en"), pack("en", "de")] }
+    const index = { version: 1, packs: packs.map((direction) => pack(...(direction.split(">") as [string, string]))) }
     const urls: string[] = []
     const requests: BackgroundRequest[] = []
     const waiting: (() => void)[] = []
     const respond = (req: BackgroundRequest) => void requests.push(req)
-    const pair = (src: string, tgt: string) => ({ src, tgt, version: "1", architecture: "base", bytes: 30e6, rawBytes: 1, installed: installed.includes(`${src}>${tgt}`) })
+    const pair = (direction: string) => {
+      const [src, tgt] = direction.split(">")
+      return { src, tgt, version: "1", architecture: "base", bytes: 30e6, rawBytes: 1, installed: installed.includes(direction) }
+    }
     // The Bergamot manager of the background script: its installations end when the test says so.
-    const bergamot = bergamotStandIn([pair("ja", "en"), pair("en", "zh-Hans"), pair("zh-Hans", "en"), pair("fr", "en"), pair("en", "fr")], {
+    const bergamot = bergamotStandIn(models.map(pair), {
       install: () => new Promise<void>((resolve) => waiting.push(resolve)),
     })
     const fetchUrl = async (url: string) => {
@@ -364,41 +355,13 @@ describe("welcome page", () => {
 
   it("recommends the dictionary packs and offline models the languages need and downloads the ticked ones", async () => {
     vi.stubGlobal("indexedDB", new IDBFactory())
-    const pack = (src: string, tgt: string) => ({
-      src,
-      tgt,
-      file: `dict-${src}-${tgt}.tsv.gz`,
-      bytes: 1048576,
-      rawBytes: 1,
-      entries: 1000,
-      forms: 0,
-      sha256: "00".repeat(32),
-      source: "Wiktionary",
-      license: "CC BY-SA 4.0",
-      attribution: `Wiktionary ${src}-${tgt}`,
-    })
-    const index = { version: 1, packs: [pack("ja", "en"), pack("en", "zh-Hans"), pack("en", "de")] }
-    const urls: string[] = []
-    const requests: BackgroundRequest[] = []
-    const respond = (req: BackgroundRequest) => void requests.push(req)
-    const bergamot = bergamotStandIn([
-      { src: "ja", tgt: "en", version: "1", architecture: "base", bytes: 30e6, rawBytes: 1, installed: false },
-      { src: "en", tgt: "zh-Hans", version: "1", architecture: "base", bytes: 35e6, rawBytes: 1, installed: true },
-      { src: "fr", tgt: "en", version: "1", architecture: "base", bytes: 30e6, rawBytes: 1, installed: false },
-    ])
+    const services = offlineServices(["en>zh-Hans"], ["ja>en", "en>zh-Hans", "en>de"], ["ja>en", "en>zh-Hans", "fr>en"])
+    const { urls, requests } = services
     const s = settings((s) => {
       s.sourceLang = "ja"
       s.tiers = { dictionary: "dictionary", machine: "bergamot", ai: null }
     })
-    await openPage("welcome", s, {
-      stored: { [WELCOME_KEY]: { step: "offline" } },
-      respond,
-      bergamot,
-      fetchUrl: async (url) => {
-        urls.push(url)
-        return url.endsWith("dict-index.json") ? jsonResponse(index) : new Response("missing", { status: 404 })
-      },
-    })
+    await openPage("welcome", s, { stored: { [WELCOME_KEY]: { step: "offline" } }, respond: services.respond, fetchUrl: services.fetchUrl, bergamot: services.bergamot })
     const names = (list: string) => Array.from(document.querySelectorAll(`#${list} .dict-name`)).map((el) => el.textContent)
     await until(() => expect(names("dictList")).toHaveLength(3))
     // The target language first, then the source language, then the rest.
@@ -473,28 +436,16 @@ describe("welcome page", () => {
     expect(removePresets(prompt)).toBe(`${DEFAULT_PROMPTS.bilingual}\n\n${own}`)
   })
 
-  /** The background script's end of the content script Port: answers every paragraph with "[zh] <text>". */
-  function answeringPort() {
-    const port = pagePort()
-    port.postMessage.mockImplementation((m: PortReport) => {
-      if (m.type !== "translate") return
-      queueMicrotask(() => {
-        for (const tier of m.request.tiers) port.push({ type: "tier", id: m.id, tier, result: { ok: true, text: `[zh] ${m.request.text}` } })
-        port.push({ type: "done", id: m.id })
-      })
-    })
-    return { port, emit: port.push, connect: vi.fn(() => port) }
-  }
-
   it("translates the sample message with the content script's modules through the background script", async () => {
-    const { port, emit, connect } = answeringPort()
+    const port = translatingPort()
+    const connect = vi.fn(() => port)
     const s = settings()
     await openPage("welcome", s, { stored: { [WELCOME_KEY]: { step: "finish" } }, connect })
     await until(() => expect(current()).toBe("finish"))
     $("tryIt").click()
     expect(connect).toHaveBeenCalledWith({ name: "tt-content" })
     // The background script answers the connection with the settings.
-    emit({ type: "settings", settings: toPublicSettings(s) })
+    port.push({ type: "settings", settings: toPublicSettings(s) })
     await until(() => expect(document.querySelectorAll("#trySample .tt-translation")).toHaveLength(4))
     const requests = port.posted("translate")
     expect(requests.map((m) => m.request.text)[1]).toContain("Thanks for sending the draft")
@@ -506,12 +457,12 @@ describe("welcome page", () => {
   })
 
   it("keeps the trial button in the new interface language while the trial runs", async () => {
-    const { emit, connect } = answeringPort()
+    const port = translatingPort()
     const s = settings()
-    await openPage("welcome", s, { stored: { [WELCOME_KEY]: { step: "finish" } }, connect })
+    await openPage("welcome", s, { stored: { [WELCOME_KEY]: { step: "finish" } }, connect: () => port })
     await until(() => expect(current()).toBe("finish"))
     $("tryIt").click()
-    emit({ type: "settings", settings: toPublicSettings(s) })
+    port.push({ type: "settings", settings: toPublicSettings(s) })
     await until(() => expect(document.querySelectorAll("#trySample .tt-translation")).toHaveLength(4))
     choose("uiLanguage", "ko")
     await until(() => expect(document.documentElement.lang).toBe("ko"))

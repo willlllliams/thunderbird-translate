@@ -19,6 +19,23 @@ function setup(over: (s: Settings) => void = () => {}, extra: { llm?: Partial<Ll
   return createService(settings, { llm: extra.llm, fetchFn: asFetch(extra.fetchFn), ...(extra.cache ? { cache: extra.cache } : {}) })
 }
 
+/** A Google stand-in that holds back its answers to the requests `hold` picks until `release` is called. */
+function heldGoogle(hold: (init: RequestInit) => boolean = () => true) {
+  let release!: () => void
+  const gate = new Promise<void>((r) => (release = r))
+  const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
+    if (hold(init)) await gate
+    return googleAnswer(init, (q) => `ZH(${q})`)
+  })
+  return { fetchFn, release }
+}
+
+/** The machine tier's answer to a page that asks `service` for `text` and goes away with `signal`. */
+function askPage(service: TranslationService, text: string, signal: AbortSignal) {
+  let result: TranslateResponse | undefined
+  return service.translateForPage({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] }, (_tier, r) => (result = r), { signal }).then(() => result!)
+}
+
 describe("TranslationService with Google", () => {
   it("asks the cache once for a paragraph of the highest tier that it does not hold", async () => {
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `ZH(${q})`))
@@ -29,17 +46,9 @@ describe("TranslationService with Google", () => {
   })
 
   it("a page that asks for a paragraph whose request was dropped gets a request of its own", async () => {
-    let release!: () => void
-    const gate = new Promise<void>((r) => (release = r))
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      if (googleQueries(init).includes("Blocker")) await gate
-      return googleAnswer(init, (q) => `ZH(${q})`)
-    })
+    const { fetchFn, release } = heldGoogle((init) => googleQueries(init).includes("Blocker"))
     const { service } = setup((s) => (s.batch.concurrency = 1), { fetchFn })
-    const ask = (text: string, signal: AbortSignal) => {
-      let result: TranslateResponse | undefined
-      return service.translateForPage({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] }, (_tier, r) => (result = r), { signal }).then(() => result!)
-    }
+    const ask = (text: string, signal: AbortSignal) => askPage(service, text, signal)
     const blocker = ask("Blocker", new AbortController().signal)
     await until(() => expect(fetchFn).toHaveBeenCalledTimes(1))
     const [a, b] = [new AbortController(), new AbortController()]
@@ -66,17 +75,9 @@ describe("TranslationService with Google", () => {
   })
 
   it("drops the paragraphs of a page that went away, before and while they wait, unless another page waits too", async () => {
-    let release!: () => void
-    const gate = new Promise<void>((r) => (release = r))
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      await gate
-      return googleAnswer(init, (q) => `ZH(${q})`)
-    })
+    const { fetchFn, release } = heldGoogle()
     const { service } = setup((s) => (s.batch.concurrency = 1), { fetchFn })
-    const ask = (text: string, signal: AbortSignal) => {
-      let result: TranslateResponse | undefined
-      return service.translateForPage({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] }, (_tier, r) => (result = r), { signal }).then(() => result!)
-    }
+    const ask = (text: string, signal: AbortSignal) => askPage(service, text, signal)
     const [gone, kept, other] = [new AbortController(), new AbortController(), new AbortController()]
     // In one batch window: the paragraph of the page that goes away is left out of the batch.
     const dropped = ask("Gone", gone.signal)
@@ -135,12 +136,7 @@ describe("TranslationService with Google", () => {
   })
 
   it("sends nothing more once the user took the consent back, also what waits in the queue", async () => {
-    let release!: () => void
-    const gate = new Promise<void>((r) => (release = r))
-    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
-      await gate
-      return googleAnswer(init, (q) => `ZH(${q})`)
-    })
+    const { fetchFn, release } = heldGoogle()
     const { service, settings } = setup((s) => ((s.batch.concurrency = 1), (s.batch.maxItemsPerBatch = 1)), { fetchFn })
     const first = translateOne(service, { text: "One", providerId: "google-free" })
     await until(() => expect(fetchFn).toHaveBeenCalledTimes(1))

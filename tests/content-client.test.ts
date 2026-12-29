@@ -35,6 +35,18 @@ beforeEach(() => {
 const settingsPush = (settings: PublicSettings) => port.push({ type: "settings", settings })
 const lastState = () => port.posted("state").at(-1)?.state
 
+/** A client, of the content script or of an extension page, whose only paragraph the dictionary answers with a missing pack. */
+async function missingDictionary(contentScript: boolean, over: Parameters<typeof tieredSettings>[1] = {}) {
+  const client = connectContent({ root: () => document.body, contentScript })
+  settingsPush(tieredSettings(["dictionary"], over))
+  await client.ready
+  port.push({ type: "toggle" })
+  await until(() => expect(port.posted("translate")).toHaveLength(1))
+  const { id } = port.posted("translate")[0]
+  port.push({ type: "tier", id, tier: "dictionary", result: { ok: false, error: "missing", missing: { service: "dictionary", pair: "en>zh-Hans", models: ["en>zh-Hans"] } } })
+  port.push({ type: "done", id })
+}
+
 describe("connectContent", () => {
   it("ignores port messages that are not pushes of the background script", async () => {
     const client = connectContent({ root: () => document.body })
@@ -143,14 +155,7 @@ describe("connectContent", () => {
 
   it("content script: shows the notice about missing offline data, muted entries left out, and sends its requests to the background", async () => {
     sendMessage.mockImplementation(async (req) => (req.type === "getLocaleMessages" ? { locale: "en", messages: {} } : undefined))
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    settingsPush(tieredSettings(["dictionary"], { offlineMutedPairs: ["bergamot:en>zh-Hans"] }))
-    await client.ready
-    port.push({ type: "toggle" })
-    await until(() => expect(port.posted("translate")).toHaveLength(1))
-    const { id } = port.posted("translate")[0]
-    port.push({ type: "tier", id, tier: "dictionary", result: { ok: false, error: "missing", missing: { service: "dictionary", pair: "en>zh-Hans", models: ["en>zh-Hans"] } } })
-    port.push({ type: "done", id })
+    await missingDictionary(true, { offlineMutedPairs: ["bergamot:en>zh-Hans"] })
     await until(() => expect(document.querySelector(".tt-notice")).not.toBeNull())
     document.querySelector<HTMLInputElement>(".tt-notice input[type=checkbox]")!.click()
     expect(sendMessage).toHaveBeenCalledWith({ type: "muteOfflinePairs", pairs: ["dictionary:en>zh-Hans"], muted: true })
@@ -188,14 +193,7 @@ describe("connectContent", () => {
   })
 
   it("extension pages: no notice", async () => {
-    const client = connectContent({ root: () => document.body })
-    settingsPush(tieredSettings(["dictionary"]))
-    await client.ready
-    port.push({ type: "toggle" })
-    await until(() => expect(port.posted("translate")).toHaveLength(1))
-    const { id } = port.posted("translate")[0]
-    port.push({ type: "tier", id, tier: "dictionary", result: { ok: false, error: "missing", missing: { service: "dictionary", pair: "en>zh-Hans", models: ["en>zh-Hans"] } } })
-    port.push({ type: "done", id })
+    await missingDictionary(false)
     await until(() => expect(document.querySelector(".tt-error")).not.toBeNull())
     expect(document.querySelector(".tt-notice")).toBeNull()
   })

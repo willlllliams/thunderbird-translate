@@ -7,6 +7,7 @@ import { TranslationController } from "../src/content/controller"
 import type { ConsentNeed, TextUse } from "../src/shared/consent"
 import { ENGLISH, setI18n } from "../src/shared/i18n"
 import type { BackgroundRequest } from "../src/shared/messages"
+import type { PublicSettings } from "../src/shared/settings"
 import { pagePort } from "./fixtures/browser"
 import { answering, publicSettings, tieredSettings } from "./fixtures/content"
 import { nextTask, until } from "./helpers"
@@ -255,17 +256,23 @@ describe("controller", () => {
   })
 })
 
+/** A content client on a port of its own that has got `settings`: the content script of a message unless `contentScript` is false. */
+async function contentClient(settings: PublicSettings, { contentScript = true } = {}) {
+  const port = pagePort()
+  const sendMessage = vi.fn(async (_req: BackgroundRequest): Promise<unknown> => undefined)
+  vi.stubGlobal("browser", {
+    runtime: { connect: () => port, sendMessage },
+    i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
+  })
+  const client = connectContent({ root: () => document.body, contentScript })
+  port.push({ type: "settings", settings })
+  await client.ready
+  return { port, sendMessage }
+}
+
 describe("content client", () => {
   it("shows the panel on the message, hands the question to the popup, and translates once the popup allowed", async () => {
-    const port = pagePort()
-    const sendMessage = vi.fn(async (_req: BackgroundRequest): Promise<unknown> => undefined)
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    port.push({ type: "settings", settings: publicSettings({ consent: [GOOGLE] }) })
-    await client.ready
+    const { port, sendMessage } = await contentClient(publicSettings({ consent: [GOOGLE] }))
     port.push({ type: "toggle" })
     await until(() => expect(panel()).not.toBeNull())
     expect(port.posted("translate")).toEqual([])
@@ -282,31 +289,17 @@ describe("content client", () => {
   })
 
   it("a panel of automatic translation leaves the focus where it is", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
     document.body.innerHTML = "<p>Good morning everyone, the meeting moved to Friday afternoon.</p><a href='#x'>link</a>"
     const link = document.querySelector("a")!
     link.focus()
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    port.push({ type: "settings", settings: publicSettings({ autoTranslate: true, sourceLang: "en", targetLang: "de", consent: [GOOGLE] }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ autoTranslate: true, sourceLang: "en", targetLang: "de", consent: [GOOGLE] }))
     await until(() => expect(panel()).not.toBeNull())
     expect(document.activeElement).toBe(link)
     expect(port.posted("translate")).toEqual([])
   })
 
   it("translates nothing when the popup refused or could not record the consent, and tells the popup of a Cancel here", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    port.push({ type: "settings", settings: publicSettings({ consent: [GOOGLE] }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ consent: [GOOGLE] }))
     port.push({ type: "toggle" })
     await until(() => expect(panel()).not.toBeNull())
     click("consentReview")
@@ -322,14 +315,7 @@ describe("content client", () => {
   })
 
   it("a summary asked while the panel of the translation is open shows its service there, and the popup gets both", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    port.push({ type: "settings", settings: publicSettings({ consent: [GOOGLE], summary: { available: true, inlineButton: false, auto: "off", collapsed: false, consent: OPENAI } }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ consent: [GOOGLE], summary: { available: true, inlineButton: false, auto: "off", collapsed: false, consent: OPENAI } }))
     port.push({ type: "toggle" })
     await until(() => expect(panel()).not.toBeNull())
     click("consentReview")
@@ -343,15 +329,8 @@ describe("content client", () => {
   })
 
   it("a service allowed for the translation is not asked again for the summary of the message, and the summary panel says what it sends", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
-    const client = connectContent({ root: () => document.body, contentScript: true })
     const summary = { available: true, inlineButton: false, auto: "off" as const, collapsed: false, consent: GOOGLE }
-    port.push({ type: "settings", settings: publicSettings({ consent: [GOOGLE], summary }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ consent: [GOOGLE], summary }))
     port.push({ type: "toggle" })
     await until(() => expect(panel()).not.toBeNull())
     click("consentReview")
@@ -365,14 +344,7 @@ describe("content client", () => {
   })
 
   it("asks for the summary alone with the sender, date and subject named", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", {
-      runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
-      i18n: { detectLanguage: async () => ({ isReliable: false, languages: [] }) },
-    })
-    const client = connectContent({ root: () => document.body, contentScript: true })
-    port.push({ type: "settings", settings: publicSettings({ summary: { available: true, inlineButton: false, auto: "off", collapsed: false, consent: OPENAI } }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ summary: { available: true, inlineButton: false, auto: "off", collapsed: false, consent: OPENAI } }))
     port.push({ type: "summarize" })
     await until(() => expect(panel()).not.toBeNull())
     expect(panel()!.textContent).toContain(ENGLISH.t("consentBodySummary"))
@@ -382,11 +354,7 @@ describe("content client", () => {
   })
 
   it("asks nothing on an extension page: it translates its own sample text", async () => {
-    const port = pagePort()
-    vi.stubGlobal("browser", { runtime: { connect: () => port, sendMessage: vi.fn() }, i18n: {} })
-    const client = connectContent({ root: () => document.body })
-    port.push({ type: "settings", settings: publicSettings({ consent: [GOOGLE] }) })
-    await client.ready
+    const { port } = await contentClient(publicSettings({ consent: [GOOGLE] }), { contentScript: false })
     port.push({ type: "toggle" })
     await until(() => expect(port.posted("translate")).toHaveLength(1))
     expect(panel()).toBeNull()

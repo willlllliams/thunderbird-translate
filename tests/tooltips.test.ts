@@ -12,10 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { readLocaleSources } from "../scripts/locales.mjs"
 import { MissingNotice } from "../src/content/notice"
 import { ENGLISH } from "../src/shared/i18n"
-import { IDLE_TAB_STATE, type PortReport, type TabState } from "../src/shared/messages"
+import { IDLE_TAB_STATE, type TabState } from "../src/shared/messages"
 import { createDefaultSettings, toPublicSettings } from "../src/shared/settings"
 import { WELCOME_KEY } from "../src/welcome/steps"
-import { pagePort } from "./fixtures/browser"
+import { translatingPort } from "./fixtures/browser"
 import { bergamotStandIn } from "./fixtures/offline"
 import { openPage } from "./fixtures/pages"
 import { jsonResponse, until, useFakeTimers } from "./helpers"
@@ -278,14 +278,7 @@ describe("setup guide", () => {
     const s = createDefaultSettings("en")
     s.targetLang = "zh-CN"
     s.tiers = { dictionary: "dictionary", machine: "google-free", ai: "openai" }
-    const port = pagePort()
-    port.postMessage.mockImplementation((m: PortReport) => {
-      if (m.type !== "translate") return
-      queueMicrotask(() => {
-        for (const tier of m.request.tiers) port.push({ type: "tier", id: m.id, tier, result: { ok: true, text: `[zh] ${m.request.text}` } })
-        port.push({ type: "done", id: m.id })
-      })
-    })
+    const port = translatingPort()
     const page = await openPage("welcome", s, {
       stored: { [WELCOME_KEY]: { step } },
       connect: () => port,

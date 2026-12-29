@@ -41,6 +41,19 @@ export function pagePort() {
   }
 }
 
+/** A pagePort() whose background script answers every tier of a translation request with "[zh] <text>". */
+export function translatingPort() {
+  const port = pagePort()
+  port.postMessage.mockImplementation((m: PortReport) => {
+    if (m.type !== "translate") return
+    queueMicrotask(() => {
+      for (const tier of m.request.tiers) port.push({ type: "tier", id: m.id, tier, result: { ok: true, text: `[zh] ${m.request.text}` } })
+      port.push({ type: "done", id: m.id })
+    })
+  })
+  return port
+}
+
 export interface FakeBrowserOptions {
   /** storage.local at the start. */
   stored?: Record<string, unknown>

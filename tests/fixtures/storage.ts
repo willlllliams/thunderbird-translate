@@ -20,14 +20,14 @@ export interface StorageAreaOptions {
 export function fakeStorageArea(initial: Record<string, unknown> = {}, { areaName = "local", onChanged = fakeEvent(), changeBeforeWriteEnds = true }: StorageAreaOptions = {}) {
   /** What the area holds; tests may read and change it directly. */
   const data: Record<string, unknown> = structuredClone(initial)
-  let failure: Error | null = null
+  let failure: { error: Error; key?: string } | null = null
   let gate: Promise<void> | null = null
   return {
     data,
     onChanged,
     get: vi.fn(async (key: string) => ({ [key]: structuredClone(data[key]) })),
     set: vi.fn(async (values: Record<string, unknown>) => {
-      if (failure) throw failure
+      if (failure && (failure.key === undefined || failure.key in values)) throw failure.error
       const changes: StorageChanges = {}
       for (const [key, value] of Object.entries(values)) {
         changes[key] = { oldValue: data[key], newValue: structuredClone(value) }
@@ -48,9 +48,9 @@ export function fakeStorageArea(initial: Record<string, unknown> = {}, { areaNam
         release()
       }
     },
-    /** Writes from now on fail with `error` and store nothing; false: they succeed again. */
-    failWrites(error: Error | false = new Error("quota exceeded")) {
-      failure = error || null
+    /** Writes from now on, with `key` only those that carry it, fail with `error` and store nothing; false: they succeed again. */
+    failWrites(error: Error | false = new Error("quota exceeded"), key?: string) {
+      failure = error ? { error, key } : null
     },
     /** Announce the current values of `keys` as written elsewhere (another page, the background script). */
     announce(...keys: string[]) {
