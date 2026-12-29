@@ -41,7 +41,8 @@ export function scenarioSettings(scenario: string, server: string): Settings {
     settings.providers[machine.id] = { enabled: true, baseURL: `${server}${machine.path}`, model: "", ...machine.config }
   }
   settings.providers["google-free"] = { ...settings.providers["google-free"], enabled: true, baseURL: `${server}/google` }
-  settings.providers.custom = { enabled: true, apiKey: "e2e-test-key", baseURL: `${server}/v1`, model: "e2e-model" }
+  // In the "limit" run the first answer of the AI service uses up its month.
+  settings.providers.custom = { enabled: true, apiKey: "e2e-test-key", baseURL: `${server}/v1`, model: "e2e-model", ...(scenario === "limit" ? { monthlyAmount: 1 } : {}) }
   settings.providers.dictionary = { ...settings.providers.dictionary, enabled: true }
   if (offline) settings.providers.bergamot = { ...settings.providers.bergamot, enabled: true }
   // The user allowed Google and the AI service in the consent panel of an earlier message; the "consent" run starts without.
@@ -52,6 +53,6 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   // The earlier runs share the profile and its cache: in these runs Google, the AI service and the machine translators
   // have to answer themselves, not the cache. Every other run has the cache on, the "summary" run to answer its second
   // request from it.
-  settings.cache.enabled = !(scenario === "missing" || scenario.startsWith("auto") || scenario === "consent" || machine || scenario === "image-auto" || scenario === "image-switch" || scenario === "image-remote")
+  settings.cache.enabled = !(scenario === "missing" || scenario.startsWith("auto") || scenario === "consent" || scenario === "limit" || machine || scenario === "image-auto" || scenario === "image-switch" || scenario === "image-remote")
   return settings
 }

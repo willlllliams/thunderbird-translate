@@ -34,6 +34,7 @@ const RUNS = [
   { name: "missing", eml: "html.eml", paragraphs: 7 },
   { name: "consent", eml: "html.eml", paragraphs: 7 },
   ...["deepl", "baidu", "youdao", "caiyun"].map((service) => ({ name: `machine-${service}`, kind: "machine", eml: "html.eml", paragraphs: 7, service })),
+  { name: "limit", eml: "html.eml", paragraphs: 7 },
   { name: "summary", eml: "html.eml" },
   ...["ask", "auto", "off", "switch"].map((mode) => ({ name: `image-${mode}`, eml: "image.eml" })),
   { name: "image-remote", eml: "remote.eml", generated: true },

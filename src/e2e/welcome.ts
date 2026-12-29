@@ -5,8 +5,9 @@
  * On the page opened by the "welcome" scenario it first visits the tiers step:
  * the tour of the tier selectors opens by itself and is skipped; the demo
  * ends with the machine translation (dictionary and Bergamot in use), then,
- * with an AI service chosen, plays again and ends with the AI text; the AI
- * tier is emptied again.
+ * with an AI service chosen, plays again and ends with the AI text. With the
+ * AI service of the mock server in the tier, "Read models" of the AI step
+ * reads its models. The AI tier is emptied again.
  *
  * Then it goes to the offline step with a click and waits for both lists (dictionary packs and Bergamot models of
  * the mock server: en → zh-Hans and zh-Hans → en).
@@ -140,6 +141,13 @@ async function downloadSelected(report: Record<string, unknown>): Promise<void> 
   report.downloadStatus = $("downloadStatus").textContent === t("downloadDone") ? "done" : $("downloadStatus").textContent
 }
 
+/** A choice in the selector `id`. */
+function choose(id: string, value: string): void {
+  const select = $<HTMLSelectElement>(id)
+  select.value = value
+  select.dispatchEvent(new Event("change"))
+}
+
 /** A step of the guide, reached through the progress list. */
 async function openStep(id: (typeof STEP_IDS)[number]): Promise<void> {
   const button = $("stepList").querySelectorAll("button")[STEP_IDS.indexOf(id)]
@@ -159,16 +167,27 @@ async function tiersStep(report: Record<string, unknown>): Promise<void> {
   const texts = { machine: t("demoMachine"), ai: t("demoAi") }
   await until("the final result of the demo", () => final() === texts.machine)
   const first = final()
-  const ai = $<HTMLSelectElement>("tier-ai")
-  const choose = (value: string) => {
-    ai.value = value
-    ai.dispatchEvent(new Event("change"))
-  }
   const started = performance.now()
-  choose("deepseek")
+  choose("tier-ai", "deepseek")
   await until("the AI result of the demo", () => final() === texts.ai)
   report.demo = { texts, first, final: final(), status: $("demoStatus").textContent, replayMs: Math.round(performance.now() - started) }
-  choose("")
+  await modelsStep(report)
+  choose("tier-ai", "")
+}
+
+/** AI step with the service of the mock server: "Read models" fills the selector, and a choice there fills the model field. Ends on the tiers step. */
+async function modelsStep(report: Record<string, unknown>): Promise<void> {
+  choose("tier-ai", "custom")
+  await openStep("ai")
+  const field = $("providerModel").closest(".field-group")!
+  const list = field.querySelector("select")!
+  field.querySelector("button")!.click()
+  await until("the models of the service", () => !list.hidden)
+  const offered = Array.from(list.options, (o) => o.value)
+  list.value = offered.at(-1)!
+  list.dispatchEvent(new Event("change"))
+  report.models = { offered, chosen: $<HTMLInputElement>("providerModel").value }
+  await openStep("tiers")
 }
 
 async function welcome(report: Record<string, unknown>): Promise<string[]> {

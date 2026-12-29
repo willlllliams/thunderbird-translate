@@ -16,7 +16,7 @@ import { createService, memoryStorage } from "./helpers"
 
 const SERVER = "http://127.0.0.1:8080"
 /** The runs on the shared plain profile, in the order of e2e/run.mjs (the two runs of the setup guide have settings of their own). */
-const RUNS = ["message", "message", "auto", "auto-skip", "missing", "consent", ...MACHINE.map((m) => `machine-${m.id}`), "summary", "image-ask", "image-auto", "image-off", "image-switch", "image-remote"]
+const RUNS = ["message", "message", "auto", "auto-skip", "missing", "consent", ...MACHINE.map((m) => `machine-${m.id}`), "limit", "summary", "image-ask", "image-auto", "image-off", "image-switch", "image-remote"]
 
 /** The settings of each run: every run starts from the defaults, whatever the runs before it stored. */
 function storedRuns() {
@@ -34,7 +34,7 @@ describe("settings of the e2e runs", () => {
 
   it("switch the cache back on after the runs that turn it off", () => {
     expect(storedRuns().map(([scenario, s]) => [scenario, s.cache.enabled])).toEqual(
-      RUNS.map((scenario) => [scenario, !["auto", "auto-skip", "missing", "consent", "image-auto", "image-switch", "image-remote"].includes(scenario) && !scenario.startsWith("machine-")]),
+      RUNS.map((scenario) => [scenario, !["auto", "auto-skip", "missing", "consent", "limit", "image-auto", "image-switch", "image-remote"].includes(scenario) && !scenario.startsWith("machine-")]),
     )
   })
 
@@ -85,6 +85,10 @@ describe("settings of the e2e runs", () => {
     const gif = parts.get("spinner.gif")!
     expect([gif[6] | (gif[7] << 8), gif[8] | (gif[9] << 8), gif.length >= minBytes, isAnimated(gif)]).toEqual([200, 200, true, true])
     expect(eml).toContain('<div class="moz-signature">')
+  })
+
+  it("give the AI service a monthly limit in the run of the limit only", () => {
+    expect(storedRuns().filter(([, s]) => s.providers.custom.monthlyAmount).map(([scenario]) => scenario)).toEqual(["limit"])
   })
 
   it("point the machine translators at the mock server with the keys it checks", () => {

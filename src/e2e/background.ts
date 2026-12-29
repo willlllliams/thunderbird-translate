@@ -19,6 +19,7 @@ import type { BackgroundHookDeps } from "../hooks/background"
 import { ext } from "../shared/ext"
 import { type ImageMode, SETTINGS_KEY } from "../shared/settings"
 import { updateSettings } from "../shared/settings-store"
+import { USAGE_KEY } from "../shared/usage"
 import type { KeyValueStorage } from "../background/cache"
 import type { DictionaryManager } from "../offline/dictionary/manager"
 import { pairKey } from "../shared/languages"
@@ -149,6 +150,8 @@ export async function setUpE2e({ storage, dictionary, runCommand, tabs }: E2eDep
     const offline = welcome || scenario === "missing"
     const settings = scenarioSettings(scenario, __E2E_SERVER__)
     await storage.set(SETTINGS_KEY, settings)
+    // The runs share a profile: each one counts its own requests.
+    await storage.remove(USAGE_KEY)
     if (offline) await uninstallDictionary(dictionary)
     if (welcome) {
       await post("/ready", { scenario, systemLanguagesApi, version: ext.runtime.getManifest().version })

@@ -4,7 +4,8 @@
 //   the first "report" of the text as a link to https://example.com/report (aiAnswer());
 //   the same text in the same mode asked again gets "**[AI <mode> #<n>]** <text>", n counting the requests;
 //   a request with the summary prompt gets SUMMARY_ANSWER, a summary with one entry in each of its four parts;
-//   a request with an image gets IMAGE_ANSWER, a table of two rows, after the image is checked (imageCall())
+//   a request with an image gets IMAGE_ANSWER, a table of two rows, after the image is checked (imageCall());
+//   every answer counts one input and one output token; GET /v1/models lists MODELS
 // - DeepL (/deepl/v2/translate, /deepl/v2/usage), Baidu (/baidu), Youdao (/youdao) and Caiyun (/caiyun): "[<service>] <text>",
 //   with the key, the signature (Baidu MD5, Youdao SHA-256) and the language codes of the request checked (machineCall())
 // - the dictionary packs of a GitHub release (dict-index.json and the packs en -> zh-Hans and zh-Hans -> en built from fixtures/)
@@ -60,6 +61,9 @@ ${JSON.stringify({
   dates: [{ what: "Client meeting", when: "2026-10-23 15:00", where: "Room 4" }],
 })}
 \`\`\``
+
+/** The models the AI service names; the last one translates nothing. */
+const MODELS = ["e2e-model", "e2e-model-vision", "e2e-embedding"]
 
 /** The keys of the four machine translators as the e2e settings hold them (src/e2e/scenario-settings.ts). */
 export const MACHINE_KEYS = { deepl: "e2e-deepl:fx", baidu: { appId: "e2e-baidu-app", key: "e2e-baidu-key" }, youdao: { appId: "e2e-youdao-app", key: "e2e-youdao-secret" }, caiyun: "e2e-caiyun-token" }
@@ -282,6 +286,10 @@ export async function startMockServer({ fixtures, screenshots, googleDelayMs = 3
           choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
           usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
         })
+      }
+      if (req.method === "GET" && url.pathname === "/v1/models") {
+        calls.push({ type: "models", auth: req.headers.authorization ?? "", at: Date.now() })
+        return send(res, 200, { object: "list", data: MODELS.map((id) => ({ id, object: "model" })) })
       }
       if (req.method === "GET" && url.pathname === "/deepl/v2/usage") {
         calls.push({ type: "mt", service: "deepl", usage: true, auth: req.headers.authorization === `DeepL-Auth-Key ${MACHINE_KEYS.deepl}`, at: Date.now() })

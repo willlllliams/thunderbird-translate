@@ -39,7 +39,7 @@ interface TierEvent {
   shown: Shown[]
 }
 
-type Phase = "translate" | "mode" | "restore" | "cached" | "retranslate"
+type Phase = "translate" | "mode" | "restore" | "cached" | "retranslate" | "limit"
 
 /** What the probe saw; each scenario writes fields of its own, which e2e/checks.mjs reads. */
 type Report = Record<string, unknown>
@@ -181,6 +181,24 @@ export function createContentProbe(): ContentProbe {
   async function machine(report: Report): Promise<void> {
     await translate()
     report.translated = { state: last, shown: snapshot(root()!) }
+  }
+
+  /** The "limit" scenario: the first translation uses up the monthly limit of the AI service, the retranslation is stopped there. */
+  async function limit(report: Report): Promise<void> {
+    await translate()
+    report.translated = { state: last, shown: snapshot(root()!) }
+    // The record is written a second after an answer; the AI service answers last.
+    const deadline = performance.now() + TIMEOUT_MS
+    do {
+      await sleep(100)
+      report.usage = (await ext.storage.local.get("usage")).usage
+    } while (!JSON.stringify(report.usage ?? {}).includes("custom|") && performance.now() < deadline)
+    phase = "limit"
+    report.againAt = Date.now()
+    await send({ e2e: "command", command: "retranslate" })
+    await until("the translations of Google in place of the AI tier", () => snapshot(root()!).every((s) => s.mark === "fallback") && last?.failed === last?.total)
+    report.again = { state: last, shown: snapshot(root()!) }
+    report.refused = events.filter((e) => e.phase === "limit" && !e.ok).map((e) => e.text)
   }
 
   /** What the summary panel shows: its place, title, parts with their lines and hover texts, and the copy button. */
@@ -395,6 +413,7 @@ export function createContentProbe(): ContentProbe {
     "auto-skip": autoSkip,
     missing,
     consent,
+    limit,
     summary,
     ...Object.fromEntries(["deepl", "baidu", "youdao", "caiyun"].map((service) => [`machine-${service}`, machine])),
     "image-ask": onImages(imageAsk),

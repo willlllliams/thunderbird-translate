@@ -171,6 +171,25 @@ function checkMachine({ expect, c, report, calls }) {
   expect(online(calls).length === 0, "another service was requested", online(calls))
 }
 
+/** Every answer is counted in storage.local; at its monthly limit the AI service gets no more requests, and Google's translation stays. */
+function checkLimit({ expect, c, report, calls }) {
+  const units = c.paragraphs
+  const translated = report.translated
+  expect(translated?.state?.done === units && translated.state.failed === 0 && translated.shown?.every((s) => s.mark === null && s.text.startsWith("[AI bilingual] ")), "the limit stopped the first translation", translated)
+  const before = online(calls).filter((x) => x.at < report.againAt)
+  const count = (type) => before.filter((x) => x.type === type).length
+  const days = Object.values(report.usage ?? {})
+  // The mock server answers every AI request with one input and one output token; Google is counted in the characters sent.
+  const [requests, characters, output] = days[0]?.["google-free|"] ?? []
+  expect(days.length === 1 && Object.keys(report.usage).every((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)), "the usage is not counted under one day", report.usage)
+  expect(count("ai") > 0 && days[0]?.["custom|e2e-model"]?.every((n) => n === count("ai")), "the AI requests are not counted with their tokens", [count("ai"), report.usage])
+  expect(count("google") > 0 && requests === count("google") && characters > 100 && output === 0, "the characters sent to Google are not counted", [count("google"), report.usage])
+  const later = online(calls).filter((x) => x.at >= report.againAt)
+  expect(later.length > 0 && later.every((x) => x.type === "google"), "the AI service was requested past its monthly limit", later)
+  expect(report.again?.state?.total === units && report.again.shown?.length === units && report.again.shown.every((s) => s.mark === "fallback" && s.text.startsWith("[G] ")), "the translation of Google does not stay once the limit is reached", report.again)
+  expect(report.refused?.length === units && report.refused.every((text) => text.includes(`the monthly limit is reached (${2 * count("ai")} of 1)`)), "a paragraph does not say that the monthly limit is reached", report.refused)
+}
+
 /** Consent first, then the four parts, the cache and "Regenerate". */
 function checkSummary({ expect, report, calls }) {
   const summaries = calls.filter((x) => x.type === "ai" && x.mode === "summary")
@@ -317,6 +336,10 @@ function checkWelcome({ expect, c, report, calls }) {
     expect(report.tourAfterSkip?.open === false && report.tourAfterSkip.tipHidden === true, "Skip did not close the tour", report.tourAfterSkip)
     const demo = report.demo
     expect(demo?.first === demo?.texts.machine && demo.final === demo.texts.ai && demo.status?.includes("DeepSeek"), "the demo did not end with the highest tier, or did not play again after the choice", demo)
+    // AI step: "Read models" offers the models of the mock server that translate, and the chosen one goes into the field.
+    const models = report.models
+    expect(JSON.stringify(models?.offered) === JSON.stringify(["", "e2e-model", "e2e-model-vision"]) && models.chosen === "e2e-model-vision", "Read models does not offer the models of the service", models)
+    expect(calls.filter((x) => x.type === "models").map((x) => x.auth).join() === "Bearer e2e-test-key", "the list of models was not requested once with the key", calls.filter((x) => x.type === "models"))
   }
   const row = (screen, kind, id) => screen?.[kind]?.rows.find((r) => r.id === id)
   const ids = auto ? ["en>zh-Hans", "zh-Hans>en"] : ["en>zh-Hans"]
@@ -395,6 +418,7 @@ export const KINDS = {
   "auto-skip": { check: checkAutoSkip, line: ({ report, calls }) => `after ${report.skipped?.waitedMs} ms ${report.events?.length} tier results, ${online(calls).length} requests` },
   consent: { check: checkConsent, line: ({ report, calls }) => `panel ${JSON.stringify(report.panel?.services)}; ${online(calls).filter((x) => x.at < report.allowedAt).length} requests before "Allow…", ${online(calls).length} in all; ${progress(report.translated?.state)}` },
   machine: { check: checkMachine, line: ({ report, calls }) => `${progress(report.translated?.state)} in ${calls.filter((x) => x.type === "mt").length} requests` },
+  limit: { check: checkLimit, line: ({ report, calls }) => `usage ${JSON.stringify(report.usage)}; ${online(calls).filter((x) => x.at >= report.againAt).length} requests after the limit, ${report.again?.shown?.length} translations of Google kept` },
   summary: { check: checkSummary, line: ({ report, calls }) => `${report.first?.parts?.length} parts; ${calls.filter((x) => x.type === "ai" && x.mode === "summary").length} summary requests for 3 summaries` },
   "image-ask": { check: checkImageAsk, line: imageLine },
   "image-auto": { check: checkImageAuto, line: imageLine },
