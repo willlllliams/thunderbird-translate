@@ -44,6 +44,10 @@ All notable changes to this project are documented in this file, with the date o
 - The check boxes of "Include" in the summary settings stand next to their labels.
 - A failed connection test of DeepL names DeepL and hides the API key when the server repeats it in its answer, as the tests of the other services do.
 
+### Setup guide
+
+- The progress bar starts empty and grows to your step. It was drawn full for a moment.
+
 ### Updating from versions before 3.0.0
 
 - Settings last used with a version before 3.0.0 are no longer converted. API keys, endpoints, languages and the style stay; services allowed to receive message text ask again, and from 1.3 and earlier the chosen service and the custom system prompt are not taken over. Settings used with 3.0.0 or later are not affected.
