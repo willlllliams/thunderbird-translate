@@ -1,5 +1,5 @@
 /**
- * Provider presets. Pure data: shared by background, popup and options page.
+ * Provider presets. Pure data: used by the background script, the extension pages and the consent panel in a message.
  * The SDK wiring lives in src/background/providers/factory.ts.
  */
 

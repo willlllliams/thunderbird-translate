@@ -39,6 +39,7 @@
  * aborts it.
  */
 
+import { consentKey } from "../shared/consent"
 import { describeError, LocalizedError } from "../shared/errors"
 import { hashText, sha256Hex } from "../shared/hash"
 import { originPattern } from "../shared/hosts"
@@ -48,7 +49,7 @@ import { getLanguage } from "../shared/languages"
 import type { ImageRequest, ImageResponse } from "../shared/messages"
 import { promptText } from "../shared/prompts"
 import { getPreset, providerDisplayName } from "../shared/providers"
-import { allowsRequest, asVisionProvider, consentKey, hostOf, imageGlossary, imageResultInputs, imageStatus, type ImageSettings, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, type Settings } from "../shared/settings"
+import { allowsRequest, asVisionProvider, hostOf, imageGlossary, imageResultInputs, imageStatus, type ImageSettings, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, type Settings } from "../shared/settings"
 import { outputLimit } from "../shared/thinking"
 import { imageDetailOptions } from "../shared/vision"
 import { cacheKey, LruCache, type PersistentCache } from "./cache"

@@ -36,14 +36,14 @@
  * never asks for them again, a retranslation does.
  */
 
-import { describeError, type MissingData } from "../shared/errors"
-import { getI18n, t } from "../shared/i18n"
+import type { ConsentNeed, TextUse } from "../shared/consent"
+import type { MissingData } from "../shared/errors"
+import { t } from "../shared/i18n"
 import { isInTargetLanguage, type LanguageDetector } from "../shared/lang-detect"
 import { createMailContext, type MailContext } from "../shared/mail-context"
 import type { TabState, TranslateRequest, TranslateResponse } from "../shared/messages"
 import { type Tier, TIER_NAME_KEYS, TIERS } from "../shared/providers"
-import type { ConsentNeed, PublicSettings } from "../shared/settings"
-import type { TextUse } from "../shared/consent"
+import type { PublicSettings } from "../shared/settings"
 import { MessageConsent } from "./consent"
 import type { ImageTranslator } from "./images"
 import { type Collected, collectParagraphs, extractText, STYLE_ID, type Unit } from "./paragraphs"
@@ -89,6 +89,9 @@ type View =
 const REPORT_INTERVAL_MS = 100
 /** A tier whose service, model or prompt changed is asked again once the settings stayed the same this long. */
 export const SETTLE_MS = 1500
+
+/** Why a request got no answer: the message of what was thrown, else "Unknown error". The background script describes the errors of the services itself. */
+const failure = (error?: unknown): string => (error instanceof Error && error.message.trim()) || t("errUnknown")
 
 /** The focus on `el`, a paragraph of the message, until it leaves: focusable for that time only. */
 function holdFocus(el: HTMLElement): void {
@@ -367,7 +370,7 @@ export class TranslationController {
     const receive = (tier: Tier, res: TranslateResponse) => {
       if (!current(tier)) return
       // Never show an empty reason, whatever the background sent.
-      if (!res || (!res.ok && !res.error?.trim())) res = { ok: false, error: describeError(undefined, getI18n()) }
+      if (!res || (!res.ok && !res.error?.trim())) res = { ok: false, error: failure() }
       if (res.ok) {
         state[tier] = { status: "ok", text: res.text }
         this.memo.set(this.memoKey(tier, unit.text), res.text)
@@ -382,14 +385,14 @@ export class TranslationController {
     try {
       await this.deps.translate(this.request(unit, wanted), receive)
     } catch (error) {
-      for (const tier of wanted) if (state[tier]?.status === "pending") receive(tier, { ok: false, error: describeError(error, getI18n()) })
+      for (const tier of wanted) if (state[tier]?.status === "pending") receive(tier, { ok: false, error: failure(error) })
     }
     // Tiers without an answer were not asked, because the highest tier came from the cache.
     for (const tier of wanted) if (current(tier) && state[tier]?.status === "pending") delete state[tier]
     // No tier answered at all (the background could not read its settings, or newer ones left the tier out): the paragraph fails and can be retried.
     const top = wanted.at(-1)!
     if (current(top) && !s.tiers.some((tier) => state[tier])) {
-      state[top] = { status: "error", error: describeError(undefined, getI18n()) }
+      state[top] = { status: "error", error: failure() }
       if (top === s.tiers.at(-1)) this.lastError = state[top].error
     }
     if (session === this.session) {

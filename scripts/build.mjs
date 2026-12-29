@@ -131,6 +131,15 @@ if (english.length) {
   process.exit(1)
 }
 
+// Guard: every displayed message loads the content script. It takes types only from these modules of the background script
+// and the pages; one value imported from them brings all their tables along.
+const carried = Object.entries(builds[1].metafile.outputs).find(([file]) => file.endsWith("/content.js"))[1].inputs
+const heavy = ["settings", "prompts", "vision", "errors"].map((name) => `src/shared/${name}.ts`).filter((file) => carried[file]?.bytesInOutput > 0)
+if (heavy.length) {
+  console.error("The content script carries code of:", heavy)
+  process.exit(1)
+}
+
 // Guard: the e2e hooks exist only in the e2e build.
 const withHooks = Object.keys(result.metafile.outputs).filter((file) => file.endsWith(".js") && readFileSync(join(root, file), "utf8").includes(E2E_MARKER))
 if (!e2e && withHooks.length) {

@@ -13,10 +13,9 @@
  * refuses such requests as well. The offline tiers need no consent.
  */
 
-import { type ConsentQuestion, consentText, mergeTextUses, type TextUse } from "../shared/consent"
+import { consentKey, type ConsentNeed, type ConsentQuestion, consentText, mergeTextUses, type TextUse } from "../shared/consent"
 import { button, h } from "../shared/dom"
 import { t } from "../shared/i18n"
-import { type ConsentNeed, consentKey } from "../shared/settings"
 import { noticeBox } from "./notice"
 
 /**

@@ -11,11 +11,11 @@
  * above a translated message opens it, when the settings ask for it.
  */
 
-import type { TextUse } from "../shared/consent"
+import type { ConsentNeed, TextUse } from "../shared/consent"
 import { button, h } from "../shared/dom"
 import { type MessageKey, t } from "../shared/i18n"
 import { textDirection } from "../shared/locales"
-import type { ConsentNeed, PublicSettings } from "../shared/settings"
+import type { PublicSettings } from "../shared/settings"
 import { type MailSummary, SUMMARY_ME, type SummaryResponse } from "../shared/summary"
 import { hasTranslatableText } from "../shared/text"
 import type { MessageConsent } from "./consent"

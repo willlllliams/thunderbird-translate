@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest"
+import { consentKey, consentParts } from "../src/shared/consent"
 import { DEFAULT_PROMPTS, PROMPT_KINDS, promptText } from "../src/shared/prompts"
 import { getPreset } from "../src/shared/providers"
 import {
   addedByDefault,
   addedProviders,
-  consentKey,
   consentNeeds,
-  consentParts,
   createDefaultSettings,
   hasConsent,
   isOnlineService,

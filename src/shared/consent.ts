@@ -7,7 +7,22 @@
 
 import { getI18n, type I18n, type MessageKey } from "./i18n"
 import { getPreset, providerDisplayName } from "./providers"
-import type { ConsentNeed } from "./settings"
+
+/** An online service the user has not allowed yet to receive the text or the images of messages: its id and the host it sends to. */
+export interface ConsentNeed {
+  id: string
+  /** Host of the endpoint, without path or credentials; empty when the endpoint is not a URL. */
+  host: string
+}
+
+/** A consent for a service and the host the panel names for it, as onlineConsent and imageConsent of the settings hold it: "id@host". */
+export const consentKey = ({ id, host }: ConsentNeed): string => `${id}@${host}`
+
+/** The service and host of an entry of onlineConsent or imageConsent. */
+export function consentParts(entry: string): ConsentNeed {
+  const at = entry.indexOf("@")
+  return at < 0 ? { id: entry, host: "" } : { id: entry.slice(0, at), host: entry.slice(at + 1) }
+}
 
 /** What the text of a message is sent for: its paragraphs to be translated, the whole message as context of precise translation, or the whole message with sender, date and subject to be summarized. */
 export type TextUse = "paragraphs" | "message" | "summary"

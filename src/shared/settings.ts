@@ -1,3 +1,4 @@
+import { type ConsentNeed, consentKey, consentParts } from "./consent"
 import { LocalizedError } from "./errors"
 import { hashText } from "./hash"
 import { patternHost, providerOrigin } from "./hosts"
@@ -662,16 +663,6 @@ export function isOnlineService(providerId: string): boolean {
 /** Whether precise translation applies: switched on, with an AI tier. */
 export const preciseApplies = (settings: Pick<Settings, "precise" | "tiers">): boolean => settings.precise.enabled && settings.tiers.ai !== null
 
-/** An online service of a tier in use that the user has not allowed yet to receive message text: its id and the host it sends to. */
-export interface ConsentNeed {
-  id: string
-  /** Host of the endpoint, without path or credentials; empty when the endpoint is not a URL. */
-  host: string
-}
-
-/** A consent for a service and the host the panel names for it, as onlineConsent and imageConsent hold it: "id@host". */
-export const consentKey = ({ id, host }: ConsentNeed): string => `${id}@${host}`
-
 /** The host `provider` sends to, as the consent panel names it; empty when the endpoint is not a URL. */
 export function hostOf(provider: ResolvedProvider): string {
   const origin = providerOrigin(provider)
@@ -708,12 +699,6 @@ export function grantedEntries(settings: Settings, ids: unknown[], hosts?: unkno
     if (hosts && hosts[i] !== consentHost(settings, id)) return []
     return [consentEntry(settings, id)]
   })
-}
-
-/** The service and host of an entry of onlineConsent or imageConsent. */
-export function consentParts(entry: string): ConsentNeed {
-  const at = entry.indexOf("@")
-  return at < 0 ? { id: entry, host: "" } : { id: entry.slice(0, at), host: entry.slice(at + 1) }
 }
 
 /** The consent `id` still needs before message text goes to it; null for an offline service and one already allowed. */

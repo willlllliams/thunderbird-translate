@@ -123,7 +123,7 @@ In CI the job `e2e` of `.github/workflows/release.yml` runs the same command on 
 
 ```
 src/
-  shared/        modules every part uses: settings, provider presets, prompts, languages, the addresses and host permissions, errors, i18n runtime, DOM helpers, the models that read images
+  shared/        code without a layer of its own, which every layer may import: settings, provider presets, prompts, languages, the addresses and host permissions, errors, i18n runtime, DOM helpers, the models that read images
   offline/       offline data of the background page: what both offline services share (manager, catalog cache, installations), and one directory per service
     dictionary/  dictionary packs: format, download, storage, lookup and their manager
     bergamot/    Bergamot: model list, download, storage, worker and their manager
