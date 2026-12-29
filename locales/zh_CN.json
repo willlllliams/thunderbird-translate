@@ -641,7 +641,7 @@
   "imageNoticeUnloaded": "未加载的远程图片：$1 张。Thunderbird 阻止了这封邮件的远程内容，或者图片地址无法加载。",
   "imageNoticeUnreadable": "扩展无法读取地址的图片：$1 张。",
   "buttonRemoteAccess": "允许读取远程图片",
-  "tipRemoteAccess": "打开弹出窗口，在其中允许读取远程图片",
+  "tipRemoteAccess": "打开弹出面板，在其中允许读取远程图片",
   "tipRemoteAccessPopup": "Thunderbird 会询问能否访问所有网站",
   "imageAccessAsked": "请在打开的窗口中允许读取远程图片，之后发送这张图片。",
   "popupRemoteImages": "这封邮件的远程图片：$1 张。扩展获准读取远程图片后即可翻译其中的文字。",

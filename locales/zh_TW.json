@@ -641,7 +641,7 @@
   "imageNoticeUnloaded": "未載入的遠端圖片：$1 張。Thunderbird 封鎖了這封郵件的遠端內容，或者圖片位址無法載入。",
   "imageNoticeUnreadable": "擴充套件無法讀取位址的圖片：$1 張。",
   "buttonRemoteAccess": "允許讀取遠端圖片",
-  "tipRemoteAccess": "開啟彈出視窗，在其中允許讀取遠端圖片",
+  "tipRemoteAccess": "開啟彈出面板，在其中允許讀取遠端圖片",
   "tipRemoteAccessPopup": "Thunderbird 會詢問能否存取所有網站",
   "imageAccessAsked": "請在開啟的視窗中允許讀取遠端圖片，之後傳送這張圖片。",
   "popupRemoteImages": "這封郵件的遠端圖片：$1 張。擴充套件獲准讀取遠端圖片後即可翻譯其中的文字。",

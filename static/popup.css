@@ -113,7 +113,7 @@ select {
 
 /* The questions of the consent panels of the message: the user decides here, on a page the message cannot style. */
 .consent > div {
-  margin: 0 0 10px;
+  margin: 10px 0;
   padding: 8px 10px;
   border: 1px solid var(--accent);
   border-radius: 6px;
@@ -156,6 +156,7 @@ select {
 
 .segmented label {
   position: relative;
+  display: grid;
   flex: 1;
   text-align: center;
   cursor: pointer;
@@ -173,8 +174,10 @@ select {
   outline-offset: -2px;
 }
 
+/* As high as the choice with the most lines, its text in the middle. */
 .segmented span {
-  display: block;
+  display: grid;
+  align-content: center;
   padding: 5px 0;
 }
 

@@ -16,6 +16,11 @@ All notable changes to this project are documented in this file, with the date o
 - The text of a failed summary no longer looks like a button.
 - After "Clear cache", a message whose summary opens by itself again gets its analysis for precise translation and its summary from one request instead of two.
 
+### Popup
+
+- The chosen image mode fills its whole field, also in the languages in which "Ask under each image" takes two lines.
+- The question of a consent panel no longer touches the buttons above it.
+
 ### Settings page
 
 - A button that cannot be used at the moment, such as "Restore default" of the text colour while it is the default, is greyed out everywhere on the page.
