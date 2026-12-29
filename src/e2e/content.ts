@@ -195,10 +195,13 @@ export function createContentProbe(): ContentProbe {
     } while (!JSON.stringify(report.usage ?? {}).includes("custom|") && performance.now() < deadline)
     phase = "limit"
     report.againAt = Date.now()
+    const total = last!.total
     await send({ e2e: "command", command: "retranslate" })
-    await until("the translations of Google in place of the AI tier", () => snapshot(root()!).every((s) => s.mark === "fallback") && last?.failed === last?.total)
+    const answers = () => events.filter((e) => e.phase === "limit")
+    // The AI tier is refused at once, before the translation of Google arrives.
+    await until("the answers of every tier to the retranslation", () => answers().length >= total * settings!.tiers.length && last?.failed === total)
     report.again = { state: last, shown: snapshot(root()!) }
-    report.refused = events.filter((e) => e.phase === "limit" && !e.ok).map((e) => e.text)
+    report.refused = answers().filter((e) => !e.ok).map((e) => e.text)
   }
 
   /** What the summary panel shows: its place, title, parts with their lines and hover texts, and the copy button. */
