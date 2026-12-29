@@ -26,6 +26,10 @@ All notable changes to this project are documented in this file, with the date o
 - The text of a failed summary no longer looks like a button.
 - After "Clear cache", a message whose summary opens by itself again gets its analysis for precise translation and its summary from one request instead of two.
 
+### Display
+
+- "ON" on the toolbar button is blue from the start. Thunderbird drew it in its own red for a moment in every tab.
+
 ### Popup
 
 - The chosen image mode fills its whole field, also in the languages in which "Ask under each image" takes two lines.

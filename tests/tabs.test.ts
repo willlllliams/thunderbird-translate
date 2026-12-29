@@ -97,7 +97,9 @@ describe("content script ports", () => {
     port.send({ type: "state", state })
     expect(tabs.stateOf(4)).toEqual({ connected: true, ...state })
     await until(() => expect(badge.setBadgeText).toHaveBeenLastCalledWith({ tabId: 4, text: localeText("en", "badgeOn") }))
-    expect(badge.setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: 4, color: "#4c8bf5" })
+    // One colour for every tab, before the first text: a text that comes first shows in the default red of Thunderbird.
+    expect(badge.setBadgeBackgroundColor.mock.calls).toEqual([[{ color: "#4c8bf5" }]])
+    expect(badge.setBadgeBackgroundColor.mock.invocationCallOrder[0]).toBeLessThan(badge.setBadgeText.mock.invocationCallOrder[0])
   })
 
   it("redraws the badge only when the tab is switched on or off, not for every progress report", async () => {
@@ -116,7 +118,6 @@ describe("content script ports", () => {
     const port = connect(4)
     port.send({ type: "state", state: { active: true, total: 1, done: 0, provisional: 0, failed: 0 } })
     await until(() => expect(badge.setBadgeText).toHaveBeenCalledTimes(2))
-    expect(badge.setBadgeBackgroundColor).not.toHaveBeenCalled()
   })
 
   it("draws the badges of every connected tab again", async () => {

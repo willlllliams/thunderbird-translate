@@ -94,11 +94,13 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
   /** The content scripts, by session, and the questions of their consent panels that wait for the popup. */
   const sessionPorts = new Map<string, { port: browser.runtime.Port; tabId: number; questions: Map<ConsentKind, AskedQuestion> }>()
 
+  // One colour for every badge, before the first of them: Thunderbird draws a text whose colour comes later in its own red first.
+  void ext.messageDisplayAction.setBadgeBackgroundColor({ color: "#4c8bf5" })
+
   async function updateBadge(tabId: number): Promise<void> {
     const active = tabStates.get(tabId)?.active
     try {
       await ext.messageDisplayAction.setBadgeText({ tabId, text: active ? t("badgeOn") : "" })
-      if (active) await ext.messageDisplayAction.setBadgeBackgroundColor({ tabId, color: "#4c8bf5" })
     } catch {
       // Tab already closed.
     }
