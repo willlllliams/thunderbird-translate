@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
-/** Settings page: general, batching, style and cache fields, the service panel of each kind, and the interface language. */
+/** Settings page: general, batching, style and cache fields, the tiers, the prompts and their presets, the service panel of each kind, dictionaries and offline models, changes made in another page and the interface language. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { IDBFactory } from "fake-indexeddb"
 import { readLocaleSources } from "../scripts/locales.mjs"
 import { describeError } from "../src/shared/errors"
 import { ENGLISH } from "../src/shared/i18n"
-import type { BackgroundRequest } from "../src/shared/messages"
+import type { BackgroundRequest, OfflineStatus } from "../src/shared/messages"
+import { ADD_SERVICE } from "../src/shared/page"
+import { applyPreset, getPromptPreset, NO_PRESET } from "../src/shared/prompt-presets"
+import { DEFAULT_PROMPTS, PROMPT_KINDS } from "../src/shared/prompts"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
+import { bergamotStandIn } from "./fixtures/offline"
 import { flushSave, openPage } from "./fixtures/pages"
-import { until, useFakeTimers } from "./helpers"
+import { jsonResponse, until, useFakeTimers } from "./helpers"
 
 // Fake timers in every test: a page left open by a test cannot fire its timers into the next one.
 beforeEach(() => useFakeTimers())
@@ -22,6 +27,13 @@ const fire = (el: HTMLInputElement, value: string, type: "change" | "input" = "i
   el.dispatchEvent(new Event(type))
   if (type === "input") el.dispatchEvent(new Event("change"))
 }
+
+const optionTexts = (select: HTMLSelectElement) => Array.from(select.options).map((o) => o.value)
+/** Choose a service in the list of the settings page. */
+const pick = (name: string) => Array.from(document.querySelectorAll<HTMLButtonElement>("#providerList button")).find((b) => b.firstChild?.textContent === name)!.click()
+const panel = () => $("providerPanel")
+/** A button of the panel of the chosen service. */
+const button = (text: string) => Array.from(panel().querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === text)!
 
 async function options(change: (s: Settings) => void = () => {}, opts: Parameters<typeof openPage>[2] = {}) {
   const s = createDefaultSettings("en")
@@ -266,11 +278,8 @@ describe("batching, style and cache", () => {
 })
 
 describe("service panel", () => {
-  const pick = (name: string) => Array.from(document.querySelectorAll<HTMLButtonElement>("#providerList button")).find((b) => b.firstChild?.textContent === name)!.click()
-  const panel = () => $("providerPanel")
   const inputs = () => Array.from(panel().querySelectorAll<HTMLInputElement>("input"))
   const input = (type: string, n = 0) => inputs().filter((i) => i.type === type)[n]
-  const button = (text: string) => Array.from(panel().querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === text)!
 
   it("lists every service as a button the keyboard reaches; the focus stays on the chosen one", async () => {
     await options()
@@ -623,8 +632,6 @@ describe("online services allowed to receive message text", () => {
 })
 
 describe("the machine translators with a key of their own", () => {
-  const pick = (name: string) => Array.from(document.querySelectorAll<HTMLButtonElement>("#providerList button")).find((b) => b.firstChild?.textContent === name)!.click()
-  const panel = () => $("providerPanel")
   const field = (label: string) => Array.from(panel().querySelectorAll("label.panel-field")).find((l) => l.firstChild?.textContent === label)!
   const control = <T extends HTMLElement>(label: string) => field(label).querySelector<T>("input, select")!
 
@@ -781,5 +788,529 @@ describe("the connection check of the free routes", () => {
     expect(reach()!.textContent).toBe(ENGLISH.t("reachOffline"))
     await vi.advanceTimersByTimeAsync(600)
     expect(tests(offline)).toEqual([])
+  })
+})
+
+describe("settings page", () => {
+  const providerList = () =>
+    Array.from(document.querySelectorAll("#providerList li")).map((li) => (li.classList.contains("group") ? `# ${li.textContent}` : li.firstChild!.firstChild!.textContent))
+
+  it("groups services into added and available ones, and fills the tiers", async () => {
+    await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#providerPanel button")).not.toBeNull())
+    const list = providerList()
+    expect(list.slice(0, 4)).toEqual([`# ${ENGLISH.t("providerGroupAdded")}`, "Google Translate (free)", "Microsoft Translator (free)", `# ${ENGLISH.t("providerGroupAvailable")}`])
+    expect(list).toContain("OpenAI")
+    expect(list).toContain(ENGLISH.t("providerDictionary"))
+    expect(list).toContain("Bergamot (offline)")
+    expect(optionTexts($<HTMLSelectElement>("tier-machine"))).toEqual(["", "google-free", "microsoft-free", ADD_SERVICE])
+    expect($<HTMLSelectElement>("tier-machine").value).toBe("google-free")
+    expect(document.querySelector("#providerList .tag")!.textContent).toBe(ENGLISH.t("providerInUse"))
+  })
+
+  it("does not remove a service that a tier uses, and explains why", async () => {
+    await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(button(ENGLISH.t("buttonRemoveProvider"))).toBeDefined())
+    expect(button(ENGLISH.t("buttonRemoveProvider")).disabled).toBe(true)
+    expect(document.querySelector("#providerPanel .remove-hint")!.textContent).toBe(ENGLISH.t("removeBlockedTier", [ENGLISH.t("tierMachine")]))
+    pick("Microsoft Translator (free)")
+    expect(button(ENGLISH.t("buttonRemoveProvider")).disabled).toBe(false)
+  })
+
+  it("adds the dictionary and uses it in its tier", async () => {
+    const { stored } = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#providerList li")).not.toBeNull())
+    pick(ENGLISH.t("providerDictionary"))
+    expect(document.querySelector("#providerPanel .hint")!.textContent).toBe(ENGLISH.t("hintDictionaryProvider"))
+    button(ENGLISH.t("buttonAddProvider")).click()
+    button(ENGLISH.t("buttonUse")).click()
+    expect($<HTMLSelectElement>("tier-dictionary").value).toBe("dictionary")
+    await flushSave()
+    expect(stored().tiers).toEqual({ dictionary: "dictionary", machine: "google-free", ai: null })
+    expect(button(ENGLISH.t("buttonRemoveProvider")).disabled).toBe(true)
+  })
+
+  it("adds a service with the Add button or by typing its key, and removes it again", async () => {
+    const { stored } = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#providerList li")).not.toBeNull())
+
+    pick("Mistral AI")
+    button(ENGLISH.t("buttonAddProvider")).click()
+    expect(optionTexts($<HTMLSelectElement>("tier-ai"))).toContain("mistral")
+
+    pick("OpenAI")
+    const key = document.querySelector<HTMLInputElement>('#providerPanel input[type="password"]')!
+    key.value = "sk-test"
+    key.dispatchEvent(new Event("input"))
+    expect(optionTexts($<HTMLSelectElement>("tier-ai"))).toContain("openai")
+    expect(button(ENGLISH.t("buttonRemoveProvider")).disabled).toBe(false)
+    await flushSave()
+    expect(stored().providers.openai.enabled).toBe(true)
+
+    button(ENGLISH.t("buttonRemoveProvider")).click()
+    expect(optionTexts($<HTMLSelectElement>("tier-ai"))).not.toContain("openai")
+    await flushSave()
+    expect(stored().providers.openai.enabled).toBe(false)
+    // The key stays, so adding the service again restores its configuration.
+    expect(stored().providers.openai.apiKey).toBe("sk-test")
+  })
+
+  it("refuses to leave every tier empty", async () => {
+    const { stored, browser } = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect($<HTMLSelectElement>("tier-machine").options.length).toBeGreaterThan(1))
+    set("tier-machine", "")
+    expect($<HTMLSelectElement>("tier-machine").value).toBe("google-free")
+    expect(document.querySelector<HTMLElement>("#tiersEmpty")!.hidden).toBe(false)
+    await flushSave()
+    expect(browser.local.set).not.toHaveBeenCalled()
+    expect(stored().tiers.machine).toBe("google-free")
+    set("tier-machine", "microsoft-free")
+    expect(document.querySelector<HTMLElement>("#tiersEmpty")!.hidden).toBe(true)
+    await flushSave()
+    expect(stored().tiers.machine).toBe("microsoft-free")
+  })
+
+  it("edits the three prompts and restores a default; the built-in prompt shows in the box and is stored as empty", async () => {
+    const { stored } = await openPage("options", createDefaultSettings("en"))
+    const box = (kind: string) => document.querySelector<HTMLTextAreaElement>(`#prompt-${kind}`)!
+    await until(() => expect(box("precise").value).toBe(DEFAULT_PROMPTS.precise))
+    expect(box("bilingual").value).toBe(DEFAULT_PROMPTS.bilingual)
+    box("translationOnly").value = "Natural {{to}}."
+    box("translationOnly").dispatchEvent(new Event("input"))
+    box("translationOnly").dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(stored().prompts.translationOnly).toBe("Natural {{to}}.")
+    document.querySelector<HTMLButtonElement>("#reset-translationOnly")!.click()
+    expect(box("translationOnly").value).toBe(DEFAULT_PROMPTS.translationOnly)
+    await flushSave()
+    expect(stored().prompts.translationOnly).toBe("")
+    // Typing the built-in text back stores nothing either.
+    box("precise").value = "Short."
+    box("precise").dispatchEvent(new Event("input"))
+    box("precise").dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(stored().prompts.precise).toBe("Short.")
+    box("precise").value = `${DEFAULT_PROMPTS.precise}\n`
+    box("precise").dispatchEvent(new Event("input"))
+    box("precise").dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(stored().prompts.precise).toBe("")
+  })
+
+  it("applies presets to each of the three prompts, keeps the box editable and restores the default", async () => {
+    const s = createDefaultSettings("en")
+    s.targetLang = "pt"
+    const { stored } = await openPage("options", s)
+    const box = (kind: string) => document.querySelector<HTMLTextAreaElement>(`#prompt-${kind}`)!
+    await until(() => expect(optionTexts($<HTMLSelectElement>("presetId"))).toEqual([NO_PRESET, "dialect", "keepTerms", "explainTerms", "style"]))
+    set("presetId", "dialect")
+    expect(optionTexts($<HTMLSelectElement>("presetOption"))).toEqual(["pt-BR", "pt-PT"])
+    const dialect = getPromptPreset("dialect")!
+    for (const kind of PROMPT_KINDS) {
+      set("presetOption", "pt-PT")
+      set("presetKind", kind)
+      document.querySelector<HTMLButtonElement>("#presetApply")!.click()
+      expect(box(kind).value).toBe(applyPreset(DEFAULT_PROMPTS[kind], dialect, dialect.options!.find((o) => o.id === "pt-PT")))
+    }
+    await flushSave()
+    expect(stored().prompts.precise).toContain(dialect.heading)
+    expect(stored().prompts.bilingual).toContain(dialect.heading)
+
+    box("bilingual").value += "\n- Keep it short."
+    box("bilingual").dispatchEvent(new Event("input"))
+    box("bilingual").dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(stored().prompts.bilingual.endsWith("- Keep it short.")).toBe(true)
+    document.querySelector<HTMLButtonElement>("#reset-bilingual")!.click()
+    await flushSave()
+    expect(stored().prompts.bilingual).toBe("")
+    expect(box("bilingual").value).toBe(DEFAULT_PROMPTS.bilingual)
+
+    // Another target language changes the offered variants.
+    set("targetLang", "en")
+    expect(optionTexts($<HTMLSelectElement>("presetOption"))).toEqual(["en-GB", "en-US"])
+    set("targetLang", "ja")
+    expect(optionTexts($<HTMLSelectElement>("presetId"))).not.toContain("dialect")
+  })
+
+  it("shows the services of a tier: from the address, from the list's filter and from the last entry of a tier selector", async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    history.replaceState(null, "", "?tier=dictionary#providers")
+    try {
+      await openPage("options", createDefaultSettings("en"))
+      await until(() => expect(providerList()).toEqual([`# ${ENGLISH.t("providerGroupAvailable")}`, ENGLISH.t("providerDictionary")]))
+      expect($<HTMLSelectElement>("providerTierFilter").value).toBe("dictionary")
+      expect(document.querySelector("#providerPanel h3")!.textContent).toBe(ENGLISH.t("providerDictionary"))
+      expect(scrolled).toEqual(["providers"])
+      set("providerTierFilter", "")
+      expect(providerList()).toContain("OpenAI")
+      set("tier-ai", ADD_SERVICE)
+      expect($<HTMLSelectElement>("providerTierFilter").value).toBe("ai")
+      expect(providerList()).not.toContain("Google Translate (free)")
+      expect($<HTMLSelectElement>("tier-ai").value).toBe("")
+      expect(scrolled).toEqual(["providers", "providers"])
+    } finally {
+      history.replaceState(null, "", location.pathname)
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("lists the muted notices about missing offline data and brings them back", async () => {
+    const s = createDefaultSettings("en")
+    s.offlineMutedPairs = ["dictionary:ja>zh-Hans", "bergamot:de>en"]
+    const page = await openPage("options", s)
+    await until(() => expect(document.querySelector("#mutedPairs")!.textContent).not.toBe(""))
+    const entries = [ENGLISH.t("mutedPairEntry", [ENGLISH.t("tierDictionary"), "Japanese (日本語) → Simplified Chinese (简体中文)"]), ENGLISH.t("mutedPairEntry", ["Bergamot", "German (Deutsch) → English"])]
+    expect(document.querySelector("#mutedPairs")!.textContent).toBe(ENGLISH.t("mutedPairsList", [ENGLISH.list(entries)]))
+    document.querySelector<HTMLButtonElement>("#clearMuted")!.click()
+    expect(document.querySelector("#mutedPairs")!.textContent).toBe(ENGLISH.t("mutedPairsNone"))
+    expect(document.querySelector<HTMLButtonElement>("#clearMuted")!.disabled).toBe(true)
+    await flushSave()
+    expect(page.stored().offlineMutedPairs).toEqual([])
+    page.external((s) => (s.offlineMutedPairs = ["bergamot:fr>en"]))
+    expect(document.querySelector("#mutedPairs")!.textContent).toContain("French")
+  })
+
+  it("marks the offline services of the tiers and filters both offline lists from the address or from its link", async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    history.replaceState(null, "", "?dict=en%3Ezh-Hans&bergamot=ja%3Een%2Cen%3Ezh-Hans#dictionaries")
+    try {
+      const s = createDefaultSettings("en")
+      s.tiers = { dictionary: "dictionary", machine: "bergamot", ai: null }
+      let status: OfflineStatus = { bergamot: { missing: ["de>en"], unsupported: false } }
+      const page = await openPage("options", s, { respond: (req) => (req.type === "offlineStatus" ? status : req.type === "cacheStats" ? { size: 0 } : undefined) })
+      expect(document.querySelector<HTMLInputElement>("#dictFilter")!.value).toBe("en>zh-Hans")
+      expect(document.querySelector<HTMLInputElement>("#bergamotFilter")!.value).toBe("ja>en, en>zh-Hans")
+      expect(scrolled).toEqual(["dictionaries"])
+      await until(() => expect($<HTMLSelectElement>("tier-machine").classList.contains("missing")).toBe(true))
+      document.querySelector<HTMLAnchorElement>("#offlineMissing a")!.click()
+      expect(document.querySelector<HTMLInputElement>("#bergamotFilter")!.value).toBe("de>en")
+      expect(scrolled).toEqual(["dictionaries", "bergamot"])
+      // New languages ask again.
+      status = {}
+      set("targetLang", "ja")
+      await until(() => expect($<HTMLSelectElement>("tier-machine").classList.contains("missing")).toBe(false))
+      status = { dictionary: { missing: ["en>ko"], unsupported: false } }
+      set("sourceLang", "en")
+      await until(() => expect($<HTMLSelectElement>("tier-dictionary").classList.contains("missing")).toBe(true))
+      status = {}
+      page.external((s) => (s.tiers.ai = "openai"))
+      await until(() => expect($<HTMLSelectElement>("tier-dictionary").classList.contains("missing")).toBe(false))
+      status = { dictionary: { missing: ["en>de"], unsupported: false } }
+      page.notify({ type: "offlineDataChanged" })
+      await until(() => expect($<HTMLSelectElement>("tier-dictionary").classList.contains("missing")).toBe(true))
+    } finally {
+      history.replaceState(null, "", location.pathname)
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("opens the setup guide", async () => {
+    const { created } = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#openWelcome")!.textContent).toBe(ENGLISH.t("openWelcome")))
+    document.querySelector<HTMLButtonElement>("#openWelcome")!.click()
+    expect(created).toEqual(["moz-extension://test/welcome.html"])
+  })
+
+  it("disables the thinking switch for providers without a thinking parameter", async () => {
+    const s = createDefaultSettings("en")
+    s.tiers.ai = "lmstudio"
+    await openPage("options", s)
+    await until(() => expect(document.querySelector("#providerPanel button")).not.toBeNull())
+    const box = Array.from(document.querySelectorAll<HTMLInputElement>('#providerPanel input[type="checkbox"]'))[0]
+    expect(box.disabled).toBe(true)
+    expect(document.querySelector("#providerPanel")!.textContent).toContain(ENGLISH.t("hintThinkingUnsupported"))
+  })
+})
+
+describe("dictionaries on the settings page", () => {
+  const INDEX = {
+    version: 1,
+    packs: [
+      {
+        src: "en",
+        tgt: "zh-Hans",
+        file: "dict-en-zh-Hans.tsv.gz",
+        bytes: 718971,
+        rawBytes: 1916711,
+        entries: 57640,
+        forms: 32827,
+        sha256: "f2".repeat(32),
+        source: "ECDICT",
+        license: "MIT",
+        attribution: "ECDICT by skywind3000 (https://github.com/skywind3000/ECDICT); MIT License",
+      },
+    ],
+  }
+  const rows = () => Array.from(document.querySelectorAll<HTMLLIElement>("#dictList li"))
+
+  it("lists the packs of the release with size, license and attribution", async () => {
+    vi.stubGlobal("indexedDB", new IDBFactory())
+    await openPage("options", createDefaultSettings("en"), { fetchUrl: async () => jsonResponse(INDEX) })
+    await until(() => expect(rows()).toHaveLength(1))
+    const text = rows()[0].textContent!
+    expect(text).toContain("English → ")
+    expect(text).toContain(ENGLISH.t("dictPackMeta", ["0.7", "57,640", "MIT"]))
+    expect(text).toContain("ECDICT by skywind3000")
+    expect(rows()[0].querySelector("button")!.textContent).toBe(ENGLISH.t("buttonDownload"))
+    expect(document.querySelector("#dictStatus")!.textContent).toBe("")
+  })
+
+  it("says why the list could not be loaded", async () => {
+    vi.stubGlobal("indexedDB", new IDBFactory())
+    await openPage("options", createDefaultSettings("en"), { fetchUrl: async () => new Response("Not Found", { status: 404 }) })
+    await until(() => expect(document.querySelector("#dictStatus")!.textContent).toContain("HTTP 404"))
+    expect(document.querySelector("#dictStatus")!.textContent!.startsWith(ENGLISH.t("dictIndexFailed", [""]).trim())).toBe(true)
+    expect(rows()).toHaveLength(0)
+  })
+
+  it("loads the list of another release tag at once, before the tag is saved", async () => {
+    vi.stubGlobal("indexedDB", new IDBFactory())
+    const urls: string[] = []
+    const { stored, offline } = await openPage("options", createDefaultSettings("en"), {
+      fetchUrl: async (url) => {
+        urls.push(url)
+        return jsonResponse(INDEX)
+      },
+    })
+    await until(() => expect(urls).toHaveLength(1))
+    const tag = document.querySelector<HTMLInputElement>("#dictReleaseTag")!
+    expect(tag.value).toBe("dicts-v1")
+    tag.value = "dicts-v2"
+    tag.dispatchEvent(new Event("change"))
+    // The settings are written 300 ms later; the request names the tag of the page, so the list does not show the old release.
+    expect(offline.requests.filter((r) => r.type === "offlineList").at(-1)).toEqual({ type: "offlineList", service: "dictionary", refresh: false, tag: "dicts-v2" })
+    expect(stored().dictionary.releaseTag).toBe("dicts-v1")
+    await until(() => expect(urls.at(-1)).toContain("/dicts-v2/dict-index.json"))
+    await until(() => expect(document.querySelectorAll("#dictList li")).toHaveLength(1))
+    await flushSave()
+    expect(stored().dictionary.releaseTag).toBe("dicts-v2")
+  })
+})
+
+describe("offline models on the settings page", () => {
+  const PAIRS = [
+    { src: "en", tgt: "zh-Hans", version: "3.0", architecture: "base", bytes: 36_175_872, rawBytes: 1, installed: true },
+    { src: "ja", tgt: "en", version: "3.0", architecture: "base", bytes: 30_000_000, rawBytes: 1, installed: false },
+    { src: "de", tgt: "en", version: "3.1", architecture: "base", bytes: 25_000_000, rawBytes: 1, installed: true, installedVersion: "3.0" },
+  ]
+  const rows = () => Array.from(document.querySelectorAll<HTMLLIElement>("#bergamotList li"))
+  const row = (start: string) => rows().find((li) => li.textContent!.startsWith(start))!
+  const rowButton = (li: HTMLLIElement, text: string) => Array.from(li.querySelectorAll("button")).find((b) => b.textContent === text)!
+
+  /** The Bergamot manager of the background script: an installation reaches half of its bytes and ends when cancelled; `requests` records what the page asks. */
+  function background() {
+    const requests: BackgroundRequest[] = []
+    const bergamot = bergamotStandIn(PAIRS, {
+      install: (_src, _tgt, onProgress, signal) =>
+        new Promise((_, reject) => {
+          onProgress?.(15_000_000, 30_000_000)
+          signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))
+        }),
+    })
+    return { requests, page: { bergamot, respond: (req: BackgroundRequest) => void requests.push(req) } }
+  }
+
+  it("lists the pairs with size, state and updates, the needed ones first", async () => {
+    const s = createDefaultSettings("en")
+    s.sourceLang = "ja"
+    s.targetLang = "zh-CN"
+    const bg = background()
+    await openPage("options", s, bg.page)
+    await until(() => expect(rows()).toHaveLength(3))
+    expect(document.querySelector("#bergamotNeeded")!.textContent).toContain("Japanese")
+    expect(rows()[0].textContent).toMatch(/^English → /)
+    expect(rows()[1].textContent!.startsWith("Japanese (日本語) → English")).toBe(true)
+    expect(row("English → ").textContent).toContain(ENGLISH.t("bergamotPairMeta", ["34.5", "3.0"]))
+    expect(row("English → ").textContent).toContain(ENGLISH.t("dictInstalled"))
+    expect(row("German").textContent).toContain(ENGLISH.t("bergamotUpdateAvailable", ["3.0", "3.1"]))
+    expect(rowButton(row("German"), ENGLISH.t("buttonUpdate"))).toBeDefined()
+    expect(rowButton(row("Japanese"), ENGLISH.t("buttonDownload"))).toBeDefined()
+  })
+
+  it("filters by language", async () => {
+    await openPage("options", createDefaultSettings("en"), background().page)
+    await until(() => expect(rows()).toHaveLength(3))
+    const filter = document.querySelector<HTMLInputElement>("#bergamotFilter")!
+    filter.value = "japan"
+    filter.dispatchEvent(new Event("input"))
+    expect(rows().map((li) => li.querySelector(".dict-name")!.textContent)).toEqual(["Japanese (日本語) → English"])
+    filter.value = "xyz"
+    filter.dispatchEvent(new Event("input"))
+    expect(document.querySelector("#bergamotStatus")!.textContent).toBe(ENGLISH.t("offlineNoMatch"))
+  })
+
+  it("downloads a pair with progress and can cancel", async () => {
+    const bg = background()
+    await openPage("options", createDefaultSettings("en"), bg.page)
+    await until(() => expect(rows()).toHaveLength(3))
+    rowButton(row("Japanese"), ENGLISH.t("buttonDownload")).click()
+    expect(bg.requests).toContainEqual({ type: "offlineInstall", service: "bergamot", src: "ja", tgt: "en" })
+    await until(() => expect(row("Japanese").textContent).toContain(ENGLISH.t("dictDownloading", ["50"])), 2000)
+    rowButton(row("Japanese"), ENGLISH.t("buttonCancel")).click()
+    expect(bg.requests).toContainEqual({ type: "offlineCancel", service: "bergamot", src: "ja", tgt: "en" })
+    await until(() => expect(rowButton(row("Japanese"), ENGLISH.t("buttonDownload"))).toBeDefined())
+    expect(row("Japanese").querySelector(".test-result")).toBeNull()
+  })
+
+  it("shows the progress of a download another page started, and reads the list again when it has ended", async () => {
+    const bg = background()
+    const page = await openPage("options", createDefaultSettings("en"), bg.page)
+    await until(() => expect(rows()).toHaveLength(3))
+    page.notify({ type: "offlineProgressChanged", progress: { bergamot: { "ja>en": { state: "running", done: 6_000_000, total: 30_000_000 } } } })
+    expect(row("Japanese").textContent).toContain(ENGLISH.t("dictDownloading", ["20"]))
+    expect(rowButton(row("Japanese"), ENGLISH.t("buttonCancel")).title).toBe(ENGLISH.t("tipCancelDownload"))
+    const lists = () => bg.requests.filter((r) => r.type === "offlineList" && r.service === "bergamot").length
+    const before = lists()
+    page.notify({ type: "offlineProgressChanged", progress: { bergamot: {} } })
+    page.notify({ type: "offlineDataChanged" })
+    await until(() => expect(lists()).toBe(before + 1))
+    expect(rowButton(row("Japanese"), ENGLISH.t("buttonDownload"))).toBeDefined()
+  })
+
+  it("asks before deleting a pair the current languages need", async () => {
+    const bg = background()
+    const s = createDefaultSettings("en")
+    s.targetLang = "zh-CN"
+    await openPage("options", s, bg.page)
+    await until(() => expect(rows()).toHaveLength(3))
+    rowButton(row("English → "), ENGLISH.t("buttonDelete")).click()
+    expect(row("English → ").textContent).toContain(ENGLISH.t("bergamotDeleteNeeded"))
+    expect(bg.requests.some((r) => r.type === "offlineRemove")).toBe(false)
+    rowButton(row("English → "), ENGLISH.t("buttonDeleteAnyway")).click()
+    await until(() => expect(bg.requests).toContainEqual({ type: "offlineRemove", service: "bergamot", src: "en", tgt: "zh-Hans" }))
+    // A pair nobody needs goes at once.
+    rowButton(row("German"), ENGLISH.t("buttonDelete")).click()
+    await until(() => expect(bg.requests).toContainEqual({ type: "offlineRemove", service: "bergamot", src: "de", tgt: "en" }))
+  })
+})
+
+describe("Microsoft Translator interface", () => {
+  const radio = (value: string) => document.querySelector<HTMLInputElement>(`#providerPanel input[name="microsoftMode"][value="${value}"]`)!
+  const azureFields = () => document.querySelector<HTMLElement>("#providerPanel .azure-fields")!
+  const change = (input: HTMLInputElement, value: string) => {
+    input.value = value
+    input.dispatchEvent(new Event("input"))
+  }
+
+  it("shows the key, region and endpoint fields only in key mode", async () => {
+    const { stored, sendMessage } = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#providerList li")).not.toBeNull())
+    pick("Microsoft Translator (free)")
+    expect(radio("free").checked).toBe(true)
+    expect(azureFields().hidden).toBe(true)
+    expect(document.querySelector("#providerPanel .hint")!.textContent).toBe(ENGLISH.t("hintFree"))
+
+    radio("key").checked = true
+    radio("key").dispatchEvent(new Event("change"))
+    expect(azureFields().hidden).toBe(false)
+    const [endpoint, key, region] = Array.from(azureFields().querySelectorAll<HTMLInputElement>("input"))
+    expect(endpoint.placeholder).toBe("https://api.cognitive.microsofttranslator.com/translate")
+    expect(key.type).toBe("password")
+    change(key, " azure-key ")
+    change(region, "westeurope")
+    await flushSave()
+    expect(stored().providers["microsoft-free"]).toMatchObject({ mode: "key", apiKey: "azure-key", region: "westeurope" })
+
+    // The connection test sends the unsaved configuration with the mode.
+    button(ENGLISH.t("buttonTest")).click()
+    await until(() =>
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "testProvider", providerId: "microsoft-free", config: expect.objectContaining({ mode: "key", apiKey: "azure-key", region: "westeurope" }) }),
+      ),
+    )
+
+    radio("free").checked = true
+    radio("free").dispatchEvent(new Event("change"))
+    expect(azureFields().hidden).toBe(true)
+    await flushSave()
+    expect(stored().providers["microsoft-free"].mode).toBeUndefined()
+  })
+
+  it("opens in key mode when the settings say so, with the saved values", async () => {
+    const s = createDefaultSettings("en")
+    s.providers["microsoft-free"] = { ...s.providers["microsoft-free"], mode: "key", apiKey: "k", region: "eastus" }
+    await openPage("options", s)
+    await until(() => expect(document.querySelector("#providerList li")).not.toBeNull())
+    pick("Microsoft Translator (free)")
+    expect(radio("key").checked).toBe(true)
+    expect(azureFields().hidden).toBe(false)
+    expect(Array.from(azureFields().querySelectorAll<HTMLInputElement>("input")).map((i) => i.value)).toEqual(["", "k", "eastus"])
+  })
+})
+
+describe("settings changed in another page", () => {
+  const ready = () => until(() => expect($<HTMLSelectElement>("targetLang").options.length).toBeGreaterThan(1))
+  const edit = (el: HTMLTextAreaElement, value: string, type: "change" | "input") => {
+    el.value = value
+    el.dispatchEvent(new Event(type))
+  }
+
+  it("settings page: shows a change made in the popup and does not overwrite it on save", async () => {
+    const page = await openPage("options", createDefaultSettings("en"))
+    await ready()
+    page.external((s) => {
+      s.autoTranslate = true
+      s.targetLang = "de"
+    })
+    expect($<HTMLInputElement>("autoTranslate").checked).toBe(true)
+    expect($<HTMLSelectElement>("targetLang").value).toBe("de")
+
+    set("mode", "translation-only")
+    await flushSave()
+    expect(page.stored().mode).toBe("translation-only")
+    expect(page.stored()).toMatchObject({ autoTranslate: true, targetLang: "de" })
+  })
+
+  it("settings page: a save made before the change event arrives keeps the change too", async () => {
+    const page = await openPage("options", createDefaultSettings("en"))
+    await ready()
+    page.external((s) => (s.autoTranslate = true), false)
+    set("mode", "translation-only")
+    await flushSave()
+    expect(page.stored().mode).toBe("translation-only")
+    expect(page.stored().autoTranslate).toBe(true)
+    expect($<HTMLInputElement>("autoTranslate").checked).toBe(true)
+  })
+
+  it("settings page: a field being edited wins over a change of the same field elsewhere", async () => {
+    const page = await openPage("options", createDefaultSettings("en"))
+    await ready()
+    const prompt = document.querySelector<HTMLTextAreaElement>("#prompt-bilingual")!
+    edit(prompt, "my prompt", "input")
+    page.external((s) => {
+      s.prompts.bilingual = "other prompt"
+      s.tiers.machine = "microsoft-free"
+    })
+    expect(prompt.value).toBe("my prompt")
+    expect($<HTMLSelectElement>("tier-machine").value).toBe("microsoft-free")
+    prompt.dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(page.stored().prompts.bilingual).toBe("my prompt")
+    expect(page.stored().tiers.machine).toBe("microsoft-free")
+  })
+
+  it("settings page: keeps the typed key when the popup switches the service", async () => {
+    const page = await openPage("options", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#providerList li")).not.toBeNull())
+    Array.from(document.querySelectorAll<HTMLButtonElement>("#providerList button")).find((b) => b.firstChild?.textContent === "OpenAI")!.click()
+    const key = document.querySelector<HTMLInputElement>('#providerPanel input[type="password"]')!
+    key.focus()
+    key.value = "sk-typing"
+    key.dispatchEvent(new Event("input"))
+    page.external((s) => (s.tiers.machine = "microsoft-free"))
+    // The panel is not redrawn under the cursor.
+    expect(document.querySelector('#providerPanel input[type="password"]')).toBe(key)
+    expect(key.value).toBe("sk-typing")
+    key.dispatchEvent(new Event("change"))
+    await flushSave()
+    expect(page.stored().providers.openai.apiKey).toBe("sk-typing")
+    expect(page.stored().tiers.machine).toBe("microsoft-free")
   })
 })

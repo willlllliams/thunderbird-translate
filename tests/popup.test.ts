@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-/** Popup: translation state of the message, the toggle and retranslate buttons, every switch, the links and the interface language. */
+/** Popup: translation state of the message, the toggle and retranslate buttons, the tier selectors, offline services without their data, every switch, the links, changes made on the settings page and the interface language. */
 import { readLocaleSources } from "../scripts/locales.mjs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ENGLISH } from "../src/shared/i18n"
-import { IDLE_TAB_STATE, type TabState } from "../src/shared/messages"
+import { IDLE_TAB_STATE, type OfflineStatus, type TabState } from "../src/shared/messages"
+import { ADD_SERVICE } from "../src/shared/page"
 import { createDefaultSettings } from "../src/shared/settings"
 import { REFRESH_AFTER_ACTION_MS, REFRESH_INTERVAL_MS } from "../src/popup/timing"
 import { openPage } from "./fixtures/pages"
@@ -16,6 +17,11 @@ afterEach(() => vi.useRealTimers())
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const tabState = (over: Partial<TabState>): TabState => ({ ...IDLE_TAB_STATE, connected: true, ...over })
+const optionTexts = (select: HTMLSelectElement) => Array.from(select.options).map((o) => o.value)
+const choose = (el: HTMLSelectElement, value: string) => {
+  el.value = value
+  el.dispatchEvent(new Event("change"))
+}
 /** How often the popup asked for the state of the tab. */
 const asked = (page: { sendMessage: { mock: { calls: [{ type: string }][] } } }) => page.sendMessage.mock.calls.filter(([req]) => req.type === "getTabState").length
 
@@ -205,6 +211,158 @@ describe("controls", () => {
     await popup(tabState({}))
     expect(document.querySelector("footer .hint")!.textContent).toBe(ENGLISH.t("popupShortcuts"))
   })
+
+  it("offers the added services of each tier, with Not used, and as last entry the services of the tier on the settings page", async () => {
+    const s = createDefaultSettings("en")
+    s.providers.openai.enabled = true
+    s.providers.openai.apiKey = "sk"
+    const { created, close, stored } = await openPage("popup", s)
+    await until(() => expect(optionTexts($<HTMLSelectElement>("tier-machine"))).toEqual(["", "google-free", "microsoft-free", ADD_SERVICE]))
+    expect(optionTexts($<HTMLSelectElement>("tier-ai"))).toEqual(["", "openai", ADD_SERVICE])
+    expect(optionTexts($<HTMLSelectElement>("tier-dictionary"))).toEqual(["", ADD_SERVICE])
+    expect($<HTMLSelectElement>("tier-ai").options[0].textContent).toBe(ENGLISH.t("tierNotUsed"))
+    expect($<HTMLSelectElement>("tier-ai").options[2].textContent).toBe(ENGLISH.t("tierAddService"))
+    expect(document.querySelector("#tierLabel-machine")!.textContent).toBe(ENGLISH.t("tierLabel", ["2", ENGLISH.t("tierMachine")]))
+    expect(document.querySelector<HTMLElement>("#preciseRow")!.hidden).toBe(true)
+    expect(document.querySelector("#addProvider")).toBeNull()
+    choose($<HTMLSelectElement>("tier-ai"), ADD_SERVICE)
+    expect(created).toEqual(["moz-extension://test/options.html?tier=ai#providers"])
+    expect(close).toHaveBeenCalled()
+    // The selector shows the service of the tier again, and nothing was saved.
+    expect($<HTMLSelectElement>("tier-ai").value).toBe("")
+    expect(stored().tiers.ai).toBeNull()
+  })
+
+  it("sets a tier, and refuses to leave every tier empty", async () => {
+    const s = createDefaultSettings("en")
+    s.providers.openai = { enabled: true, apiKey: "sk", baseURL: "", model: "" }
+    const { stored } = await openPage("popup", s)
+    await until(() => expect(optionTexts($<HTMLSelectElement>("tier-ai"))).toContain("openai"))
+    choose($<HTMLSelectElement>("tier-ai"), "openai")
+    await until(() => expect(stored().tiers.ai).toBe("openai"))
+    choose($<HTMLSelectElement>("tier-machine"), "")
+    await until(() => expect(stored().tiers).toEqual({ dictionary: null, machine: null, ai: "openai" }))
+
+    choose($<HTMLSelectElement>("tier-ai"), "")
+    expect($<HTMLSelectElement>("tier-ai").value).toBe("openai")
+    expect(document.querySelector<HTMLElement>("#tiersEmpty")!.hidden).toBe(false)
+    // The popup writes a choice at once; the refused one is never written.
+    await nextTask()
+    expect(stored().tiers.ai).toBe("openai")
+  })
+
+  it("links to the setup guide", async () => {
+    const { created } = await openPage("popup", createDefaultSettings("en"))
+    await until(() => expect(document.querySelector("#openWelcome")!.textContent).toBe(ENGLISH.t("openWelcome")))
+    document.querySelector<HTMLAnchorElement>("#openWelcome")!.click()
+    expect(created).toEqual(["moz-extension://test/welcome.html"])
+  })
+
+  it("shows the precise switch with an AI tier", async () => {
+    const s = createDefaultSettings("en")
+    s.tiers.ai = "deepseek"
+    const { stored } = await openPage("popup", s)
+    await until(() => expect(document.querySelector<HTMLElement>("#preciseRow")!.hidden).toBe(false))
+    const precise = document.querySelector<HTMLInputElement>("#preciseEnabled")!
+    precise.checked = true
+    precise.dispatchEvent(new Event("change"))
+    await until(() => expect(stored().precise.enabled).toBe(true))
+  })
+
+  it("chooses the source language and warns when it equals the target language", async () => {
+    const { stored } = await openPage("popup", createDefaultSettings("en"))
+    await until(() => expect($<HTMLSelectElement>("sourceLang").options.length).toBeGreaterThan(1))
+    expect($<HTMLSelectElement>("sourceLang").options[0]).toMatchObject({ value: "auto", textContent: ENGLISH.t("sourceLangAuto") })
+    expect($<HTMLSelectElement>("sourceLang").value).toBe("auto")
+    choose($<HTMLSelectElement>("sourceLang"), "de")
+    await until(() => expect(stored().sourceLang).toBe("de"))
+    expect(document.querySelector<HTMLElement>("#sameLanguage")!.hidden).toBe(true)
+    choose($<HTMLSelectElement>("sourceLang"), "en")
+    await until(() => expect(document.querySelector<HTMLElement>("#sameLanguage")!.hidden).toBe(false))
+  })
+})
+
+describe("offline services without their data", () => {
+  const offlineSettings = () => {
+    const s = createDefaultSettings("en")
+    s.targetLang = "zh-CN"
+    s.tiers = { dictionary: "dictionary", machine: "bergamot", ai: null }
+    return s
+  }
+  const ZH = "English → Simplified Chinese (简体中文)"
+
+  it("marks the selected offline service in its selector, in words and in red, and follows installations elsewhere", async () => {
+    const s = offlineSettings()
+    let status: OfflineStatus = { dictionary: { missing: ["en>zh-Hans"], unsupported: false }, bergamot: { missing: [], unsupported: false } }
+    const page = await openPage("popup", s, { respond: (req) => (req.type === "offlineStatus" ? status : undefined) })
+    await until(() => expect($<HTMLSelectElement>("tier-dictionary").classList.contains("missing")).toBe(true))
+    expect(page.sendMessage).toHaveBeenCalledWith({ type: "offlineStatus", sourceLang: "auto", targetLang: "zh-CN", tiers: s.tiers })
+    const option = $<HTMLSelectElement>("tier-dictionary").selectedOptions[0]
+    expect(option.textContent).toBe(ENGLISH.t("tierModelMissing", [ENGLISH.t("tierDictionary")]))
+    expect(option.className).toBe("missing")
+    expect($<HTMLSelectElement>("tier-machine").classList.contains("missing")).toBe(false)
+    const hint = document.querySelector<HTMLElement>("#offlineMissing")!
+    expect(hint.hidden).toBe(false)
+    expect(hint.querySelector(".missing")!.textContent).toBe(ENGLISH.t("offlineMissing", [ENGLISH.t("tierDictionary"), ZH]))
+
+    status = { dictionary: { missing: [], unsupported: false }, bergamot: { missing: ["en>zh-Hans"], unsupported: false } }
+    page.notify({ type: "offlineDataChanged" })
+    page.notify({ type: "something else" })
+    await until(() => expect($<HTMLSelectElement>("tier-machine").classList.contains("missing")).toBe(true))
+    expect($<HTMLSelectElement>("tier-machine").selectedOptions[0].textContent).toBe(ENGLISH.t("tierModelMissing", ["Bergamot"]))
+    expect($<HTMLSelectElement>("tier-dictionary").classList.contains("missing")).toBe(false)
+    expect($<HTMLSelectElement>("tier-dictionary").selectedOptions[0].textContent).toBe(ENGLISH.t("providerDictionary"))
+  })
+
+  it("links to the downloads of the settings page, filtered to what is missing", async () => {
+    const status: OfflineStatus = { dictionary: { missing: [], unsupported: false, anyInto: "en" }, bergamot: { missing: ["ja>en", "en>de"], unsupported: false } }
+    const { created, close } = await openPage("popup", offlineSettings(), { respond: (req) => (req.type === "offlineStatus" ? status : undefined) })
+    const link = () => document.querySelector<HTMLAnchorElement>("#offlineMissing a")
+    await until(() => expect(link()).not.toBeNull())
+    expect(document.querySelector("#offlineMissing")!.textContent).toContain(ENGLISH.t("offlineMissingAnyInto", [ENGLISH.t("tierDictionary"), "English"]))
+    expect(link()!.textContent).toBe(ENGLISH.t("offlineDownload"))
+    link()!.click()
+    expect(created).toEqual(["moz-extension://test/options.html?dict=%3Een&bergamot=ja%3Een%2Cen%3Ede#dictionaries"])
+    expect(close).toHaveBeenCalled()
+  })
+
+  it("says when the service does not support the languages, without red and without a link, and asks nothing without an offline service", async () => {
+    const status: OfflineStatus = { bergamot: { missing: [], unsupported: true } }
+    await openPage("popup", offlineSettings(), { respond: (req) => (req.type === "offlineStatus" ? status : undefined) })
+    await until(() => expect(document.querySelector<HTMLElement>("#offlineMissing")!.hidden).toBe(false))
+    expect(document.querySelector("#offlineMissing")!.textContent).toBe(ENGLISH.t("offlineUnsupported", ["Bergamot"]))
+    expect(document.querySelector("#offlineMissing")!.classList.contains("missing")).toBe(false)
+    expect($<HTMLSelectElement>("tier-machine").classList.contains("missing")).toBe(false)
+
+    const page = await openPage("popup", createDefaultSettings("en"), { respond: () => ({ dictionary: { missing: ["x>y"], unsupported: false } }) })
+    await until(() => expect(optionTexts($<HTMLSelectElement>("tier-machine"))).toContain("google-free"))
+    expect(page.sendMessage.mock.calls.some(([req]) => req.type === "offlineStatus")).toBe(false)
+    expect(document.querySelector<HTMLElement>("#offlineMissing")!.hidden).toBe(true)
+  })
+
+  it("marks in red only what a service lacks, not that another one does not support the languages", async () => {
+    const status: OfflineStatus = { dictionary: { missing: [], unsupported: true }, bergamot: { missing: ["en>zh-Hans"], unsupported: false } }
+    await openPage("popup", offlineSettings(), { respond: (req) => (req.type === "offlineStatus" ? status : undefined) })
+    const hint = document.querySelector<HTMLElement>("#offlineMissing")!
+    await until(() => expect(hint.hidden).toBe(false))
+    const statements = Array.from(hint.querySelectorAll("span"), (el) => [el.textContent, el.classList.contains("missing")])
+    expect(statements).toEqual([
+      [ENGLISH.t("offlineUnsupported", [ENGLISH.t("tierDictionary")]), false],
+      [ENGLISH.t("offlineMissing", ["Bergamot", ZH]), true],
+    ])
+    expect(hint.classList.contains("missing")).toBe(false)
+    expect(hint.textContent).toBe(`${statements[0][0]} ${statements[1][0]} ${ENGLISH.t("offlineDownload")}`)
+  })
+
+  it("asks again when the languages or the tiers change", async () => {
+    const page = await openPage("popup", offlineSettings(), { respond: () => undefined })
+    await until(() => expect(page.sendMessage.mock.calls.filter(([req]) => req.type === "offlineStatus")).toHaveLength(1))
+    page.external((s) => (s.targetLang = "ja"))
+    await until(() => expect(page.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: "offlineStatus", targetLang: "ja" })))
+    page.external((s) => (s.autoTranslate = true))
+    await nextTask()
+    expect(page.sendMessage.mock.calls.filter(([req]) => req.type === "offlineStatus")).toHaveLength(2)
+  })
 })
 
 describe("interface language", () => {
@@ -253,5 +411,25 @@ describe("summary and to-dos", () => {
     settings.tiers.ai = "openai"
     await popup(IDLE_TAB_STATE, settings)
     expect($<HTMLButtonElement>("summarize").disabled).toBe(true)
+  })
+})
+
+describe("settings changed in another page", () => {
+  it("popup: shows a change made on the settings page and keeps other settings when it saves", async () => {
+    const page = await openPage("popup", createDefaultSettings("en"))
+    await until(() => expect($<HTMLSelectElement>("targetLang").options.length).toBeGreaterThan(1))
+    page.external((s) => {
+      s.autoTranslate = true
+      s.mode = "translation-only"
+      s.providers.openai = { enabled: false, apiKey: "sk-set-elsewhere", baseURL: "", model: "" }
+    })
+    expect($<HTMLInputElement>("autoTranslate").checked).toBe(true)
+    expect(document.querySelector<HTMLInputElement>('input[name="mode"][value="translation-only"]')!.checked).toBe(true)
+
+    page.external((s) => (s.providers.openai.apiKey = "sk-newer"), false)
+    $<HTMLSelectElement>("targetLang").value = "fr"
+    $<HTMLSelectElement>("targetLang").dispatchEvent(new Event("change"))
+    await until(() => expect(page.stored().targetLang).toBe("fr"))
+    expect(page.stored().providers.openai.apiKey).toBe("sk-newer")
   })
 })

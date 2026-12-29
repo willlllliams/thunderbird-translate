@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-/** Paragraph detection on quotes, tables, lists, code and plain text, and exact restoration after rendering. */
+/** Paragraph detection on quotes, tables, lists, code and plain text, exact restoration after rendering, and the styles of the message. */
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { collectParagraphs, extractText, restoreLeftovers } from "../src/content/paragraphs"
 import { Renderer } from "../src/content/render"
@@ -215,5 +217,22 @@ two</pre>`
     const [unit] = collectParagraphs(document.body).units
     new Renderer(document).clear(unit)
     expect(document.body.innerHTML).toBe(original)
+  })
+})
+
+describe("the styles of the message", () => {
+  it("use logical sides, so lines and gaps stand at the start of a right-to-left translation", () => {
+    const css = readFileSync(join(__dirname, "..", "static", "content.css"), "utf8")
+    const rules = Array.from(css.matchAll(/([^{}]+)\{([^}]*)\}/g), ([, selector, body]) => [selector.trim(), body] as const)
+    const physical = rules.flatMap(([selector, body]) => (body.match(/^\s*[\w-]*-(?:left|right)[\w-]*\s*:/gm) ?? []).map((property) => `${selector.split("\n").at(-1)} ${property.trim()}`))
+    // The spinner turns a circle with one transparent side.
+    expect(physical).toEqual([".tt-loading border-right-color:"])
+  })
+})
+
+describe("the hidden originals of translation only", () => {
+  it("stay hidden whatever the styles of the message say about spans", () => {
+    const css = readFileSync(join(__dirname, "..", "static", "content.css"), "utf8")
+    expect(css).toMatch(/\.tt-original\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/)
   })
 })
