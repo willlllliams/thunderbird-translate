@@ -141,7 +141,7 @@ describe("secrets in error texts", () => {
     expect(redactUrl(url)).toBe(expected)
   })
 
-  it("PV7: leaves a path with a stray percent sign as it is, and still hides a token after it", () => {
+  it("leaves a path with a stray percent sign as it is, and still hides a token after it", () => {
     expect(redactUrl("https://host.example/100%/v1")).toBe("https://host.example/100%/v1")
     expect(redactUrl("https://host.example/100%zz/abcdefghij1234567890KLMN/v1")).toBe("https://host.example/100%zz/***/v1")
   })
@@ -418,7 +418,7 @@ describe("describeError: remaining shapes", () => {
   })
 })
 
-describe("G1: a free route that cannot be reached", () => {
+describe("a free route that cannot be reached", () => {
   it("names the services that work without it after a network failure or a timeout, Google with mainland China", () => {
     const network = new NetworkError("https://translate.googleapis.com/translate_a/t", new TypeError("NetworkError when attempting to fetch resource."))
     expect(describeError(network, ENGLISH, { service: "Google", kind: "google" })).toContain(ENGLISH.t("hintUnreachableGoogle"))

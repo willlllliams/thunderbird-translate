@@ -41,7 +41,7 @@ describe("pairNeeds", () => {
     expect(pairNeeds(service, source, target, offered, installed)).toEqual(expected)
   })
 
-  it("M2: with an unknown catalog nothing counts as missing, so nothing is offered for download or marked in red", () => {
+  it("with an unknown catalog nothing counts as missing, so nothing is offered for download or marked in red", () => {
     expect(pairNeeds("dictionary", "ja", "zh-CN", null, set("ja>en"))).toEqual({ required: ["ja>en", "en>zh-Hans"], missing: [], unsupported: false })
     for (const [source, target] of [["ja", "zh-CN"], ["auto", "de"], ["auto", "en"]]) {
       const state = offlineState("bergamot", source, target, null, set())
@@ -104,7 +104,7 @@ describe("recommended languages", () => {
     ])
   })
 
-  it("L2: recommends a direct pack between two other languages only between a recommended language and the target", () => {
+  it("recommends a direct pack between two other languages only between a recommended language and the target", () => {
     const recommended = recommendedLanguages({ target: ["zh-CN"], source: ["ja"], system: ["ko"] })
     expect(itemSources("dictionary", "ja>zh-Hans", recommended)).toEqual(["target", "source"])
     expect(itemSources("dictionary", "zh-Hans>ko", recommended)).toEqual(["target", "system"])

@@ -37,7 +37,7 @@ describe("PersistentCache", () => {
   const open = (max = 10, idb = new IDBFactory(), storage = memoryStorage()) => ({ cache: new PersistentCache(storage, max, 10, idbCacheStore(() => idb)), idb, storage })
   const reopen = (idb: IDBFactory, max = 10) => new PersistentCache(memoryStorage(), max, 10, idbCacheStore(() => idb))
 
-  it("F1: writes one record per entry into IndexedDB, nothing into storage.local, and a burst in one transaction", async () => {
+  it("writes one record per entry into IndexedDB, nothing into storage.local, and a burst in one transaction", async () => {
     const { cache, idb, storage } = open(2000)
     const set = vi.spyOn(storage, "set")
     for (let i = 0; i < 1000; i++) await cache.set(`k${i}`, `v${i}`)
@@ -47,7 +47,7 @@ describe("PersistentCache", () => {
     expect([await later.get("k0"), await later.get("k999"), await later.get("nope")]).toEqual(["v0", "v999", undefined])
   })
 
-  it("F1: moves the cache of storage.local into the database once, keeping what was written meanwhile, and drops malformed entries", async () => {
+  it("moves the cache of storage.local into the database once, keeping what was written meanwhile, and drops malformed entries", async () => {
     const storage = memoryStorage()
     storage.data.set(CACHE_STORAGE_KEY, [["old", "1"], ["k", 2], "junk", ["mid", "2"], ["new", "3"]])
     const remove = vi.spyOn(storage, "remove")
@@ -76,7 +76,7 @@ describe("PersistentCache", () => {
     expect(odd.data.has(CACHE_STORAGE_KEY)).toBe(false)
   })
 
-  it("BG1: moves the old cache although the database holds some of its keys already, and removes it from storage.local", async () => {
+  it("moves the old cache although the database holds some of its keys already, and removes it from storage.local", async () => {
     const idb = new IDBFactory()
     const first = open(10, idb).cache
     await first.set("known", "newer")
@@ -88,7 +88,7 @@ describe("PersistentCache", () => {
     expect(storage.data.has(CACHE_STORAGE_KEY)).toBe(false)
   })
 
-  it("RG3: reads storage.local once, not with every use, while the database cannot take the old cache", async () => {
+  it("reads storage.local once, not with every use, while the database cannot take the old cache", async () => {
     useFakeTimers(new Date())
     const storage = memoryStorage()
     storage.data.set(CACHE_STORAGE_KEY, [["a", "1"]])
@@ -111,7 +111,7 @@ describe("PersistentCache", () => {
     vi.useRealTimers()
   })
 
-  it("RG8: adopting the same settings again touches no database; a lower maximum trims with the next write", async () => {
+  it("adopting the same settings again touches no database; a lower maximum trims with the next write", async () => {
     useFakeTimers()
     const store = memoryCacheStore()
     const write = vi.spyOn(store, "write")
@@ -128,7 +128,7 @@ describe("PersistentCache", () => {
     vi.useRealTimers()
   })
 
-  it("F1: drops the entries used least recently beyond the maximum", async () => {
+  it("drops the entries used least recently beyond the maximum", async () => {
     const { cache, idb } = open(10)
     for (let i = 0; i < 15; i++) await cache.set(`k${i}`, "v")
     // Used again: newer than the ones written after it.

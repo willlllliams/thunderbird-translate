@@ -77,7 +77,7 @@ describe("requests from pages", () => {
     expect(deps.localeMessages).toHaveBeenCalledWith("de")
   })
 
-  it("L3: tells the content scripts that dictionary packs or offline models changed, so they forget their results", async () => {
+  it("tells the content scripts that dictionary packs or offline models changed, so they forget their results", async () => {
     const { send, pushed, browser } = router()
     const changes = () => pushed.filter(([to, m]) => to === "all" && m.type === "offlineDataChanged").length
     expect(await send({ type: "offlineInstall", service: "bergamot", src: "en", tgt: "de" })).toEqual({ ok: true })
@@ -123,7 +123,7 @@ describe("requests from pages", () => {
     expect(stored().offlineMutedPairs).toEqual(["dictionary:ja>zh-Hans"])
   })
 
-  it("S1: hands the answer of the popup to a consent panel to the tabs; a content script cannot answer", async () => {
+  it("hands the answer of the popup to a consent panel to the tabs; a content script cannot answer", async () => {
     const { handlers, deps, send } = router()
     expect(await send({ type: "answerConsent", tabId: 4, kind: "image", id: 6, allowed: true })).toBeUndefined()
     expect(deps.tabs.answerConsent).toHaveBeenLastCalledWith(4, "image", 6, true)

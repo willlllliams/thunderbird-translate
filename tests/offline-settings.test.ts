@@ -172,7 +172,7 @@ describe("dictionary list", () => {
     expect((await d.store.list()).map((p) => p.id)).toEqual(["en>de"])
   })
 
-  it("L1: cancels a running download from its row", async () => {
+  it("cancels a running download from its row", async () => {
     const stream = new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(gz(EN_DE).slice(0, 10)) })
     const d = dictionaries([], { fetchUrl: async (url) => (url.endsWith("dict-index.json") ? jsonResponse({ version: 1, packs: [packEntry(EN_DE)] }) : new Response(stream)) })
     await d.section.load()
@@ -299,7 +299,7 @@ describe("dictionary list", () => {
     d.commonButton().focus()
     d.commonButton().click()
     const confirm = d.common.querySelector(".common-confirm")!
-    // UI9: the button clicked is replaced; the focus goes to "Confirm", and back to the first button on "Cancel".
+    // The button clicked is replaced; the focus goes to "Confirm", and back to the first button on "Cancel".
     expect(document.activeElement).toBe(button(confirm, ENGLISH.t("buttonConfirmDownload")))
     const total = ([EN_DE, FR_EN, EN_JA].map((t) => packEntry(t).bytes).reduce((a, b) => a + b) / 1048576).toFixed(1)
     expect(confirm.querySelector("p")!.textContent).toBe(ENGLISH.t("commonConfirm", [3, total]))
@@ -330,7 +330,7 @@ describe("dictionary list", () => {
     return { fetchUrl, waiting, files }
   }
 
-  it("M3: downloads the common languages two at a time in the background script, reads the list after each one and tells the content scripts once", async () => {
+  it("downloads the common languages two at a time in the background script, reads the list after each one and tells the content scripts once", async () => {
     const release = heldRelease([EN_DE, DE_EN, FR_EN, EN_JA])
     const d = dictionaries([], { fetchUrl: release.fetchUrl })
     await d.section.load()
@@ -350,7 +350,7 @@ describe("dictionary list", () => {
     expect([d.bg.contentScripts.mock.calls.length, d.bg.dataNotices()]).toEqual([1, 4])
   })
 
-  it("M1: shows a queued pack as waiting with Cancel, downloads it once and leaves it out of a second download", async () => {
+  it("shows a queued pack as waiting with Cancel, downloads it once and leaves it out of a second download", async () => {
     const release = heldRelease([EN_DE, DE_EN, FR_EN, EN_JA])
     const d = dictionaries([], { fetchUrl: release.fetchUrl })
     await d.section.load()
@@ -359,7 +359,7 @@ describe("dictionary list", () => {
     await until(() => expect(release.waiting).toHaveLength(2))
     expect(release.files).toEqual(["dict-en-de.tsv.gz", "dict-de-en.tsv.gz"])
     const [japanese, french] = [d.row("English → Japanese"), d.row("French")]
-    // Before the fix the queued row offered "Download", and clicking it requested the pack a second time.
+    // A queued row offers no "Download": a click on it would request the pack a second time.
     button(japanese, ENGLISH.t("buttonDownload"))?.click()
     expect(japanese.textContent).toContain(ENGLISH.t("dictQueued"))
     expect(button(japanese, ENGLISH.t("buttonDownload"))).toBeUndefined()
@@ -377,7 +377,7 @@ describe("dictionary list", () => {
     expect((await d.store.list()).map((p) => p.id).sort()).toEqual(["de>en", "en>de", "en>ja"])
   })
 
-  it("M1: on the welcome page disables the check box of a queued pack", async () => {
+  it("on the welcome page disables the check box of a queued pack", async () => {
     const release = heldRelease([EN_DE, FR_EN, EN_JA])
     const d = dictionaries([], { fetchUrl: release.fetchUrl, languages: { source: "auto", target: "de" }, recommended: [{ tag: "de", sources: ["target"] }, { tag: "fr", sources: ["system"] }, { tag: "ja", sources: ["system"] }], pick: true })
     await d.section.load()
@@ -420,7 +420,7 @@ describe("dictionary list", () => {
     expect(button(d.row("French"), ENGLISH.t("buttonDownload"))).toBeDefined()
   })
 
-  it("L2: with automatic detection ticks a direct pack only between a recommended language and the target", async () => {
+  it("with automatic detection ticks a direct pack only between a recommended language and the target", async () => {
     const FR_DE = tsv("fr", "de", { bonjour: "hallo" })
     const FR_JA = tsv("fr", "ja", { bonjour: "こんにちは" })
     const recommended: SourcedLanguage[] = [
@@ -517,7 +517,7 @@ describe("offline model list", () => {
     expect(m.rows()[0]!.textContent).toContain(ENGLISH.t("dictQueued"))
     m.section.receive({ type: "offlineProgressChanged", progress: { bergamot: { "de>en": { state: "running", done: 3, total: 4 } } } })
     expect(m.rows()[0]!.textContent).toContain(ENGLISH.t("dictDownloading", [75]))
-    // R55: a notice of progress only changes the text; the focused Cancel stays the same element.
+    // A notice of progress only changes the text; the focused Cancel stays the same element.
     const cancel = button(m.rows()[0]!, ENGLISH.t("buttonCancel"))!
     cancel.focus()
     for (const done of [5, 6, 7]) m.section.receive({ type: "offlineProgressChanged", progress: { bergamot: { "de>en": { state: "running", done, total: 8 } } } })
@@ -724,7 +724,7 @@ describe("offline model list", () => {
     return { ...m, bg, waiting, installed, finish }
   }
 
-  it("M3: downloads the common languages two at a time in the background script and reads the list after each one", async () => {
+  it("downloads the common languages two at a time in the background script and reads the list after each one", async () => {
     const m = heldModels(["en>de", "de>en", "en>fr", "fr>en"])
     await m.section.load()
     m.commonButton().click()
@@ -742,7 +742,7 @@ describe("offline model list", () => {
     expect([m.bg.contentScripts.mock.calls.length, m.bg.dataNotices()]).toEqual([1, 4])
   })
 
-  it("M1: shows a queued pair as waiting with Cancel, never installs it, and installs the others once", async () => {
+  it("shows a queued pair as waiting with Cancel, never installs it, and installs the others once", async () => {
     const m = heldModels(["en>de", "de>en", "en>fr", "fr>en"])
     await m.section.load()
     m.commonButton().click()

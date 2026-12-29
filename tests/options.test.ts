@@ -79,7 +79,7 @@ describe("general settings", () => {
     await until(() => expect(document.documentElement.lang).toBe("fr"))
     expect(document.querySelector("h1")!.textContent).toBe(fr.optionsTitle)
     expect($("tierLabel-machine").textContent).toContain(fr.tierMachine)
-    // RG1: the sample sentences of the style preview follow.
+    // The sample sentences of the style preview follow.
     await until(() => expect($("preview").querySelector("p")!.firstChild!.textContent).toBe(fr.stylePreviewOriginal))
     expect($("preview").querySelector(".tt-translation")!.textContent).toBe(fr.stylePreviewTranslation)
     await flushSave()
@@ -122,7 +122,7 @@ describe("general settings", () => {
     try {
       await options()
       expect(scrolled).toEqual(["providers"])
-      // Opened again at another place while it is open (A21): the new hash goes there without a reload; an empty one stays.
+      // Opened again at another place while it is open: the new hash goes there without a reload; an empty one stays.
       history.replaceState(null, "", "#imageRemote")
       window.dispatchEvent(new Event("hashchange"))
       history.replaceState(null, "", "#")
@@ -272,7 +272,7 @@ describe("service panel", () => {
   const input = (type: string, n = 0) => inputs().filter((i) => i.type === type)[n]
   const button = (text: string) => Array.from(panel().querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === text)!
 
-  it("U2: lists every service as a button the keyboard reaches; the focus stays on the chosen one", async () => {
+  it("lists every service as a button the keyboard reaches; the focus stays on the chosen one", async () => {
     await options()
     const items = Array.from(document.querySelectorAll("#providerList li:not(.group)"))
     expect(items.length).toBeGreaterThan(10)
@@ -299,7 +299,7 @@ describe("service panel", () => {
     expect(panel().textContent).toContain(ENGLISH.t(hint))
   })
 
-  it("F2: stores a prompt, a model and a key once they are committed, and what is typed when the page goes", async () => {
+  it("stores a prompt, a model and a key once they are committed, and what is typed when the page goes", async () => {
     const page = await options((s) => (s.providers.openai.enabled = true))
     const box = $<HTMLTextAreaElement>("prompt-bilingual")
     for (const text of ["T", "Tr", "Translate into {{to}}."]) {
@@ -318,7 +318,7 @@ describe("service panel", () => {
     model.dispatchEvent(new Event("input"))
     await flushSave()
     expect(page.browser.local.set).toHaveBeenCalledTimes(1)
-    // UI3: written at once, without a read of storage first, which an answer might not outlive.
+    // Written at once, without a read of storage first, which an answer might not outlive.
     const reads = page.browser.local.get.mock.calls.length
     dispatchEvent(new Event("pagehide"))
     expect(page.browser.local.set).toHaveBeenCalledTimes(2)
@@ -414,7 +414,7 @@ describe("service panel", () => {
     expect(input("number").value).toBe("")
   })
 
-  it("UI5: keeps the keyboard focus in the panel of a service after Add and Use this service", async () => {
+  it("keeps the keyboard focus in the panel of a service after Add and Use this service", async () => {
     await options()
     pick("DeepL API")
     button(ENGLISH.t("buttonAddProvider")).focus()
@@ -457,7 +457,7 @@ describe("service panel", () => {
       await until(() => expect(line().hidden).toBe(true))
     })
 
-    it("P5: on a new install asks for the default host of a key service, also of one without an endpoint field", async () => {
+    it("on a new install asks for the default host of a key service, also of one without an endpoint field", async () => {
       const page = await options((s) => ((s.providers.openai.enabled = true), (s.providers.baidu = { enabled: true, apiKey: "k", appId: "a", baseURL: "", model: "" }), (s.providers.youdao = { enabled: true, apiKey: "k", appId: "a", baseURL: "", model: "" }), (s.providers.caiyun = { enabled: true, apiKey: "k", baseURL: "", model: "" })), { permissions: { granted: [] } })
       pick("OpenAI")
       await until(() => expect(line().hidden).toBe(false))
@@ -697,7 +697,7 @@ describe("summary and to-dos", () => {
     expect($("summaryNone").hidden).toBe(true)
     expect($<HTMLInputElement>("summaryModel").placeholder).toBe("claude-haiku-5-5")
     set("summaryModel", " claude-sonnet-5-5 ", "input")
-    // U6: a fraction is rounded, a value below the range clamped.
+    // A fraction is rounded, a value below the range clamped.
     set("summaryMaxTokens", "850.5")
     expect($<HTMLInputElement>("summaryMaxTokens").value).toBe("851")
     set("summaryMaxTokens", "50")
@@ -744,7 +744,7 @@ describe("summary and to-dos", () => {
   })
 })
 
-describe("G1: the connection check of the free routes", () => {
+describe("the connection check of the free routes", () => {
   const reach = () => document.querySelector<HTMLElement>("#providerPanel .reach")
   const tests = (page: Awaited<ReturnType<typeof options>>) => page.sendMessage.mock.calls.filter(([req]) => (req as BackgroundRequest).type === "testProvider")
 

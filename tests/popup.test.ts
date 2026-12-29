@@ -50,7 +50,7 @@ describe("translation state", () => {
     expect($("lastError").hidden).toBe(true)
   })
 
-  it("S1: shows the questions of the consent panels of the message, answers them, and takes the focus on them, not on a button", async () => {
+  it("shows the questions of the consent panels of the message, answers them, and takes the focus on them, not on a button", async () => {
     const text = { kind: "text" as const, needs: [{ id: "google-free", host: "translate.googleapis.com" }], uses: ["paragraphs" as const, "summary" as const], id: 11 }
     const image = { id: 12, kind: "image" as const, need: { id: "openai", host: "api.openai.com" }, count: 3, each: false, glossary: true, maxLongEdge: 1568, format: "JPEG" }
     let questions = [text, image]

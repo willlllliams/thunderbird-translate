@@ -36,7 +36,7 @@ describe("settings of the background script", () => {
     expect(settings.current().tiers.ai).toBe("deepseek")
   })
 
-  it("B13: counts a change of a key or an app ID, which leaves the signatures alone, and no other change", async () => {
+  it("counts a change of a key or an app ID, which leaves the signatures alone, and no other change", async () => {
     const { settings } = state(createDefaultSettings())
     await settings.ready()
     const start = settings.credentials()
@@ -61,7 +61,7 @@ describe("settings of the background script", () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it("L10: stores current settings again when reading them migrated a copy of a built-in prompt", async () => {
+  it("stores current settings again when reading them migrated a copy of a built-in prompt", async () => {
     const s = createDefaultSettings()
     s.prompts.bilingual = `  ${DEFAULT_PROMPTS.bilingual}
 `

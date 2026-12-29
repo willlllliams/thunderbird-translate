@@ -145,7 +145,7 @@ describe("the hosts of the public internet", () => {
 })
 
 describe("the privacy policy", () => {
-  it("I8: names every fixed host of the machine translators and the offline data, in English and in Chinese", () => {
+  it("names every fixed host of the machine translators and the offline data, in English and in Chinese", () => {
     // The endpoints of the AI presets are covered by "the endpoint of that service shown in the settings".
     const ai = new Set(PROVIDER_PRESETS.filter((p) => p.kind === "llm").map((p) => originPattern(p.defaultBaseURL)))
     const hosts = [...FIXED_HOSTS, ...KEYED_HOSTS].filter((pattern) => !ai.has(pattern)).map(patternHost)

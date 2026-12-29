@@ -204,7 +204,7 @@ describe("welcome page", () => {
     expect(page.local(WELCOME_KEY)).toEqual({ step: "tiers" })
   })
 
-  it("M3: stays open with the failure on screen when the settings cannot be saved on leaving or finishing", async () => {
+  it("stays open with the failure on screen when the settings cannot be saved on leaving or finishing", async () => {
     const page = await openPage("welcome", settings(), { stored: { [WELCOME_KEY]: { step: "finish" } } })
     await until(() => expect(current()).toBe("finish"))
     const local = (globalThis as unknown as { browser: { storage: { local: { set: (v: Record<string, unknown>) => Promise<void> } } } }).browser.storage.local
@@ -261,7 +261,7 @@ describe("welcome page", () => {
     expect(page.stored().precise.enabled).toBe(true)
   })
 
-  it("P5: asks for the host of a key service when the user leaves its step, on a new install", async () => {
+  it("asks for the host of a key service when the user leaves its step, on a new install", async () => {
     const page = await openPage("welcome", settings((s) => ((s.tiers.ai = "deepseek"), (s.providers.deepseek = { enabled: true, apiKey: "sk-test", baseURL: "", model: "" }))), {
       stored: { [WELCOME_KEY]: { step: "ai" } },
       permissions: { granted: [] },
@@ -637,7 +637,7 @@ describe("welcome page", () => {
   })
 })
 
-describe("G1: the machine translation step", () => {
+describe("the machine translation step", () => {
   it("checks the free Google route a moment after it is shown, with the test sentence", async () => {
     const page = await openPage("welcome", createDefaultSettings("en"), { stored: { [WELCOME_KEY]: { step: "machine" } }, respond: (req) => (req.type === "testProvider" ? { ok: true, text: "Hallo" } : undefined) })
     await until(() => expect(document.querySelector<HTMLElement>('section[data-step="machine"]')!.hidden).toBe(false))

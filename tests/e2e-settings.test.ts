@@ -24,7 +24,7 @@ function storedRuns() {
 }
 
 describe("settings of the e2e runs", () => {
-  it("I3: start from the defaults, whatever an earlier run of the profile left", () => {
+  it("start from the defaults, whatever an earlier run of the profile left", () => {
     for (const scenario of RUNS) {
       const s = scenarioSettings(scenario, SERVER)
       const d = createDefaultSettings()
@@ -76,7 +76,7 @@ describe("settings of the e2e runs", () => {
     expect(size(parts.get("receipt.png")!)).toEqual([300, 300])
     expect(size(parts.get("pixel.png")!)).toEqual([1, 1])
     for (const name of ["chart.png", "receipt.png", "notice.png"]) expect([name, parts.get(name)!.length >= minBytes, isAnimated(parts.get(name)!)]).toEqual([name, true, false])
-    // S7: the notice has no Content-Disposition, passes the filters of the content script and comes after the GIF.
+    // The notice has no Content-Disposition, passes the filters of the content script and comes after the GIF.
     expect(size(parts.get("notice.png")!)).toEqual([320, 160])
     const start = eml.indexOf('name="notice.png"')
     expect(eml.slice(start, eml.indexOf("\n\n", start))).not.toContain("Content-Disposition")

@@ -343,7 +343,7 @@ describe("precise mode", () => {
     return created
   }
 
-  it("M4: asks for the analysis again after a failed request", async () => {
+  it("asks for the analysis again after a failed request", async () => {
     useFakeTimers()
     const { llm } = fakeLlm(undefined, ANALYSIS)
     // Fails once every batch of the message has asked for it.
@@ -368,7 +368,7 @@ describe("precise mode", () => {
     expect(llm.analyze).toHaveBeenCalledTimes(1)
   })
 
-  it("L3: asks for the analysis again with another endpoint, thinking, temperature or source language", async () => {
+  it("asks for the analysis again with another endpoint, thinking, temperature or source language", async () => {
     const { llm } = fakeLlm(undefined, ANALYSIS)
     const { service, settings } = uncached(llm)
     await translateMail(service)

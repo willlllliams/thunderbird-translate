@@ -202,7 +202,7 @@ describe("messages to the content scripts", () => {
   })
 })
 
-describe("B5: a content script that goes away", () => {
+describe("a content script that goes away", () => {
   it("aborts the signal of the translations it asked for", async () => {
     const { connect, translate } = registry({ translate: () => new Promise(() => {}) })
     const port = connect(4)

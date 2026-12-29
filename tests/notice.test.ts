@@ -88,7 +88,7 @@ describe("notice", () => {
     expect(m.notice.lastRound).toEqual([DICT])
   })
 
-  it("L4: comes back after a retranslation while it is on screen, and stays away once closed", async () => {
+  it("comes back after a retranslation while it is on screen, and stays away once closed", async () => {
     const m = mount()
     m.answers.dictionary = missing(DICT)
     await m.controller.updateSettings(tieredSettings(["dictionary", "machine"]))
@@ -107,7 +107,7 @@ describe("notice", () => {
     expect(panel()).toBeNull()
   })
 
-  it("L4: stays away after a retranslation once the data is there", async () => {
+  it("stays away after a retranslation once the data is there", async () => {
     const m = mount()
     m.answers.dictionary = missing(DICT)
     await m.controller.updateSettings(tieredSettings(["dictionary", "machine"]))

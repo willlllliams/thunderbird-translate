@@ -113,7 +113,7 @@ describe("tier combinations", () => {
     retry.click()
     await until(() => expect(shown()).toEqual({ kind: "done", text: "AI" }))
     expect(translate.mock.calls[1][0].tiers).toEqual(["machine", "ai"])
-    // D5: the paragraph keeps the focus of the button that went, and is focusable only while it has it.
+    // The paragraph keeps the focus of the button that went, and is focusable only while it has it.
     const p = document.querySelector("p")!
     expect(document.activeElement).toBe(p)
     p.blur()
@@ -132,7 +132,7 @@ describe("tier combinations", () => {
 })
 
 describe("results", () => {
-  it("B13: asks the failed tiers again after a key changed, and keeps the results of the others", async () => {
+  it("asks the failed tiers again after a key changed, and keeps the results of the others", async () => {
     let keyFixed = false
     const translate = vi.fn(async (req: TranslateRequest, onTier: OnTier) => {
       for (const tier of req.tiers) onTier(tier, tier === "machine" && !keyFixed ? fail("key rejected") : ok(`${tier}:${req.text}`))
@@ -146,7 +146,7 @@ describe("results", () => {
     expect(document.querySelector(".tt-translation")!.textContent).toBe("machine:Good morning")
   })
 
-  it("U9: fails a paragraph no tier answered, with a retry that asks again", async () => {
+  it("fails a paragraph no tier answered, with a retry that asks again", async () => {
     const translate = vi.fn(async () => {})
     const { c, reports } = await mount("<p>Good morning</p>", tieredSettings(["machine", "ai"]), { translate })
     await c.start()
@@ -261,7 +261,7 @@ describe("settings changes while active", () => {
     expect(document.body.innerHTML).toBe(original)
   })
 
-  it("F2: asks a tier whose prompt or model changed once the settings rest, with the last of them; a new display mode at once", async () => {
+  it("asks a tier whose prompt or model changed once the settings rest, with the last of them; a new display mode at once", async () => {
     useFakeTimers()
     try {
       const translate = answering((text, tier) => ok(`${tier}:${text}`))

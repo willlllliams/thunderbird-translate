@@ -55,7 +55,7 @@ describe("the addresses of the images of a message", () => {
     expect([...imageUrlsOf(parse(`<img src="b.png"><img src="http://example.com/a.png">`))]).toEqual(["http://example.com/a.png"])
   })
 
-  it("A11: reads srcset by the rules of HTML: a comma inside an address belongs to it", () => {
+  it("reads srcset by the rules of HTML: a comma inside an address belongs to it", () => {
     expect(srcsetUrls("https://res.cloudinary.com/x/image/upload/w_600,c_fill/a.jpg 2x, b.jpg 1x")).toEqual(["https://res.cloudinary.com/x/image/upload/w_600,c_fill/a.jpg", "b.jpg"])
     // Without white space the commas are part of one address, as Gecko reads it; commas at the end of an address end it.
     expect(srcsetUrls("a.png,b.png 2x")).toEqual(["a.png,b.png"])
@@ -91,7 +91,7 @@ describe("the addresses of the images of a message", () => {
 describe("the request of a remote image", () => {
   const bytes = (n: number, fill = 7) => new Uint8Array(n).fill(fill)
 
-  it("A2: asks without cookies and referrer, follows the rules of the HTTP cache, and joins the chunks", async () => {
+  it("asks without cookies and referrer, follows the rules of the HTTP cache, and joins the chunks", async () => {
     const { response } = streamed([bytes(3, 1), bytes(2, 2)], { "content-type": "image/PNG; charset=binary" })
     const fetchFn = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => response)
     expect(await fetchRemoteImage("https://cdn.example.com/a.png", { fetchFn })).toEqual({ bytes: new Uint8Array([1, 1, 1, 2, 2]), type: "image/png" })
@@ -113,7 +113,7 @@ describe("the request of a remote image", () => {
     expect(await fetchRemoteImage("https://example.com/a", { fetchFn: async () => Promise.reject(new TypeError("NetworkError")) })).toBeNull()
   })
 
-  it("A1: reads no host of this computer or the local network, at the address or after a redirect", async () => {
+  it("reads no host of this computer or the local network, at the address or after a redirect", async () => {
     const fetchFn = vi.fn(async () => streamed([bytes(3)]).response)
     for (const url of ["http://127.0.0.1/x.png", "http://10.0.0.5/cam.jpg", "http://[::1]/x.png", "http://printer.local/x.png", "http://intranet/x.png"]) expect(await fetchRemoteImage(url, { fetchFn })).toBeNull()
     expect(fetchFn).not.toHaveBeenCalled()
@@ -132,7 +132,7 @@ describe("the request of a remote image", () => {
     expect([readableHost("http://127.0.0.1:8124/x.png", "http://127.0.0.1:8123"), readableHost("not a url", "http://127.0.0.1:8123"), readableHost("https://cdn.example.com/x.png")]).toEqual([false, false, true])
   })
 
-  it("A12: reads an answer without a media type or with octet-stream by its first bytes", async () => {
+  it("reads an answer without a media type or with octet-stream by its first bytes", async () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
     for (const headers of [{ "content-type": "application/octet-stream" }, {} as Record<string, string>]) {
       expect(await fetchRemoteImage("https://cdn.example.com/a", { fetchFn: async () => streamed([png], headers).response })).toEqual({ bytes: png, type: "image/png" })
@@ -188,7 +188,7 @@ describe("the request of a remote image", () => {
 describe("the bytes kept from a peek", () => {
   const original = (n: number) => ({ bytes: new Uint8Array(n), type: "image/png" })
 
-  it("A6: hold at most the limit of a session and the limit of all, dropping the oldest of the other sessions first", () => {
+  it("hold at most the limit of a session and the limit of all, dropping the oldest of the other sessions first", () => {
     const held = new HeldImages(10, 16)
     const [a, b] = [{}, {}]
     held.hold(a, "1", original(6))
@@ -222,7 +222,7 @@ describe("the bytes kept from a peek", () => {
     expect([tight.get(a, "2"), tight.get(a, "1")?.bytes.length]).toEqual([undefined, 5])
   })
 
-  it("A7: are read two at a time per message, so another message does not wait for a slow server", async () => {
+  it("are read two at a time per message, so another message does not wait for a slow server", async () => {
     const waiting: (() => void)[] = []
     const fetchFn = vi.fn(async () => {
       await new Promise<void>((resolve) => waiting.push(resolve))

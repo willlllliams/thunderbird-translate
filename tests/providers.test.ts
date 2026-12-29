@@ -71,7 +71,7 @@ describe("provider presets", () => {
   })
 
   /**
-   * P1–P5: models the services retired or retire soon, with the day they stop answering (the first day of the month
+   * Models the services retired or retire soon, with the day they stop answering (the first day of the month
    * where the page names no day) and where it says so. No preset suggests one that stops within 90 days of the
    * release; a default must not be listed at all.
    */
@@ -114,7 +114,7 @@ describe("provider presets", () => {
     ["siliconflow", "THUDM/glm-4-9b-chat", "2026-03-17", "https://api-docs.siliconflow.cn/docs/release-notes/overview"],
   ]
 
-  it("P1–P5: suggests no model that stops answering within 90 days of the release, and no listed model as default", () => {
+  it("suggests no model that stops answering within 90 days of the release, and no listed model as default", () => {
     const release = releaseDate()
     const limit = new Date(release.getTime() + 90 * 86_400_000).toISOString().slice(0, 10)
     for (const preset of LLM_PRESETS) {
@@ -135,7 +135,7 @@ describe("provider presets", () => {
     )
   })
 
-  it("A9: marks the servers on this computer as local, which the request timeouts read, not by the name of the preset", () => {
+  it("marks the servers on this computer as local, which the request timeouts read, not by the name of the preset", () => {
     expect(PROVIDER_PRESETS.filter((p) => p.local).map((p) => p.id)).toEqual(["ollama", "lmstudio"])
   })
 
@@ -278,7 +278,7 @@ describe("thinking switch", () => {
     expect(on(id, model)).toEqual(expectedOn)
   })
 
-  it("PV1-PV6: gives a model that cannot stop thinking room for its reasoning, and one that can no more than the answer", () => {
+  it("gives a model that cannot stop thinking room for its reasoning, and one that can no more than the answer", () => {
     expect(outputLimit("openai", "gpt-6.1-terra", false, 800)).toBe(4896)
     expect(outputLimit("openai", "gpt-6-luna", false, 800)).toBe(800)
     expect(outputLimit("gemini", "gemini-3.5-flash-lite", false, 800)).toBe(4896)
@@ -287,14 +287,14 @@ describe("thinking switch", () => {
     expect(outputLimit("togetherai", "zai-org/GLM-5.3-Flash", false, 800)).toBe(4896)
   })
 
-  it("PV4: the Gemini preset sends no temperature by default, and none to the models from 3.5 on whatever the field holds", () => {
+  it("the Gemini preset sends no temperature by default, and none to the models from 3.5 on whatever the field holds", () => {
     expect(getPreset("gemini")!.defaultTemperature).toBeNull()
     for (const model of ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-flash"]) expect([model, modelRejectsTemperature("gemini", model)]).toEqual([model, true])
     for (const model of ["gemini-2.5-flash-lite", "gemini-3-flash", "gemini-3.1-pro-preview"]) expect([model, modelRejectsTemperature("gemini", model)]).toEqual([model, false])
     expect(modelRejectsTemperature("openai", "gemini-3.5-flash-lite")).toBe(false)
   })
 
-  it("PV5: the default and the suggestions of the Zhipu preset are models of its model overview", () => {
+  it("the default and the suggestions of the Zhipu preset are models of its model overview", () => {
     const zhipu = getPreset("zhipu")!
     expect([zhipu.defaultModel, zhipu.models]).toEqual(["glm-4.7-flash", ["glm-4.7-flash", "glm-4.5-air", "glm-4-flash-250414"]])
   })
@@ -393,13 +393,13 @@ describe("LLM calls", () => {
     expect(body.temperature).toBe(0.3)
   })
 
-  it("P7: refuses a translation the service cut at its output limit; a batch falls back to one request per paragraph", async () => {
+  it("refuses a translation the service cut at its output limit; a batch falls back to one request per paragraph", async () => {
     const cut = (async () => chatCompletion("半截", "length")) as unknown as typeof fetch
     await expect(llmTranslateSingle({ text: "Hello" }, opts(configFor("openai"), cut))).rejects.toThrow(ENGLISH.t("errTranslationCutOff"))
     await expect(llmTranslateBatch([{ text: "a" }, { text: "b" }], opts(configFor("openai"), (async () => chatCompletion("1. foo\n2. ba", "length")) as unknown as typeof fetch))).rejects.toBeInstanceOf(BatchParseError)
   })
 
-  it("P6: tells xAI not to store the request, beside the thinking switch", async () => {
+  it("tells xAI not to store the request, beside the thinking switch", async () => {
     let body: Record<string, unknown> = {}
     const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
       body = JSON.parse(String(init?.body))
@@ -412,7 +412,7 @@ describe("LLM calls", () => {
     expect(body.store).toBeUndefined()
   })
 
-  it("P2: leaves the temperature out for Kimi K3 models, which fix it, and sends the low effort with thinking off", async () => {
+  it("leaves the temperature out for Kimi K3 models, which fix it, and sends the low effort with thinking off", async () => {
     const { bodies, fetchFn } = recorder()
     expect(configFor("moonshot")).toMatchObject({ model: "kimi-k3.1-pro", temperature: null })
     await llmTranslateSingle({ text: "Hello" }, opts({ ...configFor("moonshot"), temperature: 0.3 }, fetchFn))

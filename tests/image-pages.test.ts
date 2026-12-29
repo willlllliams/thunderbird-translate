@@ -116,7 +116,7 @@ describe("settings page", () => {
     set("imageProvider", "gemini")
     set("imageModel", " gemini-2.5-flash ", "input")
     for (const [id, value] of [["imageMax", "3"], ["imageMinSide", "64"], ["imageMinArea", "0"], ["imageMaxAspect", "12"], ["imageMinKB", "10"], ["imageLongEdge", "9999"], ["imageQuality", "0.7"], ["imageMaxKB", "800"], ["imageMaxMB", "2"], ["imageMaxTokens", "512"], ["imageTimeout", "30"], ["imageConcurrency", "1"]]) set(id, value)
-    // S3: a count takes a whole number; the quality keeps its fraction.
+    // A count takes a whole number; the quality keeps its fraction.
     set("imageMaxTokens", "511.6")
     expect([$<HTMLInputElement>("imageMaxTokens").value, $<HTMLInputElement>("imageQuality").value]).toEqual(["512", "0.7"])
     for (const [id, value] of [["imageAnimated", "firstFrame"], ["imageFormat", "webp"], ["imageDetail", "high"], ["imageOutput", "both"], ["imageNoText", "describe"], ["imageDisplay", "collapsed"]]) set(id, value)
@@ -263,7 +263,7 @@ describe("setup guide", () => {
     expect($("imageUnsupported").hidden).toBe(true)
   })
 
-  it("S9: names a model of the AI service that reads no images, as the popup does", async () => {
+  it("names a model of the AI service that reads no images, as the popup does", async () => {
     await openPage("welcome", precise((s) => ((s.tiers.ai = "zhipu"), (s.providers.zhipu = { enabled: true, apiKey: "k", baseURL: "", model: "glm-4-flash" }))), { stored: { [WELCOME_KEY]: { step: "ai" } } })
     await until(() => expect(document.querySelector<HTMLElement>('section[data-step="ai"]')!.hidden).toBe(false))
     expect($("imageUnsupported").hidden).toBe(false)
@@ -312,7 +312,7 @@ describe("the access to remote images", () => {
     expect(page.browser.api.permissions.remove).toHaveBeenCalledWith({ origins: ["http://*/*", "https://*/*"] })
   })
 
-  it("A13: draws the access of the latest read, whichever answer comes last", async () => {
+  it("draws the access of the latest read, whichever answer comes last", async () => {
     const page = await openPage("options", precise())
     await until(() => expect($("imageRemoteState").textContent).toBe(ENGLISH.t("optionsRemoteMissing")))
     let early!: (granted: boolean) => void
@@ -346,7 +346,7 @@ describe("the access to remote images", () => {
     await until(() => expect($("imageRemoteState").textContent).toBe(ENGLISH.t("optionsRemoteMissing")))
   })
 
-  it("A10: names the services that connect only through it before it is removed", async () => {
+  it("names the services that connect only through it before it is removed", async () => {
     const settings = precise((s) => {
       s.providers.ollama = { enabled: true, apiKey: "", baseURL: "", model: "" }
       s.providers.deeplx = { enabled: true, apiKey: "", baseURL: "https://deeplx.example/translate", model: "" }

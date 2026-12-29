@@ -109,7 +109,7 @@ describe("offline engine of the background page", () => {
     expect((results[1] as PromiseRejectedResult).reason.missing).toBeUndefined()
   })
 
-  it("M1: translates the paragraphs of an installed language at once while Mozilla's model list does not answer", async () => {
+  it("translates the paragraphs of an installed language at once while Mozilla's model list does not answer", async () => {
     const detect = detectByStart({ Sehr: "de", Bonjour: "fr" })
     const { bergamot } = await browserApis(triple("de", "en"), detect)
     await bergamot.install("de", "en")

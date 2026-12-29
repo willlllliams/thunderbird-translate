@@ -298,7 +298,7 @@ describe("consent to online services", () => {
     expect([isOnlineService("google-free"), isOnlineService("dictionary"), isOnlineService("bergamot"), isOnlineService("nope")]).toEqual([true, false, false, false])
   })
 
-  it("B9: asks again when the endpoint of an allowed service moves to another host", () => {
+  it("asks again when the endpoint of an allowed service moves to another host", () => {
     // Saved before 3.0.0: the id alone stands for the endpoint the service has now.
     const s = normalizeSettings({ tiers: { machine: "google-free", ai: "ollama" }, onlineConsent: ["ollama"], imageConsent: ["ollama"] })
     expect([s.onlineConsent, s.imageConsent]).toEqual([["ollama@localhost"], ["ollama@localhost"]])
@@ -314,13 +314,13 @@ describe("consent to online services", () => {
     s.providers.ollama.baseURL = "http://localhost:11434/v1"
     expect(hasConsent(s, "onlineConsent", "ollama")).toBe(true)
     expect(consentParts("ollama@localhost")).toEqual({ id: "ollama", host: "localhost" })
-    // A16: one form of the entry, written and read.
+    // One form of the entry, written and read.
     for (const entry of ["ollama@localhost", "custom@", "openai@api.openai.com"]) expect(consentKey(consentParts(entry))).toBe(entry)
   })
 })
 
 describe("numbers", () => {
-  it("U6, S3: round the counts and sizes to whole numbers, and keep the fractions of quality, ratio and megabytes", () => {
+  it("round the counts and sizes to whole numbers, and keep the fractions of quality, ratio and megabytes", () => {
     const s = normalizeSettings({
       summary: { maxOutputTokens: 850.5 },
       batch: { concurrency: 2.5, maxRetries: "1.4", maxItemsPerBatch: 9.6 },

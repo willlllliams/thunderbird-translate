@@ -83,7 +83,7 @@ describe("model list", () => {
     expect((await manager.list()).items.map((p) => p.tgt)).toEqual(["fr"])
   })
 
-  it("L5: after a failed read asks Mozilla again only 10 minutes later, answering with the saved copy or nothing meanwhile", async () => {
+  it("after a failed read asks Mozilla again only 10 minutes later, answering with the saved copy or nothing meanwhile", async () => {
     let now = 0
     const { manager, server } = makeManager(triple("en", "fr"), { now: () => now })
     const count = () => server.calls.filter((u) => u === RECORDS_URL).length
@@ -112,7 +112,7 @@ describe("model list", () => {
     expect(count()).toBe(5)
   })
 
-  it("L5: answers with the copy of an earlier session after a failed refresh", async () => {
+  it("answers with the copy of an earlier session after a failed refresh", async () => {
     const first = makeManager(triple("en", "fr"))
     await first.manager.list()
     const { manager, server } = makeManager(triple("en", "fr"), { store: first.store })
@@ -200,7 +200,7 @@ describe("installation", () => {
     expect(error.i18nText).toMatchObject({ key: "bergamotDownloadFailed", args: ["model.enfr.bin"], detail: "NetworkError when attempting to fetch resource." })
   })
 
-  it("L1: gives up on a model list that does not arrive in time", async () => {
+  it("gives up on a model list that does not arrive in time", async () => {
     const { manager, server } = makeManager(triple("en", "fr"), { listTimeoutMs: 50 })
     server.mock.mockImplementation((_input, init) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason))))
     const error = await manager.list().catch((e) => e)
@@ -208,7 +208,7 @@ describe("installation", () => {
     expect(error.i18nText.detail).toContain("no answer within")
   })
 
-  it("L1: stops a model download that receives nothing for a while", async () => {
+  it("stops a model download that receives nothing for a while", async () => {
     const { manager, server } = makeManager(triple("en", "fr"), { idleTimeoutMs: 50 })
     await manager.getRecords()
     const real = server.mock.getMockImplementation()!
@@ -276,7 +276,7 @@ describe("translation", () => {
     await expect(manager.translate(["x"], "en", tgt)).rejects.toMatchObject({ i18nText: { key: "bergamotUnsupportedPair" } })
   })
 
-  it("M2: refuses Traditional → Simplified Chinese even with both English models installed", async () => {
+  it("refuses Traditional → Simplified Chinese even with both English models installed", async () => {
     const { manager, workers } = makeManager([...triple("zh-Hant", "en"), ...triple("en", "zh-Hans")])
     await manager.install("zh-Hant", "en")
     await manager.install("en", "zh-Hans")
@@ -284,7 +284,7 @@ describe("translation", () => {
     expect(workers).toHaveLength(0)
   })
 
-  it("M1: without the model list in memory, names no models to download and does not wait for Mozilla", async () => {
+  it("without the model list in memory, names no models to download and does not wait for Mozilla", async () => {
     const { manager, server } = makeManager([...triple("ja", "en"), ...triple("en", "zh-Hans")])
     server.mock.mockImplementation(() => new Promise<Response>(() => {}))
     const error = await manager.translate(["今日は"], "ja", "zh-CN").catch((e) => e)
@@ -293,7 +293,7 @@ describe("translation", () => {
     expect(manager.knownCatalog()).toBeNull()
   })
 
-  it("L6: reads the installed pairs once for a translation with missing models", async () => {
+  it("reads the installed pairs once for a translation with missing models", async () => {
     const { manager, store } = makeManager([...triple("ja", "en"), ...triple("en", "zh-Hans")])
     await manager.install("en", "zh-Hans")
     const listPairs = vi.spyOn(store, "listPairs")
@@ -309,7 +309,7 @@ describe("translation", () => {
     expect(workers).toHaveLength(0)
   })
 
-  it("L3: changes its signature when a pair is installed, updated or removed", async () => {
+  it("changes its signature when a pair is installed, updated or removed", async () => {
     const files = triple("de", "en")
     const { manager } = makeManager(files)
     const signatures = [await manager.signature()]
@@ -380,7 +380,7 @@ describe("BergamotEngine edge cases", () => {
     vi.useRealTimers()
   })
 
-  it("L7: gives loading a model its own, longer timeout", async () => {
+  it("gives loading a model its own, longer timeout", async () => {
     const slowLoad = new FakeWorker()
     const post = slowLoad.postMessage.bind(slowLoad)
     slowLoad.postMessage = (m: WorkerRequest, t?: Transferable[]) => (m.type === "load" ? setTimeout(() => post(m, t), 80) : post(m, t))
@@ -394,7 +394,7 @@ describe("BergamotEngine edge cases", () => {
     vi.useRealTimers()
   })
 
-  it("L7: fails at once for a while after two timeouts in a row, then tries again", async () => {
+  it("fails at once for a while after two timeouts in a row, then tries again", async () => {
     let now = 0
     const created: FakeWorker[] = []
     const engine = engineWith(

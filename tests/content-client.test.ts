@@ -72,7 +72,7 @@ describe("connectContent", () => {
     expect(document.querySelector(".tt-translation")).toBeNull()
   })
 
-  it("L3: asks the background again after dictionary packs or offline models changed, instead of showing the result kept from before", async () => {
+  it("asks the background again after dictionary packs or offline models changed, instead of showing the result kept from before", async () => {
     const client = connectContent({ root: () => document.body })
     settingsPush(tieredSettings(["dictionary"]))
     await client.ready
@@ -115,7 +115,7 @@ describe("connectContent", () => {
     expect(port.posted("translate")).toHaveLength(1)
   })
 
-  it("R54: content script without an English table: labels that did not come keep the ones it has, and the next settings ask again", async () => {
+  it("content script without an English table: labels that did not come keep the ones it has, and the next settings ask again", async () => {
     // The content script bundle carries an empty English table.
     const english = { ...EN_MESSAGES }
     for (const key of Object.keys(EN_MESSAGES)) delete EN_MESSAGES[key]
@@ -308,7 +308,7 @@ describe("connectContent", () => {
   })
 })
 
-describe("U4: a content script after an update of the extension", () => {
+describe("a content script after an update of the extension", () => {
   it("takes over the message an earlier one translated: each paragraph has one translation, and the originals come back", async () => {
     document.body.innerHTML = "<p>Good morning everyone</p><p>See you tomorrow</p>"
     const before = document.body.innerHTML

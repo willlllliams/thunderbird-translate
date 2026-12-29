@@ -145,7 +145,7 @@ describe("RequestQueue", () => {
     expect(isRetryableError(new HttpError("x", 503))).toBe(true)
     expect(isRetryableError(new HttpError("x", 400))).toBe(false)
     expect(isRetryableError(new NetworkError("https://x.example", new TypeError("NetworkError when attempting to fetch resource.")))).toBe(true)
-    // B7: an address that is no URL, or a bug, fails the same way again.
+    // An address that is no URL, or a bug, fails the same way again.
     expect(isRetryableError(new TypeError("x is not a function"))).toBe(false)
     expect(isRetryableError({ name: "AI_APICallError", isRetryable: false, statusCode: 500 })).toBe(false)
     const fixed = () => 1
@@ -192,7 +192,7 @@ describe("splitText and joinParts", () => {
   /** The parts written back one after the other: the paragraph as it was. */
   const rejoin = (parts: { text: string; gap: string }[]) => parts.map((p) => p.text + p.gap).join("")
 
-  it("M1: keep the lines of a long quoted block together and cut only where the limit requires it", () => {
+  it("keep the lines of a long quoted block together and cut only where the limit requires it", () => {
     const lines = Array.from({ length: 60 }, (_, i) => `> Line ${String(i).padStart(2, "0")} of the quoted reply, kept exactly as it was written${".".repeat(i % 7)}`)
     const text = lines.join("\n").slice(0, 3889)
     const parts = splitText(text, 3000)
@@ -205,7 +205,7 @@ describe("splitText and joinParts", () => {
     expect(joinParts(parts, parts.map((p) => p.text), "de")).toBe(text)
   })
 
-  it("M1: cut at the last line break of a full piece, else between sentences, and keep the whitespace rules", () => {
+  it("cut at the last line break of a full piece, else between sentences, and keep the whitespace rules", () => {
     const text = "Short line.\nOne two three. Four five six. Seven eight nine.\nLast line."
     const parts = splitText(text, 30)
     expect(parts).toEqual([

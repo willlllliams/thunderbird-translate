@@ -38,7 +38,7 @@ describe("mergeChanges", () => {
     expect(merge(target, base, source, keepTarget)).toEqual(expected)
   })
 
-  it("L2: keeps a value of the target that differs from any of its references, also one restored to the base", () => {
+  it("keeps a value of the target that differs from any of its references, also one restored to the base", () => {
     const base = { a: 1, b: 1, c: 1 }
     const sent = { a: 2, b: 1, c: 1 }
     // a: changed back to the base after sending; b: unchanged; c: changed after sending.
@@ -77,7 +77,7 @@ describe("settings in storage", () => {
     expect(stored()).toMatchObject({ targetLang: "fr", autoTranslate: true })
   })
 
-  it("L9: updateSettings reads the stored settings once per change", async () => {
+  it("updateSettings reads the stored settings once per change", async () => {
     const { updateSettings } = store(createDefaultSettings("en"))
     const get = vi.spyOn((globalThis as unknown as { browser: { storage: { local: { get: () => Promise<unknown> } } } }).browser.storage.local, "get")
     await updateSettings((x) => (x.autoTranslate = true))

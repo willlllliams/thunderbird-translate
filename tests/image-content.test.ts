@@ -199,13 +199,13 @@ describe("the mode auto", () => {
     images.start(run({ mode: "auto", consent: need }))
     await until(() => expect(slots()[0].querySelector(".tt-image-consent")).not.toBeNull())
     const panel = slots()[0].querySelector<HTMLElement>(".tt-image-consent")!
-    // S2: the three images of the batch.
+    // The three images of the batch.
     expect(panel.querySelector("strong")!.textContent).toBe(ENGLISH.t("imageConsentTitleAuto", [3, "Google Gemini"]))
     expect(panel.querySelector("button")!.textContent).toBe(ENGLISH.t("consentReview"))
     expect(Array.from(panel.querySelectorAll("p"), (p) => p.textContent)).toEqual([ENGLISH.t("imageConsentWhat", [1568, "JPEG"]), ENGLISH.t("imageConsentPolicyGemini"), ENGLISH.t("imageConsentOnce")])
     expect(panel.querySelector("li")!.textContent).toBe(ENGLISH.t("consentService", ["Google Gemini", need.host]))
     expect(sent(request, "translate")).toEqual([])
-    // D1: the panel opened by itself, so the focus stays where it was.
+    // The panel opened by itself, so the focus stays where it was.
     expect(panel.contains(document.activeElement)).toBe(false)
     panel.querySelectorAll("button")[1].click()
     await until(() => expect(buttons()).toHaveLength(3))
@@ -230,9 +230,9 @@ describe("the consent panel under a clicked image", () => {
     buttons()[1].click()
     const panel = () => slots()[1].querySelector<HTMLElement>(".tt-image-consent")
     await until(() => expect(panel()).not.toBeNull())
-    // D1: after the click the panel itself has the focus, no button of it.
+    // After the click the panel itself has the focus, no button of it.
     expect(document.activeElement).toBe(panel())
-    // D5: Cancel gives the focus to the slot under the image.
+    // Cancel gives the focus to the slot under the image.
     panel()!.querySelectorAll("button")[1].click()
     expect(document.activeElement).toBe(slots()[1])
     await until(() => expect(buttons()).toHaveLength(3))
@@ -320,7 +320,7 @@ describe("settings changes, retranslation and stop", () => {
     expect(sent(request, "translate").slice(3).some((req) => req.fresh)).toBe(false)
   })
 
-  it("IM3: of the copies of an image in a retranslation only the first request passes the cache", async () => {
+  it("of the copies of an image in a retranslation only the first request passes the cache", async () => {
     const copy = `<img src="${part("1.2")}">`
     const { images, request, run } = mount(undefined, `<p id="para">${copy}${copy}<img src="${part("1.3")}"></p>`)
     images.start(run({ mode: "auto" }, { fresh: true }))
@@ -388,7 +388,7 @@ describe("settings changes, retranslation and stop", () => {
 })
 
 describe("the limits and the layout of a message", () => {
-  it("M2: draws the results again in place when only how they show changes, and sends nothing new", async () => {
+  it("draws the results again in place when only how they show changes, and sends nothing new", async () => {
     const { images, request, run } = mount()
     images.start(run({ mode: "auto" }))
     await until(() => expect(document.querySelectorAll(".tt-image-result")).toHaveLength(3))
@@ -399,7 +399,7 @@ describe("the limits and the layout of a message", () => {
     expect(Array.from(document.querySelectorAll<HTMLDetailsElement>(".tt-image-result"), (d) => d.open)).toEqual([false, false, false])
   })
 
-  it("M2: counts the images sent for the message across new settings and a stop, and again after a retranslation", async () => {
+  it("counts the images sent for the message across new settings and a stop, and again after a retranslation", async () => {
     const { images, request, run } = mount()
     images.start(run({ mode: "auto", maxPerMessage: 1 }))
     await until(() => expect(sent(request, "translate")).toHaveLength(1))
@@ -417,7 +417,7 @@ describe("the limits and the layout of a message", () => {
     await until(() => expect(sent(request, "peek").filter((req) => req.fresh)).toHaveLength(3))
   })
 
-  it("S6: counts copies of one image once in mode auto", async () => {
+  it("counts copies of one image once in mode auto", async () => {
     const copy = `<img src="${part("1.2")}">`
     const { images, request, run } = mount(undefined, `<p id="para">${copy}${copy}${copy}<img src="${part("1.3")}"><img src="${part("1.4")}"><img src="${part("1.5")}"><img src="${part("1.7")}"></p>`)
     images.start(run({ mode: "auto", maxPerMessage: 5 }))
@@ -425,7 +425,7 @@ describe("the limits and the layout of a message", () => {
     expect(new Set(sent(request, "translate").map((req) => JSON.stringify(req.source))).size).toBe(5)
   })
 
-  it("S4: peeks at the first images only, twice the limit; the others get the button at once", async () => {
+  it("peeks at the first images only, twice the limit; the others get the button at once", async () => {
     const many = Array.from({ length: 60 }, (_, i) => `<img src="${part(`2.${i + 1}`)}">`).join("")
     const { images, request, run } = mount(undefined, `<p id="para">${many}</p>`)
     images.start(run({ maxPerMessage: 5 }))
@@ -433,7 +433,7 @@ describe("the limits and the layout of a message", () => {
     expect(sent(request, "peek")).toHaveLength(10)
   })
 
-  it("A1: asks again for each message when the host of the service changed, and when the setting goes off", async () => {
+  it("asks again for each message when the host of the service changed, and when the setting goes off", async () => {
     const need = { id: "openai", host: "api.openai.com" }
     const { images, request, review, run } = mount()
     images.start(run({ consent: need, confirmEachMessage: true }))
@@ -457,7 +457,7 @@ describe("the limits and the layout of a message", () => {
     expect(sent(request, "translate")).toHaveLength(1)
   })
 
-  it("S1: asks again after the consent was taken back or is asked for each message", async () => {
+  it("asks again after the consent was taken back or is asked for each message", async () => {
     const need = { id: "openai", host: "api.openai.com" }
     const { images, run } = mount()
     images.start(run({ consent: need }))
@@ -474,7 +474,7 @@ describe("the limits and the layout of a message", () => {
     await until(() => expect(document.querySelector(".tt-image-consent")).not.toBeNull())
   })
 
-  it("S5: puts the block inside a table cell or a list item, in both display modes, and takes it out again", async () => {
+  it("puts the block inside a table cell or a list item, in both display modes, and takes it out again", async () => {
     const body = `<table><tbody><tr><td id="para"><img id="a" src="${part("1.2")}"> Umsatz im Quartal</td><td>Other</td></tr></tbody></table><ul><li id="item"><img id="b" src="${part("1.3")}"> Punkt</li></ul>`
     for (const mode of ["bilingual", "translation-only"] as const) {
       const { images, run, units } = mount(undefined, body)
@@ -493,7 +493,7 @@ describe("the limits and the layout of a message", () => {
     }
   })
 
-  it("M5: the panel says the glossary goes along when it does", async () => {
+  it("the panel says the glossary goes along when it does", async () => {
     const { images, run } = mount()
     images.start(run({ consent: { id: "gemini", host: "g.example" }, glossary: true }, { context: "mail-1" }))
     await until(() => expect(buttons()).toHaveLength(3))
@@ -556,7 +556,7 @@ describe("over the Port of the client", () => {
     buttons()[0].click()
     await until(() => expect(document.querySelector(".tt-image-consent")).not.toBeNull())
     document.querySelector<HTMLButtonElement>(".tt-image-consent button")!.click()
-    // S1: the question goes to the popup; the image goes once the popup allowed.
+    // The question goes to the popup; the image goes once the popup allowed.
     expect(port.posted("consentAsk")).toEqual([{ type: "consentAsk", question: { kind: "image", need: { id: "openai", host: "api.openai.com" }, count: 0, each: false, glossary: false, maxLongEdge: 1568, format: "JPEG" } }])
     await nextTask()
     expect(port.posted("image")).toHaveLength(1)
@@ -583,7 +583,7 @@ describe("over the Port of the client", () => {
 })
 
 describe("translation-only display", () => {
-  it("D2: keeps the images of a paragraph after its translation, remote ones at the address they show, and puts the original back", () => {
+  it("keeps the images of a paragraph after its translation, remote ones at the address they show, and puts the original back", () => {
     document.body.innerHTML = `<p>See <img src="${part("1.2")}" alt="chart"> and <img src="https://example.com/r.png" srcset="https://example.com/r2.png 2x"> here.</p>`
     const p = document.querySelector("p")!
     const original = p.innerHTML
@@ -671,7 +671,7 @@ describe("remote images", () => {
     expect(reportRemote).toHaveBeenLastCalledWith(0)
   })
 
-  it("IM5: the click that waited for the access is used up when the image goes by itself in mode on", async () => {
+  it("the click that waited for the access is used up when the image goes by itself in mode on", async () => {
     const access = { granted: false }
     const { images, request, run, requestAccess } = mount((req) => {
       if ("url" in req.source && !access.granted) return { status: "access" }
@@ -730,7 +730,7 @@ describe("remote images", () => {
     expect(document.querySelector(".tt-image-notice")).toBeNull()
   })
 
-  it("A8: neither reads nor counts a remote image the reader does not see", async () => {
+  it("neither reads nor counts a remote image the reader does not see", async () => {
     const mounted = mount((req) => (req.action === "peek" ? { status: "ready" } : DONE), `<p id="para"><img id="shrunk" src="${R1}"></p>
 <p><img id="none" src="https://cdn.example.com/a.png" style="display:none"></p>
 <p><img id="clear" src="https://cdn.example.com/b.png" style="opacity:0"></p>
@@ -747,7 +747,7 @@ describe("remote images", () => {
     expect(mounted.images.leftOut).toEqual({ access: 0, unloaded: 0, unreadable: 0 })
   })
 
-  it("A9: counts copies of one address once, and the remote images beyond the ones peeked at that wait for the access", async () => {
+  it("counts copies of one address once, and the remote images beyond the ones peeked at that wait for the access", async () => {
     const copies = `<p id="para"><img id="a1" src="${R2}"><img id="a2" src="${R2}"><img id="a3" src="${R2}"></p><p><img id="o1" src="blob:x"><img id="o2" src="blob:x"></p>`
     const blocked = mount(undefined, copies)
     sizeImages({ a1: [0, 0], a2: [0, 0], a3: [0, 0] })
@@ -770,7 +770,7 @@ describe("remote images", () => {
     expect(late.images.leftOut.access).toBe(0)
   })
 
-  it("D2: takes a remote image of a paragraph that loads after translation-only display hid it", async () => {
+  it("takes a remote image of a paragraph that loads after translation-only display hid it", async () => {
     const { images, run, units } = mountRemote({ granted: true })
     const late = document.getElementById("r1") as HTMLImageElement
     Object.defineProperty(late, "complete", { value: false, configurable: true })

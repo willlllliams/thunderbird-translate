@@ -129,13 +129,13 @@ describe("storage, download and the dictionary tier", () => {
     await expect(fetchDictionaryIndex("x", asFetch(async () => jsonResponse(body)))).rejects.toThrow(ENGLISH.t("errUnexpectedResponse", ["dict-index.json"]))
   })
 
-  it("L1: gives up on an index that does not arrive in time", async () => {
+  it("gives up on an index that does not arrive in time", async () => {
     const hanging = (_url: string, init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))
     const error = await fetchDictionaryIndex("dicts-v1", asFetch(hanging), 50).catch((e) => e)
     expect(error).toBeInstanceOf(TimeoutError)
   })
 
-  it("L1: stops a pack download that receives nothing for a while, and lets a slow one finish", async () => {
+  it("stops a pack download that receives nothing for a while, and lets a slow one finish", async () => {
     const entry = indexEntry("dict-en-de.tsv.gz")
     const data = gz(EN_DE)
     /** A response that sends the file in `chunks` pieces, one every `everyMs`, and stops after `stopAfter` pieces. */
@@ -343,14 +343,14 @@ describe("storage, download and the dictionary tier", () => {
     expect((guessed as PromiseRejectedResult).reason.missing).toBeUndefined()
   })
 
-  it("M1: names no packs to download while the index of the release is not read", async () => {
+  it("names no packs to download while the index of the release is not read", async () => {
     const dictionary = new Dictionary(await installed("dict-fr-en.tsv.gz"), { catalog: () => null })
     const error = await texts(dictionary, ["Bonjour"], "fr", "zh-CN").catch((e) => e)
     expect(describeError(error, ENGLISH).split("\n")).toEqual([ENGLISH.t("errDictionaryMissing", ["fr → zh-Hans"]), ENGLISH.t("hintDictionaryDownload")])
     expect(error.missing).toBeUndefined()
   })
 
-  it("L6: reads the installed packs once for the paragraphs of a batch that lack the same packs", async () => {
+  it("reads the installed packs once for the paragraphs of a batch that lack the same packs", async () => {
     const store = await installed("dict-fr-en.tsv.gz")
     const dictionary = new Dictionary(store, { catalog: () => new Set(["fr>en", "en>de"]) })
     const list = vi.spyOn(store, "list")
@@ -370,7 +370,7 @@ describe("storage, download and the dictionary tier", () => {
     expect(data.mock.calls.map(([id]) => id)).toEqual(["en>ja"])
   })
 
-  it("M2: does not translate between Simplified and Traditional Chinese through English", async () => {
+  it("does not translate between Simplified and Traditional Chinese through English", async () => {
     const store = await installed("dict-fr-en.tsv.gz")
     const meta = (await store.list())[0]
     for (const [src, tgt, text] of [["zh-Hant", "en", ZH_HANT_EN], ["en", "zh-Hans", EN_ZH_MEETING]]) await store.put({ ...meta, id: pairKey(src, tgt), src, tgt }, gz(text).buffer)

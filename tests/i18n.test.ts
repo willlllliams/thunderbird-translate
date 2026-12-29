@@ -526,7 +526,7 @@ describe("extension glue", () => {
     expect(fetch).toHaveBeenCalledWith("moz-extension://test/_locales/zh_TW/messages.json")
   })
 
-  it("X1: a page whose bundle has no English table reads the packaged one once, as the fallback of its language", async () => {
+  it("a page whose bundle has no English table reads the packaged one once, as the fallback of its language", async () => {
     const { ext, i18n } = await glue(() => "de", packagedFetch())
     const table = i18n.EN_MESSAGES as Record<string, string>
     const saved = { ...table }
@@ -543,7 +543,7 @@ describe("extension glue", () => {
     }
   })
 
-  it("U24: follows the interface language one load after the other, draws only the latest, and nothing for the same", async () => {
+  it("follows the interface language one load after the other, draws only the latest, and nothing for the same", async () => {
     const slow = packagedFetch()
     const { ext, i18n } = await glue(() => "en", async (url: string) => (url.includes("/de/") ? new Promise((r) => setTimeout(() => r(slow(url)), 20)) : slow(url)))
     const drawn: string[] = []
@@ -593,7 +593,7 @@ describe("keyboard shortcuts", () => {
   })
 })
 
-describe("U11: numbers, lists and counts", () => {
+describe("numbers, lists and counts", () => {
   it("write megabytes and lists as the interface language does, and counts as label and number", () => {
     const de = i18nFor("de")
     setI18n(de)

@@ -57,7 +57,7 @@ describe("source archive", () => {
     expect([SOURCE_MTIME.getFullYear(), SOURCE_MTIME.getMonth(), SOURCE_MTIME.getDate(), SOURCE_MTIME.getHours()]).toEqual([2026, 0, 1, 0])
   })
 
-  it("I6: holds the files of the last commit, without untracked files and with the committed contents", () => {
+  it("holds the files of the last commit, without untracked files and with the committed contents", () => {
     const dir = repository()
     writeFileSync(join(dir, "src", "untracked.ts"), "export {}\n")
     expect(sourceFiles(dir)).not.toContain("src/untracked.ts")
@@ -68,7 +68,7 @@ describe("source archive", () => {
     expect(uncommitted(dir)).toContain("src/a.txt")
   }, 20000)
 
-  it("I6: the command refuses a tree with changes that are not committed, and packs a clean one", () => {
+  it("the command refuses a tree with changes that are not committed, and packs a clean one", () => {
     const dir = repository()
     writeFileSync(join(dir, "src", "a.txt"), "changed\n")
     const refused = spawnSync(process.execPath, [script, dir], { encoding: "utf8" })

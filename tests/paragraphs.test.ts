@@ -59,7 +59,7 @@ describe("paragraph detection", () => {
   })
 
   it("keeps the lines of a quote rendered by Thunderbird, each with its \"> \" tag element, in one paragraph", () => {
-    // Markup of Thunderbird 156 for a format=fixed quote; each line used to become a paragraph of its own.
+    // Markup of Thunderbird 156 for a format=fixed quote; its lines are one paragraph, not one each.
     const cite = '<span class="moz-txt-citetags">&gt; </span>'
     const html = `<div class="moz-text-plain"><pre class="moz-quote-pre">Hello Bob,\n</pre><blockquote type="cite"><pre class="moz-quote-pre">${cite}Could you please confirm that the report will be ready\n${cite}with the client on Thursday?\n</pre></blockquote></div>`
     expect(texts(html)).toEqual(["Hello Bob,", "> Could you please confirm that the report will be ready\n> with the client on Thursday?"])
@@ -85,7 +85,7 @@ describe("paragraph detection", () => {
 
   it("does not join a line after a short one", () => {
     expect(unwrapPlainText("Short line\nnext line")).toBe("Short line\nnext line")
-    // D4: 35 Japanese characters fill 70 columns; the lines join without a space.
+    // 35 Japanese characters fill 70 columns; the lines join without a space.
     const ja = "お世話になっております。来週の打ち合わせの件ですが、会議室の都合により"
     expect(unwrapPlainText(`${ja}\n月曜日の午後に変更させてください。`)).toBe(`${ja}月曜日の午後に変更させてください。`)
     expect(unwrapPlainText(`${ja}\n> 引用`)).toBe(`${ja}\n> 引用`)
@@ -134,7 +134,7 @@ describe("rendering and restoring", () => {
     expect(node.getAttribute("dir")).toBe("ltr")
   })
 
-  it("D3: gives a translation the direction of the target language, whatever its first letters; none without a language", () => {
+  it("gives a translation the direction of the target language, whatever its first letters; none without a language", () => {
     document.body.innerHTML = "<p>You have a new message in Teams</p><p>Second paragraph here</p>"
     const [first, second] = collectParagraphs(document.body).units
     const r = new Renderer(document)
@@ -170,7 +170,7 @@ describe("rendering and restoring", () => {
     document.body.addEventListener("click", onPage)
     r.showTranslation(a, "早上好", "bilingual", undefined, { kind: "fallback", label: "AI failed", title: "HTTP 401", onRetry })
     r.showTranslation(b, "再见", "bilingual", undefined, { kind: "provisional", label: "Dictionary", title: "waiting" })
-    // U3: a button, which Enter and Space press as well.
+    // A button, which Enter and Space press as well.
     const retry = a.el.querySelector<HTMLButtonElement>(".tt-error")!
     expect([retry.tagName, retry.type]).toEqual(["BUTTON", "button"])
     expect(a.el.querySelector<HTMLElement>(".tt-fallback")!.title).toBe("HTTP 401")
@@ -184,7 +184,7 @@ describe("rendering and restoring", () => {
     expect(tag.textContent).toBe("Dictionary")
   })
 
-  it("U4: a later content script finds the message as it was, from what an earlier one left in either mode", () => {
+  it("a later content script finds the message as it was, from what an earlier one left in either mode", () => {
     const html = `<p>Good <b>morning</b></p><div>Intro<p>Block</p>tail text</div><pre>one
 
 two</pre>`
@@ -202,7 +202,7 @@ two</pre>`
     }
   })
 
-  it("R51: keeps a translation-only translation of 2.3.0, whose original is gone, as plain text to translate again", () => {
+  it("keeps a translation-only translation of 2.3.0, whose original is gone, as plain text to translate again", () => {
     document.body.innerHTML = '<p><span class="tt-translation tt-only tt-style-border tt-flow">你好<span class="tt-status tt-tag">Dictionary</span></span></p>'
     restoreLeftovers(document.body)
     expect(document.body.innerHTML).toBe("<p>你好</p>")

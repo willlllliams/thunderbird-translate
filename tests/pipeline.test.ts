@@ -153,7 +153,7 @@ describe("tiers side by side", () => {
 })
 
 describe("installed offline models", () => {
-  it("L3: are part of the cache key: another model version translates again", async () => {
+  it("are part of the cache key: another model version translates again", async () => {
     offline.translate.mockClear()
     const { service } = setup((s) => (s.tiers.machine = "bergamot"))
     const ask = () => translateOne(service, { text: "Guten Morgen", sourceLang: "de", targetLang: "en", providerId: "bergamot" })
@@ -199,7 +199,7 @@ describe("request timeout", () => {
     expect(await after(WINDOW_MS, translateOne(service, { text: "Hello", providerId: "google-free" }))).toBe("G(Hello)")
   })
 
-  it.each([0, 3])("H1: applies to AI requests through the AI SDK and sends a timed-out one only once (%i retries)", async (maxRetries) => {
+  it.each([0, 3])("applies to AI requests through the AI SDK and sends a timed-out one only once (%i retries)", async (maxRetries) => {
     useFakeTimers()
     const fetchFn = hanging()
     const { service } = setup(
@@ -215,7 +215,7 @@ describe("request timeout", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
-  it("H1: retries a timed-out machine translation request once and names the whole wait in the error", async () => {
+  it("retries a timed-out machine translation request once and names the whole wait in the error", async () => {
     useFakeTimers()
     const fetchFn = hanging()
     const { service } = setup((s) => {
@@ -227,7 +227,7 @@ describe("request timeout", () => {
     expect(error).toContain(ENGLISH.t("errTimeout", ["Google", "2"]))
   })
 
-  it("H1: does not retry a timed-out connection test or message analysis", async () => {
+  it("does not retry a timed-out connection test or message analysis", async () => {
     useFakeTimers()
     // Fails once every batch of the message has asked for the analysis.
     const timeout = () => new Promise<never>((_, reject) => setTimeout(() => reject(new TimeoutError("OpenAI", 60_000)), 30))
@@ -249,7 +249,7 @@ describe("request timeout", () => {
     expect(llm.analyze).toHaveBeenCalledTimes(1)
   })
 
-  it("H1: gives local models and thinking models three times the request timeout", async () => {
+  it("gives local models and thinking models three times the request timeout", async () => {
     const timeouts: Record<string, number | undefined> = {}
     const llm: Partial<LlmImpl> = {
       batch: vi.fn(),
@@ -303,7 +303,7 @@ describe("paragraphs longer than a batch", () => {
     expect(fetchFn).toHaveBeenCalledTimes(requests)
   })
 
-  it("M1: send a long quoted block in a few pieces of many lines, not line by line", async () => {
+  it("send a long quoted block in a few pieces of many lines, not line by line", async () => {
     const fetchFn = googleEcho()
     const { service } = setup(() => {}, { fetchFn: asFetch(fetchFn) })
     const text = Array.from({ length: 60 }, (_, i) => `> Line ${i} of the quoted reply, kept exactly as it was written there.`).join("\n")
@@ -316,7 +316,7 @@ describe("paragraphs longer than a batch", () => {
     expect(out).toBe(pieces.map((p) => `G(${p})`).join("\n"))
   })
 
-  it("L5: send no empty piece for a long paragraph that starts with a line break, and keep the line break", async () => {
+  it("send no empty piece for a long paragraph that starts with a line break, and keep the line break", async () => {
     const fetchFn = googleEcho()
     const { service } = setup((s) => (s.batch.maxCharsPerBatch = 200), { fetchFn: asFetch(fetchFn) })
     const text = `\n${"A sentence that is long enough to need a piece of its own, more or less. ".repeat(4).trim()}`

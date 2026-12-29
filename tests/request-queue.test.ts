@@ -63,7 +63,7 @@ describe("fetchOk", () => {
     expect([empty.status, await empty.text()]).toEqual([204, ""])
   })
 
-  it("L8: reports a body that does not arrive within the timeout as TimeoutError", async () => {
+  it("reports a body that does not arrive within the timeout as TimeoutError", async () => {
     useFakeTimers()
     const fetchFn = async (_url: string, init: RequestInit) =>
       new Response(new ReadableStream({ start: (c) => init.signal!.addEventListener("abort", () => c.error(init.signal!.reason)) }))
@@ -76,7 +76,7 @@ describe("fetchOk", () => {
     expect(error.message).toBe(ENGLISH.t("errTimeout", ["Google", "1"]))
   })
 
-  it("B8: reports the body of an error that does not arrive within the timeout as TimeoutError, and leaves no timer", async () => {
+  it("reports the body of an error that does not arrive within the timeout as TimeoutError, and leaves no timer", async () => {
     useFakeTimers()
     const fetchFn = async (_url: string, init: RequestInit) =>
       new Response(new ReadableStream({ start: (c) => init.signal!.addEventListener("abort", () => c.error(init.signal!.reason)) }), { status: 502 })
@@ -170,14 +170,14 @@ describe("RequestQueue retries", () => {
     expect(delays).toEqual([expected])
   })
 
-  it("B7: runs a task that fails with a TypeError once", async () => {
+  it("runs a task that fails with a TypeError once", async () => {
     const { queue, delays } = recordingQueue(3)
     const task = flaky(new TypeError("x is not a function"), 5)
     await expect(queue.run(task)).rejects.toThrow("x is not a function")
     expect([task.mock.calls.length, delays]).toEqual([1, []])
   })
 
-  it("B6: fails at once when the server asks to wait longer than 30 s", async () => {
+  it("fails at once when the server asks to wait longer than 30 s", async () => {
     const { queue, delays } = recordingQueue()
     const error = new HttpError("quota", 429, 120_000)
     const task = flaky(error)
@@ -195,7 +195,7 @@ describe("RequestQueue retries", () => {
     delays.forEach((d, attempt) => expect(d).toBeLessThanOrEqual(500 * 2 ** attempt))
   })
 
-  it("H1: retries a timeout once and reports the time of both attempts", async () => {
+  it("retries a timeout once and reports the time of both attempts", async () => {
     const { queue, delays } = recordingQueue(3)
     const task = flaky(new TimeoutError("Google", 60_000), 5)
     const error = await queue.run(task).catch((e) => e)
@@ -205,7 +205,7 @@ describe("RequestQueue retries", () => {
     expect(error.message).toBe(ENGLISH.t("errTimeout", ["Google", "120"]))
   })
 
-  it("H1: does not retry a timeout of a queue without timeout retries (AI services)", async () => {
+  it("does not retry a timeout of a queue without timeout retries (AI services)", async () => {
     const queue = new RequestQueue({ concurrency: () => 1, maxRetries: () => 3, timeoutRetries: 0, sleep: async () => {} })
     const task = flaky(new TimeoutError("OpenAI", 60_000), 5)
     await expect(queue.run(task)).rejects.toThrow(ENGLISH.t("errTimeout", ["OpenAI", "60"]))
@@ -238,7 +238,7 @@ describe("RequestQueue retries", () => {
     ["500 as statusCode", { statusCode: 500 }, true],
     ["404", { status: 404 }, false],
     ["fetch failure as fetchOk() reports it", new NetworkError("https://x.example", new TypeError("Failed to fetch")), true],
-    ["R3: the TypeError of fetch() in Gecko, which the AI SDK does not wrap", new TypeError("NetworkError when attempting to fetch resource."), true],
+    ["the TypeError of fetch() in Gecko, which the AI SDK does not wrap", new TypeError("NetworkError when attempting to fetch resource."), true],
     ["a TypeError of a bug", new TypeError("x is not a function"), false],
     ["a TypeError of an address that is no URL", new TypeError("localhost:1188/translate is not a valid URL."), false],
     ["isRetryable wins over status", { status: 503, isRetryable: false }, false],

@@ -244,7 +244,7 @@ describe("requests from pages", () => {
     expect(((await bg.send({ type: "getLocaleMessages", uiLanguage: "auto" })) as { locale: string }).locale).toBe("en")
   })
 
-  it("M1: reads the catalogs of the offline services in use when it starts and when the settings change", async () => {
+  it("reads the catalogs of the offline services in use when it starts and when the settings change", async () => {
     const bergamot = { catalog: vi.fn(async () => new Set(["en>de"])), signature: async () => "" }
     vi.doMock("../src/offline/bergamot", () => ({ getBergamot: () => bergamot }))
     const fetchUrl = vi.fn(async (url: string) => (url.endsWith("dict-index.json") ? jsonResponse({ version: 1, packs: [] }) : google(url)))
@@ -259,7 +259,7 @@ describe("requests from pages", () => {
     vi.doUnmock("../src/offline/bergamot")
   })
 
-  it("M1: translates with the installed dictionary packs at once while the index of the release does not answer", async () => {
+  it("translates with the installed dictionary packs at once while the index of the release does not answer", async () => {
     vi.stubGlobal("indexedDB", new IDBFactory())
     const EN_ZH = tsv("en", "zh-Hans", { hello: "你好", world: "世界" })
     await installPack(packEntry(EN_ZH), "dicts-v1", new DictionaryStore(), { fetchFn: asFetch(releaseServer([EN_ZH])) })
@@ -277,7 +277,7 @@ describe("requests from pages", () => {
     expect(port.posted.find((m) => m.type === "tier" && m.id === 2)).not.toHaveProperty("result.missing")
   })
 
-  it("L4: names the source language for the dictionary with the thresholds of the offline translator", async () => {
+  it("names the source language for the dictionary with the thresholds of the offline translator", async () => {
     const s = createDefaultSettings()
     s.tiers.dictionary = "dictionary"
     const bg = stubBackgroundApi({ stored: stored(s) })
@@ -420,7 +420,7 @@ describe("remote images", () => {
     expect(bg.api.tabs.create).not.toHaveBeenCalled()
   })
 
-  it("A21: opens one settings page for the requests of the pages and of the notices", async () => {
+  it("opens one settings page for the requests of the pages and of the notices", async () => {
     const bg = await start({ stored: stored(createDefaultSettings()) })
     await bg.send({ type: "openOptions", place: { section: "providers", tier: "ai" } })
     expect(bg.api.tabs.create).toHaveBeenCalledWith({ url: "moz-extension://test/options.html?tier=ai#providers" })

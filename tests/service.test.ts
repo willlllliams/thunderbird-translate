@@ -72,7 +72,7 @@ describe("LRU cache", () => {
 })
 
 describe("TranslationService with Google", () => {
-  it("BG4: asks the cache once for a paragraph of the highest tier that it does not hold", async () => {
+  it("asks the cache once for a paragraph of the highest tier that it does not hold", async () => {
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => googleAnswer(init, (q) => `ZH(${q})`))
     const { service, cache } = setup(() => {}, { fetchFn })
     const get = vi.spyOn(cache, "get")
@@ -80,7 +80,7 @@ describe("TranslationService with Google", () => {
     expect(get).toHaveBeenCalledTimes(1)
   })
 
-  it("R1: a page that asks for a paragraph whose request was dropped gets a request of its own", async () => {
+  it("a page that asks for a paragraph whose request was dropped gets a request of its own", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
@@ -106,7 +106,7 @@ describe("TranslationService with Google", () => {
     expect(fetchFn.mock.calls.filter(([, init]) => googleQueries(init).includes("P"))).toHaveLength(1)
   })
 
-  it("B7: names an endpoint that is no URL, without a request and without retries", async () => {
+  it("names an endpoint that is no URL, without a request and without retries", async () => {
     const fetchFn = vi.fn(async () => jsonResponse({ code: 200, data: "Hallo" }))
     const sleep = vi.fn(async () => {})
     const settings = createDefaultSettings()
@@ -117,7 +117,7 @@ describe("TranslationService with Google", () => {
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it("B5: drops the paragraphs of a page that went away, before and while they wait, unless another page waits too", async () => {
+  it("drops the paragraphs of a page that went away, before and while they wait, unless another page waits too", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
@@ -151,7 +151,7 @@ describe("TranslationService with Google", () => {
     expect(fetchFn.mock.calls.map(([, init]) => googleQueries(init))).toEqual([["One"], ["Three"]])
   })
 
-  it("B9: sends nothing to a service whose endpoint moved to a host the user did not allow", async () => {
+  it("sends nothing to a service whose endpoint moved to a host the user did not allow", async () => {
     const fetchFn = vi.fn(async () => jsonResponse({ code: 200, data: "Hallo" }))
     const settings = createDefaultSettings()
     settings.providers.deeplx = { enabled: true, apiKey: "", baseURL: "http://localhost:1188/translate", model: "" }
@@ -163,7 +163,7 @@ describe("TranslationService with Google", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
-  it("R6: a request that waits goes to the host it was made for only while that host is still allowed", async () => {
+  it("a request that waits goes to the host it was made for only while that host is still allowed", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string) => (await gate, jsonResponse({ code: 200, data: "Hallo" })))
@@ -186,7 +186,7 @@ describe("TranslationService with Google", () => {
     expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(["http://localhost:1188/translate"])
   })
 
-  it("B1: sends nothing more once the user took the consent back, also what waits in the queue", async () => {
+  it("sends nothing more once the user took the consent back, also what waits in the queue", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
@@ -523,7 +523,7 @@ describe("TranslationService: tiers, caps and precise mode details", () => {
       expect(second.llm.analyze).not.toHaveBeenCalled()
     })
 
-    it("R7: sends no analysis once no page waits for the batches of the message, and asks again for a page that comes later", async () => {
+    it("sends no analysis once no page waits for the batches of the message, and asks again for a page that comes later", async () => {
       const { llm } = fakeLlm(ANALYSIS)
       let release!: () => void
       const gate = new Promise<void>((resolve) => (release = resolve))
@@ -553,7 +553,7 @@ describe("TranslationService: tiers, caps and precise mode details", () => {
       expect(llm.analyze).toHaveBeenCalledTimes(1)
     })
 
-    it("M2: keeps the analysis of a retranslation in the cache when the older analysis answers later", async () => {
+    it("keeps the analysis of a retranslation in the cache when the older analysis answers later", async () => {
       const { llm, prefixes } = fakeLlm(ANALYSIS)
       let release!: () => void
       const gate = new Promise<void>((resolve) => (release = resolve))
@@ -635,7 +635,7 @@ describe("retranslation (bypassCache)", () => {
     expect(await running).toBe("R1(Same)")
   })
 
-  it("M2: keeps the retranslation in the cache when the older request answers later", async () => {
+  it("keeps the retranslation in the cache when the older request answers later", async () => {
     let release!: () => void
     const fetchFn = rounds(new Promise<void>((resolve) => (release = resolve)))
     const { service } = setup(() => {}, { fetchFn })
@@ -648,7 +648,7 @@ describe("retranslation (bypassCache)", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
-  it("M2: lets a request during a retranslation share its result", async () => {
+  it("lets a request during a retranslation share its result", async () => {
     let release!: () => void
     const fetchFn = rounds(new Promise<void>((resolve) => (release = resolve)))
     const { service } = setup(() => {}, { fetchFn })

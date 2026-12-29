@@ -27,7 +27,7 @@ describe("hooks", () => {
     expect(exported(source("e2e", "hooks", name))).toEqual(exported(source("hooks", name)))
   })
 
-  it("A3: docs/development.md calls a hook inside an if, since scripts/build.mjs refuses the call of (void 0) that hook?.() becomes", () => {
+  it("docs/development.md calls a hook inside an if, since scripts/build.mjs refuses the call of (void 0) that hook?.() becomes", () => {
     expect(readFileSync(join(root, "docs", "development.md"), "utf8")).toContain("`if (hook) hook(args)`")
   })
 

@@ -421,7 +421,7 @@ describe("the consent for images", () => {
     expect((await s.ask({ fresh: true })).status).toBe("error")
   })
 
-  it("C3: holds for one message only at the host the panel named", async () => {
+  it("holds for one message only at the host the panel named", async () => {
     const s = service({ settings: settingsWithImages((x) => (x.image.confirmEachMessage = true)), deps: { hasOrigin: async () => true } })
     s.images.open("s1", 3)
     await s.images.grant("s1", ["openai"], true, ["api.openai.com"])
@@ -432,7 +432,7 @@ describe("the consent for images", () => {
     expect((await s.ask()).status).toBe("done")
   })
 
-  it("B1: is checked again when the request leaves the queue: an image waiting there is not sent after the consent went", async () => {
+  it("is checked again when the request leaves the queue: an image waiting there is not sent after the consent went", async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const s = service({ settings: settingsWithImages((x) => (x.image.concurrency = 1)) })
@@ -462,7 +462,7 @@ describe("the consent for images", () => {
   })
 })
 
-describe("R5: models that reason even with thinking off", () => {
+describe("models that reason even with thinking off", () => {
   it("get room for their reasoning beyond the answer of an image", async () => {
     const limit = async (id: string, model: string) => {
       const s = service({ settings: settingsWithImages((x) => ((x.tiers.ai = id), (x.providers[id] = { enabled: true, apiKey: "k", baseURL: "", model }), (x.imageConsent = [id]))) })
@@ -482,7 +482,7 @@ describe("the limits of a message", () => {
     return files.get(part)!
   }
 
-  it("M2: send at most the images per message of the settings, whatever the content script draws again, and as many again after a retranslation", async () => {
+  it("send at most the images per message of the settings, whatever the content script draws again, and as many again after a retranslation", async () => {
     const s = service({ settings: settingsWithImages((x) => (x.image.maxPerMessage = 2)), deps: { part: async (_m, part) => fileOf(part) } })
     const answers = await Promise.all(["1.2", "1.3", "1.4"].map((part, i) => s.ask({ source: { part }, index: i + 1 })))
     // They arrive at the same time: which one is left out depends on the order their bytes are read in.
@@ -503,7 +503,7 @@ describe("the limits of a message", () => {
     expect(s.read).toHaveBeenCalledTimes(4)
   })
 
-  it("R2: the images a retranslation aborted give back their count to their own translation, not to the new one", async () => {
+  it("the images a retranslation aborted give back their count to their own translation, not to the new one", async () => {
     let hold = true
     const s = service({
       settings: settingsWithImages((x) => ((x.image.maxPerMessage = 2), (x.image.concurrency = 4))),
@@ -521,7 +521,7 @@ describe("the limits of a message", () => {
     expect(s.read).toHaveBeenCalledTimes(4)
   })
 
-  it("M2: an image on its way when the content script draws again goes once", async () => {
+  it("an image on its way when the content script draws again goes once", async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => (release = resolve))
     const s = service({ answer: async () => (await gate, { text: TABLE, truncated: false }) })
@@ -533,7 +533,7 @@ describe("the limits of a message", () => {
     expect(s.read).toHaveBeenCalledTimes(1)
   })
 
-  it("M1: what waits is not sent once the content script went away, translates the message again, or the mode is off", async () => {
+  it("what waits is not sent once the content script went away, translates the message again, or the mode is off", async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => (release = resolve))
     const signals: (AbortSignal | undefined)[] = []
@@ -714,7 +714,7 @@ describe("the session of a content script", () => {
     expect((await answer).status).toBe("done")
   })
 
-  it("M3: reads the parts of the message it was opened for only, while the tab shows it, and only under the name of their address", async () => {
+  it("reads the parts of the message it was opened for only, while the tab shows it, and only under the name of their address", async () => {
     let shown = 42
     const s = service({ deps: { displayed: async () => shownMessage(shown) } })
     s.images.open("s1", 3)
@@ -737,7 +737,7 @@ describe("the session of a content script", () => {
     expect(await nameless.ask({ source: { part: "1.1.6", name: "notice.png" } })).toMatchObject({ status: "done" })
   })
 
-  it("M4: leaves out an image with too many pixels before it is decoded, and decodes one image at a time", async () => {
+  it("leaves out an image with too many pixels before it is decoded, and decodes one image at a time", async () => {
     const huge = service({ file: new File([png(6000, false, [10000, 5000])], "chart.png", { type: "image/png" }) })
     const reason = ENGLISH.t("imageTooManyPixels", [40])
     expect(await huge.ask()).toEqual({ status: "skipped", reason })
@@ -757,7 +757,7 @@ describe("the session of a content script", () => {
     expect([codec.decode.mock.calls.length, most]).toEqual([2, 1])
   })
 
-  it("M5: sends the glossary to a vision service of its own only once it may receive the text of messages", async () => {
+  it("sends the glossary to a vision service of its own only once it may receive the text of messages", async () => {
     const s = service({ settings: settingsWithImages((x) => ((x.image.provider = "gemini"), (x.providers.gemini = { enabled: true, apiKey: "g", baseURL: "", model: "" }), (x.imageConsent = ["gemini"]))) })
     expect(toPublicSettings(s.settings).image.glossary).toBe(false)
     await s.ask({ context: "mail-1" })
@@ -773,7 +773,7 @@ describe("the session of a content script", () => {
 })
 
 describe("the size of an image from its header", () => {
-  it("A14: reads the type, the size and the animation of a file by one sniffing of its type", () => {
+  it("reads the type, the size and the animation of a file by one sniffing of its type", () => {
     const files = [png(), gif(2), webp(0x02), new Uint8Array([0xff, 0xd8, 0x00, 0x00]), new Uint8Array([0x42, 0x4d, 0, 0])]
     expect(files.map((bytes) => [sniffImageType(bytes), imageSize(bytes) !== null, isAnimated(bytes)])).toEqual([
       ["image/png", true, false],
@@ -823,7 +823,7 @@ describe("the Port and the other requests", () => {
     expect(forgetSession).toHaveBeenCalledWith("5:1")
   })
 
-  it("S1: keeps the question of a consent panel for the popup of its tab, records the answer of the popup, then tells the panel", async () => {
+  it("keeps the question of a consent panel for the popup of its tab, records the answer of the popup, then tells the panel", async () => {
     stubBrowser()
     const question = { kind: "image" as const, need: { id: "openai", host: "api.openai.com" }, count: 0, each: true, glossary: false, maxLongEdge: 1568, format: "JPEG" }
     const text = { kind: "text" as const, needs: [{ id: "google-free", host: "translate.googleapis.com" }], uses: ["paragraphs" as const] }
@@ -1018,7 +1018,7 @@ describe("a remote image", () => {
     expect(remoteFetch).toHaveBeenCalledTimes(2)
   })
 
-  it("C2: sends nothing when the server answers the second read with other bytes, or with a format whose size cannot be read", async () => {
+  it("sends nothing when the server answers the second read with other bytes, or with a format whose size cannot be read", async () => {
     const unreadable = { status: "skipped", reason: ENGLISH.t("imageUnreadable") }
     let reads = 0
     const changing = remote({ respond: () => pngResponse(++reads === 1 ? png() : png(5000, false, [10000, 10000])) })
@@ -1085,7 +1085,7 @@ describe("a remote image", () => {
     expect(answers.map((a) => a.status)).toEqual(["done", "done", "done", "done", "done", "skipped"])
   })
 
-  it("A1: is never read from this computer or the local network, except the server the e2e build names", async () => {
+  it("is never read from this computer or the local network, except the server the e2e build names", async () => {
     const { askRemote, remoteFetch, imageUrls, hasOrigin } = remote({ granted: ["http://*/*"], urls: ["http://192.168.1.1/cam.jpg"] })
     expect(await askRemote("http://192.168.1.1/cam.jpg", { action: "peek" })).toEqual({ status: "skipped", reason: ENGLISH.t("imageRemotePrivate") })
     expect(await askRemote("http://192.168.1.1/cam.jpg")).toEqual({ status: "skipped", reason: ENGLISH.t("imageRemotePrivate") })
@@ -1098,7 +1098,7 @@ describe("a remote image", () => {
     expect((await e2e.askRemote("http://127.0.0.1:8123/remote/offer.png")).status).toBe("done")
   })
 
-  it("A3: in mode ask is not requested before a click, and shows the result of the bytes translated last at its address in the message", async () => {
+  it("in mode ask is not requested before a click, and shows the result of the bytes translated last at its address in the message", async () => {
     let bytes = png(5000)
     const s = remote({ mode: "ask", urls: [URL_A, URL_B], respond: () => pngResponse(bytes) })
     expect(await s.askRemote(URL_A, { action: "peek" })).toEqual({ status: "ready" })
@@ -1128,7 +1128,7 @@ describe("a remote image", () => {
     expect([other.remoteFetch.mock.calls.length, gone.remoteFetch.mock.calls.length]).toEqual([0, 0])
   })
 
-  it("B2: in mode ask finds the result at the address by the Message-ID, which stays when Thunderbird restarts; a message without one keeps nothing", async () => {
+  it("in mode ask finds the result at the address by the Message-ID, which stays when Thunderbird restarts; a message without one keeps nothing", async () => {
     let shown = shownMessage(42)
     const s = remote({ mode: "ask", deps: { displayed: async () => shown } })
     expect((await s.askRemote(URL_A)).status).toBe("done")
@@ -1144,7 +1144,7 @@ describe("a remote image", () => {
     expect(s.remoteFetch).toHaveBeenCalledTimes(1)
   })
 
-  it("IM1: after the server answered with other bytes the next request reads the image anew; a request that failed is tried again with the bytes kept", async () => {
+  it("after the server answered with other bytes the next request reads the image anew; a request that failed is tried again with the bytes kept", async () => {
     const unreadable = { status: "skipped", reason: ENGLISH.t("imageUnreadable") }
     let reads = 0
     const changing = remote({ respond: () => pngResponse(png(5000 + ++reads)) })
@@ -1163,7 +1163,7 @@ describe("a remote image", () => {
     expect(flaky.remoteFetch).toHaveBeenCalledTimes(1)
   })
 
-  it("IM2: a result shown from the cache in mode on is still found after the mode changes to ask", async () => {
+  it("a result shown from the cache in mode on is still found after the mode changes to ask", async () => {
     const s = remote({ urls: [URL_A, URL_B] })
     expect((await s.askRemote(URL_A)).status).toBe("done")
     // The same bytes at another address: the peek shows the cached result.
@@ -1174,7 +1174,7 @@ describe("a remote image", () => {
     expect(s.remoteFetch).toHaveBeenCalledTimes(fetched)
   })
 
-  it("IM4: lets go of the bytes of an image the filters leave out or the cache answers, and of those of a session pushed out", async () => {
+  it("lets go of the bytes of an image the filters leave out or the cache answers, and of those of a session pushed out", async () => {
     const held = new HeldImages()
     const small = remote({ respond: () => pngResponse(png(3000)), deps: { held } })
     expect((await small.askRemote(URL_A, { action: "peek" })).status).toBe("skipped")
@@ -1191,7 +1191,7 @@ describe("a remote image", () => {
     expect(held.bytes).toBe(0)
   })
 
-  it("IM8: leaves out a part or a data: image above the limit of one image without reading it", async () => {
+  it("leaves out a part or a data: image above the limit of one image without reading it", async () => {
     const tooLarge = { status: "skipped", reason: ENGLISH.t("imageRemoteTooLarge", [15]) }
     const file = new File([png()], "chart.png", { type: "image/png" })
     Object.defineProperty(file, "size", { value: IMAGE_MAX_BYTES + 1 })
@@ -1204,7 +1204,7 @@ describe("a remote image", () => {
     expect(dataBytes("data:image/png;base64,AAEC")).toEqual({ bytes: new Uint8Array([0, 1, 2]), type: "image/png" })
   })
 
-  it("A9: tells for an image beyond the ones peeked at whether the access is there, and reads nothing", async () => {
+  it("tells for an image beyond the ones peeked at whether the access is there, and reads nothing", async () => {
     const without = remote({ granted: [] })
     expect(await without.askRemote(URL_A, { action: "access" })).toEqual({ status: "access" })
     const allowed = remote()
@@ -1213,7 +1213,7 @@ describe("a remote image", () => {
     expect([allowed.remoteFetch.mock.calls.length, allowed.imageUrls.mock.calls.length, allowed.part.mock.calls.length]).toEqual([0, 0, 0])
   })
 
-  it("A4: a request of a translation that a retranslation replaced while it read its image sends nothing and counts nothing", async () => {
+  it("a request of a translation that a retranslation replaced while it read its image sends nothing and counts nothing", async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => (release = resolve))
     const remoteFetch = vi.fn(async (url: string | URL | Request) => {
@@ -1234,7 +1234,7 @@ describe("a remote image", () => {
     expect(s.codec.decode).toHaveBeenCalledTimes(1)
   })
 
-  it("A5: a retranslation while a peek reads the image shares the reading instead of failing", async () => {
+  it("a retranslation while a peek reads the image shares the reading instead of failing", async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => (release = resolve))
     const remoteFetch = vi.fn(async () => (await gate, pngResponse()))

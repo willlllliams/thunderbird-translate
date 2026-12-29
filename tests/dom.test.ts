@@ -497,7 +497,7 @@ describe("controller", () => {
 })
 
 describe("sample translations of a page", () => {
-  it("U27: show in the style of the settings and the interface language, each paragraph replacing what it showed", () => {
+  it("show in the style of the settings and the interface language, each paragraph replacing what it showed", () => {
     document.body.innerHTML = "<div id=box><p>Hello</p></div>"
     const box = document.getElementById("box")!
     const p = box.querySelector("p")!

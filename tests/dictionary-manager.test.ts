@@ -87,7 +87,7 @@ describe("dictionary manager", () => {
     expect(refreshed.error).toBeDefined()
   })
 
-  it("S4: keeps the index of the tag of the settings and of the tag asked for last only", async () => {
+  it("keeps the index of the tag of the settings and of the tag asked for last only", async () => {
     const m = managerFor({ "dicts-v1": [EN_DE], "dicts-v2": [FR_EN], "dicts-v3": [EN_DE] })
     await m.manager.list()
     await m.manager.list({ tag: "dicts-v2" })

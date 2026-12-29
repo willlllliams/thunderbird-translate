@@ -31,7 +31,7 @@ async function open(settings: Settings = createDefaultSettings("en")) {
 }
 
 describe("SettingsSession", () => {
-  it("M3: keeps the edits pending after a failed save and writes them with the next flush", async () => {
+  it("keeps the edits pending after a failed save and writes them with the next flush", async () => {
     const page = await open()
     const errors: unknown[] = []
     page.session.onSaveError = (error) => errors.push(error)
@@ -47,7 +47,7 @@ describe("SettingsSession", () => {
     expect([failed, saved]).toEqual([false, true])
   })
 
-  it("M3: reports success when nothing is pending, without writing", async () => {
+  it("reports success when nothing is pending, without writing", async () => {
     const page = await open()
     expect(await page.session.flush()).toBe(true)
     expect(page.set).not.toHaveBeenCalled()
@@ -65,7 +65,7 @@ describe("SettingsSession", () => {
     expect(page.stored()).toMatchObject({ mode: "translation-only", autoTranslate: true })
   })
 
-  it("L2: keeps an edit made during a save that restores the value the page started from", async () => {
+  it("keeps an edit made during a save that restores the value the page started from", async () => {
     const page = await open()
     const { session } = page
     session.settings.mode = "translation-only"
@@ -83,7 +83,7 @@ describe("SettingsSession", () => {
     expect(page.stored().mode).toBe("bilingual")
   })
 
-  it("L2: takes over changes made elsewhere during a save, next to the page's own edit", async () => {
+  it("takes over changes made elsewhere during a save, next to the page's own edit", async () => {
     const page = await open()
     const { session } = page
     session.settings.mode = "translation-only"
@@ -99,7 +99,7 @@ describe("SettingsSession", () => {
     expect(page.stored()).toMatchObject({ mode: "translation-only", autoTranslate: true })
   })
 
-  it("L2: redraws a control once it loses the focus when its setting changed elsewhere meanwhile", async () => {
+  it("redraws a control once it loses the focus when its setting changed elsewhere meanwhile", async () => {
     const page = await open()
     document.body.innerHTML = '<input id="targetLang"><button id="other"></button>'
     const input = page.session.bind("targetLang", "change", (el) => (el.value = page.session.settings.targetLang), (el) => (page.session.settings.targetLang = el.value))

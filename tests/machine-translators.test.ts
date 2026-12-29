@@ -136,7 +136,7 @@ describe("Baidu Translate", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
-  it("B2: with source language auto, sends the paragraphs of each detected language in a request of their own", async () => {
+  it("with source language auto, sends the paragraphs of each detected language in a request of their own", async () => {
     const settings = createDefaultSettings("en")
     settings.providers.baidu = { ...emptyProviderConfig(), enabled: true, appId: "id", apiKey: "key", edition: "premium" }
     const fetchFn = stub((_url, init) => ({ from: "auto", trans_result: form(init.body).get("q")!.split("\n").map((line) => ({ dst: `T(${line})` })) }))

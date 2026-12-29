@@ -19,7 +19,7 @@ describe("locale tables", () => {
     const answer = await messages("de")
     expect(answer.locale).toBe("de")
     expect(answer.messages.actionTitle).toBe(localeText("de", "actionTitle"))
-    // X1: with the English texts under it, since the content script bundles none.
+    // With the English texts under it, since the content script bundles none.
     const english = await messages("en")
     expect(Object.keys(answer.messages)).toEqual(expect.arrayContaining(Object.keys(english.messages)))
     expect(english.messages.actionTitle).toBe(localeText("en", "actionTitle"))
@@ -27,7 +27,7 @@ describe("locale tables", () => {
     expect((await messages("auto")).locale).toBe("en")
   })
 
-  it("L6: reads the messages of a locale again after a failed read instead of keeping English", async () => {
+  it("reads the messages of a locale again after a failed read instead of keeping English", async () => {
     const { messages, fetch } = tables()
     const read = fetch.getMockImplementation()!
     fetch.mockImplementationOnce(async () => Promise.reject(new TypeError("file busy")))

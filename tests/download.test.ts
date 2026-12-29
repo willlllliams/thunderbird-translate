@@ -46,7 +46,7 @@ describe("download body", () => {
     expect(await read(chunked([[1]], { "content-length": "many" }))).toMatchObject({ bytes: [1] })
   })
 
-  it("A18: stops at a limit: by the announced length before reading, by the bytes received, also for a body without a stream", async () => {
+  it("stops at a limit: by the announced length before reading, by the bytes received, also for a body without a stream", async () => {
     const signal = new AbortController().signal
     const announced = chunked([[1, 2, 3]], { "content-length": "3" })
     await expect(readBody(announced, () => {}, signal, 2)).rejects.toBeInstanceOf(BodyTooLargeError)

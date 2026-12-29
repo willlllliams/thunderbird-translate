@@ -107,7 +107,7 @@ describe("popup", () => {
       expect(document.querySelector<HTMLElement>("#offlineMissing")!.hidden).toBe(true)
     })
 
-    it("L3: marks in red only what a service lacks, not that another one does not support the languages", async () => {
+    it("marks in red only what a service lacks, not that another one does not support the languages", async () => {
       const status: OfflineStatus = { dictionary: { missing: [], unsupported: true }, bergamot: { missing: ["en>zh-Hans"], unsupported: false } }
       await openPage("popup", offlineSettings(), { respond: (req) => (req.type === "offlineStatus" ? status : undefined) })
       const hint = document.querySelector<HTMLElement>("#offlineMissing")!
@@ -727,7 +727,7 @@ describe("settings changed in another page", () => {
   })
 })
 
-describe("U10: the styles of the message", () => {
+describe("the styles of the message", () => {
   it("use logical sides, so lines and gaps stand at the start of a right-to-left translation", () => {
     const css = readFileSync(join(__dirname, "..", "static", "content.css"), "utf8")
     const rules = Array.from(css.matchAll(/([^{}]+)\{([^}]*)\}/g), ([, selector, body]) => [selector.trim(), body] as const)
@@ -737,7 +737,7 @@ describe("U10: the styles of the message", () => {
   })
 })
 
-describe("R52: the hidden originals of translation only", () => {
+describe("the hidden originals of translation only", () => {
   it("stay hidden whatever the styles of the message say about spans", () => {
     const css = readFileSync(join(__dirname, "..", "static", "content.css"), "utf8")
     expect(css).toMatch(/\.tt-original\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/)

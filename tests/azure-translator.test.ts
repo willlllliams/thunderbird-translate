@@ -78,7 +78,7 @@ describe("Azure Translator limits", () => {
     expect(AZURE_LIMITS).toEqual({ maxItems: 1000, maxChars: 50_000 })
   })
 
-  it("B26: get batches within them and within the settings from the translation service, each one request, in order", async () => {
+  it("get batches within them and within the settings from the translation service, each one request, in order", async () => {
     const f = azureFetch()
     const settings = createDefaultSettings("en")
     settings.providers["microsoft-free"] = { ...settings.providers["microsoft-free"], mode: "key", apiKey: "KEY", baseURL: AZURE_URL }

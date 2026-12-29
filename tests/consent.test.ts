@@ -43,7 +43,7 @@ describe("consent panel", () => {
     ])
     // Asked again while open: the same question.
     expect(consent.ask([GOOGLE], "paragraphs")).toBe(answer)
-    // S1: "Allow…" hands the question to the popup; the panel waits for its answer.
+    // "Allow…" hands the question to the popup; the panel waits for its answer.
     click("consentReview")
     expect(review).toHaveBeenCalledWith([GOOGLE, CUSTOM], ["paragraphs"])
     let answered = false
@@ -57,7 +57,7 @@ describe("consent panel", () => {
     expect(closed).not.toHaveBeenCalled()
   })
 
-  it("U1: asked for another service while open, lists both and says the whole message goes, with the same answer", async () => {
+  it("asked for another service while open, lists both and says the whole message goes, with the same answer", async () => {
     const consent = new ConsentPanel({ root: () => document.body, review: vi.fn(), closed: vi.fn() })
     const first = consent.ask([GOOGLE], "paragraphs")
     buttons()[0].focus()
@@ -78,7 +78,7 @@ describe("consent panel", () => {
     expect(panel()!.textContent).toContain(ENGLISH.t("consentBody"))
   })
 
-  it("D1: takes the focus only when asked to, on itself and never on a button, so no key answers it", async () => {
+  it("takes the focus only when asked to, on itself and never on a button, so no key answers it", async () => {
     const consent = new ConsentPanel({ root: () => document.body, review: vi.fn(), closed: vi.fn() })
     const before = document.activeElement
     void consent.ask([GOOGLE], "paragraphs")
@@ -136,7 +136,7 @@ describe("what is sent", () => {
 })
 
 describe("controller", () => {
-  it("CT1: two starts that wait for the same panel start the message once and leave it as it was", async () => {
+  it("two starts that wait for the same panel start the message once and leave it as it was", async () => {
     const translate = answering((text) => ({ ok: true, text }))
     // The panel answers a question asked again while it is open with the same promise.
     let allow!: (ok: boolean) => void
@@ -213,7 +213,7 @@ describe("controller", () => {
     expect(translate).toHaveBeenCalledTimes(1)
   })
 
-  it("R53: asks again in the same message when the host of an allowed service changed or the consent was taken back", async () => {
+  it("asks again in the same message when the host of an allowed service changed or the consent was taken back", async () => {
     const translate = answering((text) => ({ ok: true, text }))
     const consent = consentDeps([true, true, true])
     const c = new TranslationController({ root: () => document.body, translate, consent })
@@ -256,7 +256,7 @@ describe("controller", () => {
 })
 
 describe("content client", () => {
-  it("S1: shows the panel on the message, hands the question to the popup, and translates once the popup allowed", async () => {
+  it("shows the panel on the message, hands the question to the popup, and translates once the popup allowed", async () => {
     const port = pagePort()
     const sendMessage = vi.fn(async (_req: BackgroundRequest): Promise<unknown> => undefined)
     vi.stubGlobal("browser", {
@@ -269,7 +269,7 @@ describe("content client", () => {
     port.push({ type: "toggle" })
     await until(() => expect(panel()).not.toBeNull())
     expect(port.posted("translate")).toEqual([])
-    // D1: asked by a command, the panel itself takes the focus.
+    // Asked by a command, the panel itself takes the focus.
     expect(document.activeElement).toBe(panel())
     click("consentReview")
     expect(port.posted("consentAsk")).toEqual([{ type: "consentAsk", question: { kind: "text", needs: [GOOGLE], uses: ["paragraphs"] } }])
@@ -281,7 +281,7 @@ describe("content client", () => {
     expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "grantConsent" }))
   })
 
-  it("D1: a panel of automatic translation leaves the focus where it is", async () => {
+  it("a panel of automatic translation leaves the focus where it is", async () => {
     const port = pagePort()
     vi.stubGlobal("browser", {
       runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
@@ -321,7 +321,7 @@ describe("content client", () => {
     expect(panel()).toBeNull()
   })
 
-  it("U1: a summary asked while the panel of the translation is open shows its service there, and the popup gets both", async () => {
+  it("a summary asked while the panel of the translation is open shows its service there, and the popup gets both", async () => {
     const port = pagePort()
     vi.stubGlobal("browser", {
       runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
@@ -342,7 +342,7 @@ describe("content client", () => {
     await until(() => expect(port.posted("summary")).toHaveLength(1))
   })
 
-  it("CT2: a service allowed for the translation is not asked again for the summary of the message, and the summary panel says what it sends", async () => {
+  it("a service allowed for the translation is not asked again for the summary of the message, and the summary panel says what it sends", async () => {
     const port = pagePort()
     vi.stubGlobal("browser", {
       runtime: { connect: () => port, sendMessage: vi.fn(async () => undefined) },
