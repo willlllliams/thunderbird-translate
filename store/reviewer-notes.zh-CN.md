@@ -143,5 +143,5 @@ Ollama 和 LM Studio 是运行在用户自己电脑上的 AI 服务器。它们�
 - 本地化名称（de、es、fr、pt_BR、ru、vi）：“für”“para”“pour”“para”“для”“cho”都是“for”的意思，每个名称都是“<名称> for Thunderbird”的形式。
 - 可能未使用的权限 `sensitiveDataUpload`、`storage`、`unlimitedStorage`：见上文“权限”。
 - 可能未使用的文件：`bergamot-translator.js` 由 `bergamot-worker.js` 用 `importScripts()` 加载，`bergamot-translator.wasm.zst` 由它用 `fetch()` 读取；`welcome.html`（及 `welcome.css`）是新手引导，安装后以及从弹出面板和设置页通过 `tabs.create()` 打开。
-- 针对 `fetch()` 调用的用户数据外传检查：`src/offline/bergamot/manager.ts`（从 Mozilla 读取模型列表和模型文件，两处调用）和 `src/offline/bergamot/index.ts`（它使用的 fetch）不发送用户数据；`src/offline/bergamot/worker.ts` 和 `src/shared/i18n-ext.ts` 读取扩展自身的文件；`scripts/fetch-bergamot.mjs` 属于构建脚本，只在缺少随包引擎时下载。邮件文字只在用户通过同意面板后发往翻译服务。
+- 针对 `fetch()` 调用的用户数据外传检查：`src/offline/bergamot/manager.ts`（从 Mozilla 读取模型列表和模型文件，两处调用）和 `src/offline/bergamot/index.ts`（它使用的 fetch）不发送用户数据；`src/offline/bergamot/worker.ts` 和 `src/shared/i18n-ext.ts` 读取扩展自身的文件。邮件文字只在用户通过同意面板后发往翻译服务。
 - 构建过程审核和 `package.json` 的构建配置（未声明的构建来源，unsure）：只有 `npm ci` 和 `npm run build`；`package.json` 中没有生命周期脚本。

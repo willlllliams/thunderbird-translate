@@ -52,7 +52,6 @@ During development you can load the extension without packing it. In Thunderbird
 | `npm run e2e` | end-to-end test in a headless Thunderbird against a local mock server |
 | `npm run live-test` | calls the real Google and Microsoft endpoints through the extension's own modules, with and without a source language, and DeepL, Baidu, Youdao and Caiyun with the keys in the environment variables named at the top of `scripts/live-test.mjs`; a service without its key is skipped |
 | `npm run source-zip` | packs the source archive for addons.thunderbird.net, see [Release process](#release-process) |
-| `npm run fetch:bergamot` | checks the vendored Bergamot engine; without it, downloads the pinned engine into `.cache/` |
 
 ## Unit tests and coverage
 

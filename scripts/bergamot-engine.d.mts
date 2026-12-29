@@ -12,4 +12,3 @@ export const BERGAMOT_WASM: {
 export const BERGAMOT_WASM_FILE: string
 export const VENDOR_WASM: string
 export function verifyBergamotWasm(bytes: Uint8Array): void
-export function ensureBergamotWasm(vendorFile?: string): Promise<string>

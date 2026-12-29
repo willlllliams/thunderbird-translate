@@ -5,7 +5,7 @@
 // copyright line is missing. The build reads every text from node_modules/ and licenses/; it does not use the network.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { BERGAMOT_WASM } from "./fetch-bergamot.mjs"
+import { BERGAMOT_WASM } from "./bergamot-engine.mjs"
 
 /**
  * Every npm package that may be bundled, with its license (the SPDX name of its package.json). `licenseFile` replaces the

@@ -20,7 +20,7 @@ This directory holds the two files of the Bergamot translation engine that the e
 | sha256 after zstd decompression (4,960,506 bytes) | `f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926` |
 | License | Mozilla Public License 2.0; the binary contains Marian (MIT License) and the libraries under `inference/3rd_party` of the revision above, listed in `THIRD-PARTY-NOTICES.txt` of the extension |
 
-`scripts/fetch-bergamot.mjs` pins these values. `npm run build` checks both hashes of this file and stops when they differ. Only when the file is missing does the build download it from the address above into `.cache/bergamot/` and check it the same way.
+`scripts/bergamot-engine.mjs` pins these values. `npm run build` checks both hashes of this file and stops when they differ.
 
 ## bergamot-translator.js
 
@@ -37,4 +37,4 @@ The glue is generated code: it contains the synchronous `XMLHttpRequest` and the
 
 ## Updating
 
-Do not edit either file. The glue and the binary must come from the same build: to move to a newer engine, replace both files, update the pinned values in `scripts/fetch-bergamot.mjs` and this page in the same change, and run `npm test` (`tests/vendor-bergamot.test.ts` compares this page with the pinned values).
+Do not edit either file. The glue and the binary must come from the same build: to move to a newer engine, replace both files, update the pinned values in `scripts/bergamot-engine.mjs` and this page in the same change, and run `npm test` (`tests/vendor-bergamot.test.ts` compares this page with the pinned values).

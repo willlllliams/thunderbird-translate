@@ -1,8 +1,7 @@
 // Interface text: locales/<locale>.json (flat key → text, en.json is the reference)
 // → dist/_locales/<locale>/messages.json in the WebExtension format.
 //
-//   node scripts/locales.mjs            check every locale against en.json
-//   node scripts/locales.mjs --out DIR  check, then write DIR/<locale>/messages.json
+// node scripts/locales.mjs checks every locale against en.json; scripts/build.mjs checks and writes them.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -89,11 +88,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const problems = checkLocales(sources)
   for (const p of problems) console.error(p)
   if (problems.length) process.exit(1)
-  const outIndex = process.argv.indexOf("--out")
-  if (outIndex > 0 && process.argv[outIndex + 1]) {
-    const written = writeLocales(resolve(process.argv[outIndex + 1]), sources)
-    console.log(`wrote ${written.length} locales: ${written.join(", ")}`)
-  } else {
-    console.log(`${Object.keys(sources).length} locales OK (${Object.keys(sources[REFERENCE_LOCALE]).length} keys each)`)
-  }
+  console.log(`${Object.keys(sources).length} locales OK (${Object.keys(sources[REFERENCE_LOCALE]).length} keys each)`)
 }

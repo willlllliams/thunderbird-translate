@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
 import { zipSync } from "fflate"
 import { checkLocales, readLocaleSources, writeLocales } from "./locales.mjs"
-import { BERGAMOT_WASM_FILE, ensureBergamotWasm } from "./fetch-bergamot.mjs"
+import { BERGAMOT_WASM_FILE, VENDOR_WASM, verifyBergamotWasm } from "./bergamot-engine.mjs"
 import { e2eHooks } from "./e2e-hooks.mjs"
 import { thirdPartyNotices } from "./notices.mjs"
 
@@ -51,9 +51,10 @@ if (e2e) {
   writeFileSync(join(dist, "manifest.json"), `${JSON.stringify(built, null, 2)}\n`)
   cpSync(join(root, "src", "e2e", "capture"), join(dist, "e2e", "capture"), { recursive: true })
 }
-// Bergamot offline engine: glue script (vendor/) and the pinned, zstd-compressed wasm (downloaded to .cache/).
+// Bergamot offline engine (vendor/): the glue script and the zstd-compressed wasm, which must be the pinned one.
 cpSync(join(root, "vendor", "bergamot", "bergamot-translator.js"), join(dist, "bergamot-translator.js"))
-cpSync(await ensureBergamotWasm(), join(dist, BERGAMOT_WASM_FILE))
+verifyBergamotWasm(readFileSync(VENDOR_WASM))
+cpSync(VENDOR_WASM, join(dist, BERGAMOT_WASM_FILE))
 
 // _locales/<locale>/messages.json from locales/*.json; refuse to build with incomplete translations.
 const localeSources = readLocaleSources()
