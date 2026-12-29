@@ -1109,6 +1109,16 @@ describe("a remote image", () => {
     expect([other.remoteFetch.mock.calls.length, gone.remoteFetch.mock.calls.length]).toEqual([0, 0])
   })
 
+  it("in mode auto requests nothing for the peek of a message shown again by itself, and shows the result at the address", async () => {
+    const s = remote()
+    expect(await s.askRemote(URL_A, { action: "peek", cachedOnly: true })).toEqual({ status: "ready" })
+    expect(s.remoteFetch).not.toHaveBeenCalled()
+    expect((await s.askRemote()).status).toBe("done")
+    s.images.open("s2", 3)
+    expect(await s.images.request("s2", 3, { source: { url: URL_A }, width: 400, height: 200, index: 1, action: "peek", round: 1, cachedOnly: true })).toMatchObject({ status: "done", cached: true })
+    expect(s.remoteFetch).toHaveBeenCalledTimes(1)
+  })
+
   it("in mode ask finds the result at the address by the Message-ID, which stays when Thunderbird restarts; a message without one keeps nothing", async () => {
     let shown = shownMessage(42)
     const s = remote({ mode: "ask", deps: { displayed: async () => shown } })

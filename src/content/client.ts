@@ -5,7 +5,9 @@
  * the displayed message, the welcome page one on its sample message. The
  * content script also opens the summary by itself when the settings ask for
  * it: once per message, when a translation starts or as soon as the message
- * is on screen, and only for a message with text.
+ * is on screen, and only for a message with text. The translation and the
+ * summary the user left open in a message show again by themselves, from the
+ * cache alone ("restore").
  */
 
 import { ext } from "../shared/ext"
@@ -128,7 +130,8 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
         root,
         collapsed: () => current?.summary.collapsed === true,
         lang: () => current?.targetLang,
-        request: (fresh) => summaryRequests.ask((id) => post({ type: "summary", id, text: controller.messageText(), ...(fresh ? { bypassCache: true } : {}) })),
+        request: (fresh, cachedOnly) => summaryRequests.ask((id) => post({ type: "summary", id, text: controller.messageText(), ...(fresh ? { bypassCache: true } : {}), ...(cachedOnly ? { cachedOnly } : {}) })),
+        opened: (open) => void post({ type: "summaryOpen", open }),
       })
     : undefined
   const summary = summaryPanel && consentPanel && summaryOpener({ panel: summaryPanel, consent: consentPanel, allowed, current: () => current, messageText: () => controller.messageText() })
@@ -169,8 +172,8 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
       }
       probe?.state(state)
       showSummaryButton(state.active)
-      // A translation started: with either automatic mode the summary comes with it, in one request with the analysis of precise translation where it can.
-      if (state.active && state.total > 0 && current && current.summary.auto !== "off") summary?.auto()
+      // A translation started: with either automatic mode the summary comes with it, in one request with the analysis of precise translation where it can. One shown again by itself asks for nothing.
+      if (!controller.restored && state.active && state.total > 0 && current && current.summary.auto !== "off") summary?.auto()
       post({ type: "state", state })
     },
   })
@@ -201,6 +204,12 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
         const started = __DEBUG__ ? controller.start() : controller.maybeAutoStart()
         // "For every message": after the decision on automatic translation, so that a translation that starts takes the summary along.
         if (next.summary.auto === "always") void started.then(() => summary?.auto(), () => summary?.auto())
+      })
+    } else if (msg.type === "restore") {
+      // One after the other: the panel goes above the "Summary" button, as after a click on it.
+      void ready.then(async () => {
+        if (msg.translation) await controller.restore()
+        if (msg.summary) await summaryPanel?.restore()
       })
     } else if (msg.type === "toggle") {
       void controller.toggle()

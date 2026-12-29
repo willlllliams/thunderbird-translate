@@ -61,6 +61,29 @@ const withOpenAI = (s: Settings) => {
   s.providers.openai.apiKey = "sk-test"
 }
 
+describe("a message shown again by itself", () => {
+  it("is answered by the cache of the highest tier or not at all, without a request, in precise mode without an analysis", async () => {
+    const llm = { single: vi.fn(async (segment: Segment) => `AI(${segment.text})`), analyze: vi.fn(async () => null) }
+    const fetchFn = googleEcho()
+    const { service } = setup((s) => (withOpenAI(s), (s.precise.enabled = true), (s.batch.maxItemsPerBatch = 1)), { llm, fetchFn: asFetch(fetchFn) })
+    const texts = ["First paragraph", "Second paragraph"]
+    const context = createMailContext(texts, [0, 1])
+    service.setContext(context)
+    const ask = async (extra: Partial<TranslateRequest>) => {
+      const results: unknown[] = []
+      await Promise.all(texts.map((text, index) => service.translateForPage(page(text, ["ai"], { context: { id: context.id, index }, ...extra }), (tier, result) => results.push([tier, result]))))
+      return results
+    }
+    expect(await ask({ cachedOnly: true })).toEqual([])
+    expect([llm.single.mock.calls.length, llm.analyze.mock.calls.length, fetchFn.mock.calls.length]).toEqual([0, 0, 0])
+    const answers = await ask({})
+    expect(answers).toEqual(expect.arrayContaining(texts.map((text) => ["ai", { ok: true, text: `AI(${text})` }])))
+    const asked = [llm.single.mock.calls.length, llm.analyze.mock.calls.length]
+    expect(await ask({ cachedOnly: true })).toEqual(expect.arrayContaining(answers))
+    expect([llm.single.mock.calls.length, llm.analyze.mock.calls.length]).toEqual(asked)
+  })
+})
+
 describe("tiers side by side", () => {
   it("delivers the machine and dictionary tiers while every AI request hangs: each service has its own request queue", async () => {
     let release!: () => void

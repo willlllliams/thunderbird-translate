@@ -535,3 +535,31 @@ describe("installation and content scripts", () => {
     expect(bg.api.messageDisplayScripts.register).toHaveBeenCalledWith({ js: [{ file: "/content.js" }], css: [{ file: "/content.css" }] })
   })
 })
+
+describe("a message shown again", () => {
+  it("is told by its Message-ID what was left open in it, and gets the translation from the cache", async () => {
+    const bg = await start({ stored: stored(allowed()) })
+    let headerMessageId = "a@example.com"
+    Object.assign(bg.api, { messageDisplay: { getDisplayedMessage: async () => ({ id: 42, headerMessageId }) } })
+    const first = bg.connect(3)
+    first.send({ type: "translate", id: 1, request: request("Hello") })
+    await until(() => expect(first.posted.at(-1)).toEqual({ type: "done", id: 1 }))
+    first.send({ type: "state", state: { active: true, total: 1, done: 1, provisional: 0, failed: 0 } })
+    first.disconnect()
+    // Another message, then the first one again.
+    headerMessageId = "b@example.com"
+    const other = bg.connect(3)
+    await until(() => expect(other.posted).toHaveLength(1))
+    other.disconnect()
+    headerMessageId = "a@example.com"
+    const again = bg.connect(3)
+    await until(() => expect(again.posted.map((msg) => msg.type)).toEqual(["settings", "restore"]))
+    expect(again.posted[1]).toEqual({ type: "restore", translation: true, summary: false })
+    const asked = google.mock.calls.length
+    again.send({ type: "translate", id: 1, request: { ...request("Hello"), cachedOnly: true } })
+    await until(() => expect(again.posted.at(-1)).toEqual({ type: "done", id: 1 }))
+    expect(again.posted.at(-2)).toEqual({ type: "tier", id: 1, tier: "machine", result: { ok: true, text: "G(Hello)" } })
+    expect([google.mock.calls.length, other.posted.map((msg) => msg.type)]).toEqual([asked, ["settings"]])
+    again.disconnect()
+  })
+})

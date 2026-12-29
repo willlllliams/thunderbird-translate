@@ -365,6 +365,7 @@ export class TranslationService {
    * allowed to receive message text (Settings.onlineConsent) gets nothing,
    * and its tier fails with errConsentRequired; `sample`: the text is the
    * built-in sample of an extension page, not a message, and needs no consent.
+   * `req.cachedOnly`: without a cached result nothing is reported or sent.
    */
   async translateForPage(req: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void, { sample = false, signal }: { sample?: boolean; signal?: AbortSignal } = {}): Promise<void> {
     const settings = this.deps.getSettings()
@@ -392,6 +393,7 @@ export class TranslationService {
     if (!top) return
     const cached = req.bypassCache ? undefined : await this.deps.cache.get(top[1].key)
     if (cached !== undefined) return onTier(top[0], { ok: true, text: cached })
+    if (req.cachedOnly) return
     // Not asked again when the request runs.
     top[1].missed = true
     await Promise.all(jobs.map(async ([tier, job]) => onTier(tier, await this.settle(job))))
@@ -446,9 +448,10 @@ export class TranslationService {
    * summary could be read from is cached, by the request started last for
    * its key; `fresh` asks again, alone. A summary made before the analysis
    * existed is found without its glossary. `signal` aborts once the page
-   * that asked went away.
+   * that asked went away. `cachedOnly`: an answer not in the cache is not
+   * asked for.
    */
-  async summarize(text: string, header: MailHeader | null, fresh = false, signal?: AbortSignal): Promise<SummaryResponse> {
+  async summarize(text: string, header: MailHeader | null, fresh = false, signal?: AbortSignal, cachedOnly = false): Promise<SummaryResponse> {
     const settings = this.deps.getSettings()
     const i18n = this.i18n
     const inputs = summaryInputs(settings)
@@ -459,13 +462,17 @@ export class TranslationService {
       this.assertConsent(provider)
       await this.checkOrigin(provider)
       const { parts, maxOutputTokens } = settings.summary
-      this.summarized.set(hashText(text), true)
-      const analysis = await this.preciseAnalysis(text, settings, fresh ? undefined : { inputs, header, signal })
+      if (!cachedOnly) this.summarized.set(hashText(text), true)
+      const analysis = await this.preciseAnalysis(text, settings, fresh || cachedOnly ? undefined : { inputs, header, signal })
       const prompt = buildSummaryPrompt(text, header, analysis?.glossary)
       const key = this.summaryKey(inputs, settings.targetLang, prompt)
       const known = async (k: string) => this.summaries.get(k) ?? (await this.deps.cache.get(k))
       const plain = analysis?.glossary.length ? this.summaryKey(inputs, settings.targetLang, buildSummaryPrompt(text, header)) : key
       const cached = fresh ? undefined : ((await known(key)) ?? (plain === key ? undefined : await known(plain)))
+      if (cachedOnly) {
+        if (cached === undefined) return { ok: false, service, error: "" }
+        this.summarized.set(hashText(text), true)
+      }
       // The setting is the length of the summary: a model that reasons first gets room for that as well.
       const opts = { provider, systemPrompt, targetLanguageName, fetchFn: this.deps.fetchFn, timeoutMs: this.timeoutMs(provider), maxOutputTokens: outputLimit(id, provider.model, provider.thinking, maxOutputTokens) }
       const read = (raw: string) => parseSummary(raw, parts, text)

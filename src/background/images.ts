@@ -476,8 +476,8 @@ export class ImageService {
         if (!session.remote.readable(req.source.url)) return this.skipped("imageRemotePrivate")
         if (!(await this.mayRead(req.source.url))) return { status: "access" }
         if (req.action === "access") return { status: "ready" }
-        // In mode "ask" nothing goes to the server of the image before a click.
-        if (req.action === "peek" && settings.image.mode !== "auto") return await this.peekRemote(session, req.source.url, req, plan)
+        // In mode "ask", and for a message shown again by itself, nothing goes to the server of the image before a click.
+        if (req.action === "peek" && (req.cachedOnly || settings.image.mode !== "auto")) return await this.peekRemote(session, req.source.url, req, plan)
       } else if (req.action === "access") return { status: "ready" }
       const digest = await this.inspect(session, req, plan)
       if ("status" in digest) {

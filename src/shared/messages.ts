@@ -179,6 +179,8 @@ export interface TranslateRequest {
   context?: { id: string; index: number }
   /** Retranslation: the cache and running requests for the same paragraph do not answer; the new result replaces the cached one. */
   bypassCache?: boolean
+  /** A message shown again by itself: only the cache answers. Without a result there no tier answers, and nothing is sent. */
+  cachedOnly?: boolean
 }
 
 /** Result of one tier for one paragraph, and the answer to testProvider. A failure for lack of a dictionary pack or offline model names what is missing. */
@@ -233,6 +235,8 @@ export interface ImageRequest {
   context?: string
   /** Retranslation: a peek forgets the cached result, a translation passes the cache. */
   fresh?: boolean
+  /** A message shown again by itself: a peek sends nothing to the server of a remote image, in mode "auto" either. */
+  cachedOnly?: boolean
   /** Counts the translations of the message by the content script: an answer of an earlier round is dropped and nothing is sent for it; the limits per message count again after a retranslation. */
   round: number
 }
@@ -254,6 +258,8 @@ export type ImageResponse =
 /** Messages pushed from background to content scripts over a runtime Port. */
 export type PortPush =
   | { type: "settings"; settings: PublicSettings }
+  /** After the first settings: what the user left open in this message, shown again from the cache. */
+  | { type: "restore"; translation: boolean; summary: boolean }
   | { type: "toggle" }
   /** Translate the displayed message again, past every cache. */
   | { type: "retranslate" }
@@ -278,8 +284,10 @@ export type PortReport =
   /** bypassCache: retranslation, the analysis of the message is made again. */
   | { type: "context"; context: MailContext; bypassCache?: boolean }
   | { type: "translate"; id: number; request: TranslateRequest }
-  /** The summary of the message displayed in the tab of the content script, of its text (MailContext.text); answered with a "summary" push of the same id. `bypassCache`: generate it again. */
-  | { type: "summary"; id: number; text: string; bypassCache?: boolean }
+  /** The summary of the message displayed in the tab of the content script, of its text (MailContext.text); answered with a "summary" push of the same id. `bypassCache`: generate it again; `cachedOnly`: only the cache answers. */
+  | { type: "summary"; id: number; text: string; bypassCache?: boolean; cachedOnly?: boolean }
+  /** The summary is on screen, or the user closed it. */
+  | { type: "summaryOpen"; open: boolean }
   /** An image of the displayed message; answered with an "imageResult" push of the same id. */
   | { type: "image"; id: number; image: ImageRequest }
   /** "Allow…" in a consent panel: the background script keeps the question for the popup of the tab and opens it. */
@@ -300,7 +308,7 @@ function ofTypes<T extends { type: string }>(types: Record<T["type"], true>) {
 }
 
 /** A push of the background script, as the content script receives it over the Port. */
-export const isPortPush = /* @__PURE__ */ ofTypes<PortPush>({ settings: true, toggle: true, retranslate: true, summarize: true, summary: true, imageResult: true, tier: true, done: true, offlineDataChanged: true, consentAnswer: true })
+export const isPortPush = /* @__PURE__ */ ofTypes<PortPush>({ settings: true, restore: true, toggle: true, retranslate: true, summarize: true, summary: true, imageResult: true, tier: true, done: true, offlineDataChanged: true, consentAnswer: true })
 
 /** A report of a content script, as the background script receives it over the Port. */
-export const isPortReport = /* @__PURE__ */ ofTypes<PortReport>({ state: true, context: true, translate: true, summary: true, image: true, consentAsk: true, consentClosed: true, remoteImages: true, remoteAccess: true })
+export const isPortReport = /* @__PURE__ */ ofTypes<PortReport>({ state: true, context: true, translate: true, summary: true, summaryOpen: true, image: true, consentAsk: true, consentClosed: true, remoteImages: true, remoteAccess: true })

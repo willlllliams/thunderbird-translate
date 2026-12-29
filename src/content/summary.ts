@@ -76,8 +76,10 @@ async function copyText(doc: Document, text: string): Promise<boolean> {
 
 export interface SummaryPanelDeps {
   root: () => HTMLElement | null
-  /** The summary from the background script; `fresh`: generated again, past the cache. */
-  request: (fresh: boolean) => Promise<SummaryResponse>
+  /** The summary from the background script; `fresh`: generated again, past the cache; `cachedOnly`: from the cache or not at all. */
+  request: (fresh: boolean, cachedOnly?: boolean) => Promise<SummaryResponse>
+  /** Told when a summary is on screen and when the user closed it. */
+  opened?: (open: boolean) => void
   /** The panel opens collapsed. */
   collapsed: () => boolean
   /** The language the summary is written in, the target language; none: the lines take the direction of their text. */
@@ -101,19 +103,35 @@ export class SummaryPanel {
     const root = this.deps.root()
     if (!root) return
     const run = ++this.run
-    if (!this.el) {
-      this.el = noticeBox("details", CLS_SUMMARY, null, { open: !this.deps.collapsed() })
-      root.prepend(this.el)
-    }
+    if (!this.el) this.place(root)
     this.draw(undefined, [h("p", { text: t("summaryRunning") })])
     const result = await this.deps.request(fresh)
     if (run !== this.run || !this.el) return
     if (!result.ok) return this.draw(result.service, result.error.split("\n").map((line) => h("p", { className: "tt-error", text: line })))
     if (!result.summary) return this.draw(result.service, [h("p", { text: t("summaryUnreadable") }), h("pre", { text: result.raw })])
     this.draw(result.service, this.parts(result.summary), result.summary)
+    this.deps.opened?.(true)
   }
 
-  /** Removes the panel; an answer still on its way is dropped. */
+  /** Shows the summary the user left open in this message, when the cache still has it. */
+  async restore(): Promise<void> {
+    // The automatic summary came first.
+    if (this.el) return
+    const run = this.run
+    const result = await this.deps.request(false, true)
+    const root = this.deps.root()
+    if (run !== this.run || !root || !result.ok || !result.summary) return
+    this.place(root)
+    this.draw(result.service, this.parts(result.summary), result.summary)
+  }
+
+  /** The empty panel at the top of the message. */
+  private place(root: HTMLElement): void {
+    this.el = noticeBox("details", CLS_SUMMARY, null, { open: !this.deps.collapsed() })
+    root.prepend(this.el)
+  }
+
+  /** Removes the panel, for the user; an answer still on its way is dropped. */
   close(): void {
     this.run++
     const el = this.el
@@ -121,6 +139,7 @@ export class SummaryPanel {
     const focused = el?.contains(el.ownerDocument.activeElement) === true
     el?.remove()
     this.el = null
+    this.deps.opened?.(false)
     if (focused) this.deps.root()?.ownerDocument.querySelector<HTMLElement>(`.${CLS_SUMMARY_BUTTON} button`)?.focus({ preventScroll: true })
   }
 

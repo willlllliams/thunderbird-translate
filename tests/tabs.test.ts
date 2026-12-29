@@ -37,6 +37,45 @@ describe("content script ports", () => {
     expect(tabs.stateOf(4)).toEqual({ ...IDLE_TAB_STATE, connected: true })
   })
 
+  it("tells a content script after the settings what the user left open in its message, and notes what changes", async () => {
+    const { api } = stubBrowser()
+    let parts = { translation: true, summary: false }
+    const note = vi.fn()
+    const leftOpen = vi.fn((_tabId: number) => ({ read: async () => parts, note }))
+    const summarize = vi.fn(async (): Promise<SummaryResponse> => ({ ok: false, error: "" }))
+    const tabs = tabRegistry({ leftOpen, summarize })
+    const port = connectPort(tabs, 4)
+    await until(() => expect(port.posted).toEqual([{ type: "settings", settings }, { type: "restore", translation: true, summary: false }]))
+    expect(leftOpen.mock.calls).toEqual([[4]])
+    const state = { active: true, total: 2, done: 0, provisional: 0, failed: 0 }
+    // Each change once, not every progress report.
+    for (const done of [0, 1, 2]) port.send({ type: "state", state: { ...state, done } })
+    port.send({ type: "summaryOpen", open: true })
+    port.send({ type: "state", state: { ...state, active: false } })
+    port.send({ type: "summaryOpen", open: false })
+    expect(note.mock.calls).toEqual([["translation", true], ["summary", true], ["translation", false], ["summary", false]])
+    port.send({ type: "summary", id: 1, text: "Body", cachedOnly: true })
+    port.send({ type: "summary", id: 2, text: "Body" })
+    await until(() => expect(summarize.mock.calls.map((args: unknown[]) => args[4])).toEqual([true, false]))
+    // Nothing left open: nothing to tell. A page of the extension shows no message.
+    parts = { translation: false, summary: false }
+    const other = connectPort(tabs, 5)
+    const page = connectPort(tabs, 6, undefined, "moz-extension://test/welcome.html")
+    page.send({ type: "state", state })
+    page.send({ type: "summaryOpen", open: true })
+    await until(() => expect(api.messageDisplayAction.setBadgeText).toHaveBeenCalledWith(expect.objectContaining({ tabId: 6 })))
+    await nextTask()
+    expect([other.posted.length, page.posted.length, leftOpen.mock.calls.length, note.mock.calls.length]).toEqual([1, 1, 2, 4])
+  })
+
+  it("does without the notes when they cannot be read", async () => {
+    stubBrowser()
+    const port = connectPort(tabRegistry({ leftOpen: () => ({ read: async () => Promise.reject(new Error("database gone")), note: () => {} }) }), 4)
+    await until(() => expect(port.posted).toHaveLength(1))
+    await nextTask()
+    expect(port.posted).toEqual([{ type: "settings", settings }])
+  })
+
   it("sends the settings and translates only once they are read", async () => {
     let settle!: () => void
     const { connect, translate } = registry({ ready: new Promise<void>((resolve) => (settle = resolve)) })

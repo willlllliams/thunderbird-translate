@@ -11,6 +11,7 @@ export const tabRegistry = (deps: Partial<TabRegistryDeps> = {}): TabRegistry =>
     setContext: () => {},
     translate: async () => {},
     summarize: async () => ({ ok: false, error: "no summary here" }),
+    leftOpen: () => ({ read: async () => ({ translation: false, summary: false }), note: () => {} }),
     openSession: () => {},
     image: async () => ({ status: "error", error: "no images here" }),
     grantConsent: async () => {},

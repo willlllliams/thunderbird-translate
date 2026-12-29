@@ -109,6 +109,8 @@ export interface ImageRun {
   units: readonly Unit[]
   context?: string
   fresh?: boolean
+  /** The message is shown again by itself: cached results show, and in mode "auto" the other images wait for a click as well. */
+  restored?: boolean
 }
 
 /** One image that passed the filters of this page, with the element under it. */
@@ -188,7 +190,7 @@ export class ImageTranslator {
     if (next.confirmEachMessage !== prev.confirmEachMessage) this.allowed.clear()
     else this.allowed.follow(prev.consent ? [prev.consent] : [], next.consent ? [next.consent] : [])
     const drawn = ({ consent: _consent, collapsed: _collapsed, showUsage: _showUsage, ...rest }: PublicImageSettings) => JSON.stringify(rest)
-    if (drawn(prev) !== drawn(next)) return this.start({ ...run, settings: next, fresh: false })
+    if (drawn(prev) !== drawn(next)) return this.start({ ...run, settings: next, fresh: false, restored: run.restored && prev.mode === next.mode })
     run.settings = next
     // Only how the results show changed: they are drawn again where they are.
     if (prev.collapsed !== next.collapsed || prev.showUsage !== next.showUsage) {
@@ -342,6 +344,7 @@ export class ImageTranslator {
       round: this.round,
       ...(run.context ? { context: run.context } : {}),
       ...(fresh ? { fresh: true } : {}),
+      ...(run.restored ? { cachedOnly: true } : {}),
     })
   }
 
@@ -362,7 +365,7 @@ export class ImageTranslator {
     void this.countAccess(later.filter((entry) => "url" in entry.source), round)
     const answers = await Promise.all(peeked.map((entry) => this.memo.get(this.memoKey(entry)) ?? this.request(entry, "peek")))
     if (round !== this.round) return
-    const auto = this.run!.settings.mode === "auto"
+    const auto = this.run!.settings.mode === "auto" && !this.run!.restored
     const send: Entry[] = []
     let clicked: Entry | null = null
     peeked.forEach((entry, i) => {

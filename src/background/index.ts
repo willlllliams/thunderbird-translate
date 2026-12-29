@@ -22,6 +22,7 @@ import { createDispatch, createHandlers } from "./router"
 import { createSettingsState } from "./settings-state"
 import { displayedHeader, displayedMessage, messageImageAddresses, messagePart } from "./displayed"
 import { ImageService } from "./images"
+import { leftOpen } from "./left-open"
 import { Outbound } from "./outbound"
 import { offerRemoteAccess } from "./remote-images"
 import { openOptionsAt } from "../shared/options-tab"
@@ -128,7 +129,8 @@ const tabs = createTabRegistry({
   // The header of the message is read once a request writes its summary together with the analysis.
   setContext: (context, bypassCache, tabId) => service.setContext(context, bypassCache, tabId === undefined ? undefined : () => displayedHeader(tabId)),
   translate: (request, onTier, options) => service.translateForPage(request, onTier, options),
-  summarize: async (text, tabId, fresh, signal) => service.summarize(text, await displayedHeader(tabId).catch(() => null), fresh, signal),
+  summarize: async (text, tabId, fresh, signal, cachedOnly) => service.summarize(text, await displayedHeader(tabId).catch(() => null), fresh, signal, cachedOnly),
+  leftOpen: (tabId) => leftOpen(tabId, { cache, displayed: displayedMessage }),
   openSession: (session, tabId) => images.open(session, tabId),
   image: (session, tabId, request) => images.request(session, tabId, request),
   // The popup allowed what a consent panel asked: for the text in the settings, for images in the settings or for the message.

@@ -21,6 +21,9 @@
  * retranslate(): forget those results and translate the message again from
  * the start in the same display mode, with every request marked to pass the
  * background's cache (and, in precise mode, its analysis of the message).
+ * restore(): show the translation again that the user left on screen, when
+ * the cache has the result of the highest tier for every paragraph; nothing
+ * is sent, and otherwise the message stays as it is.
  * A paragraph that an offline tier could not translate for lack of a
  * dictionary pack or offline model is reported to the notice (notice.ts).
  * Before the text of the message first goes to an online service the user
@@ -106,6 +109,8 @@ function holdFocus(el: HTMLElement): void {
 
 export class TranslationController {
   active = false
+  /** The translation on screen came back by itself (restore()): its images and the automatic summary ask no service. */
+  restored = false
   private settings: PublicSettings | null = null
   private session = 0
   private collected: Collected | null = null
@@ -288,22 +293,59 @@ export class TranslationController {
 
     const all = this.collected.units
     this.positions = new Map(all.map((unit, i) => [unit, i]))
-    const inTarget = await Promise.all(all.map((unit) => isInTargetLanguage(unit.text, s.targetLang, this.deps.detect, s.sourceLang)))
+    const targets = await this.toTranslate(all, s)
     // Stopped or restarted while the language was detected.
     if (session !== this.session) return
-    const targets = all.flatMap((_, i) => (inTarget[i] ? [] : [i]))
     const candidates = targets.map((i) => all[i])
     this.units = candidates
     this.deps.notice?.begin()
-    if (s.precise && candidates.length > 0) {
-      this.context = createMailContext(all.map((u) => u.text), targets)
-      this.deps.setContext?.(this.context, bypassCache)
-    }
+    if (s.precise && candidates.length > 0) this.context = this.register(all, targets, bypassCache)
     // The settings of the images may have changed while the language was detected; a change of the others started again.
-    this.deps.images?.start({ settings: this.settings!.image, targetLang: s.targetLang, units: all, ...(this.context ? { context: this.context.id } : {}), ...(bypassCache ? { fresh: true } : {}) })
+    this.deps.images?.start({ settings: this.settings!.image, targetLang: s.targetLang, units: all, ...(this.context ? { context: this.context.id } : {}), ...(bypassCache ? { fresh: true } : {}), ...(this.restored ? { restored: true } : {}) })
     this.report()
     await Promise.all(candidates.map((unit) => this.translateUnit(unit, session)))
     if (session === this.session) this.deps.notice?.end()
+  }
+
+  /** The positions of the paragraphs that are not in the target language already. */
+  private async toTranslate(units: Unit[], s: PublicSettings): Promise<number[]> {
+    const inTarget = await Promise.all(units.map((unit) => isInTargetLanguage(unit.text, s.targetLang, this.deps.detect, s.sourceLang)))
+    return units.flatMap((_, i) => (inTarget[i] ? [] : [i]))
+  }
+
+  /** Precise mode: the message as context, known to the background before its paragraphs are requested. */
+  private register(units: Unit[], targets: number[], bypassCache: boolean): MailContext {
+    const context = createMailContext(units.map((u) => u.text), targets)
+    this.deps.setContext?.(context, bypassCache)
+    return context
+  }
+
+  /** Show the translation again from the cache, all of it or nothing. */
+  async restore(): Promise<void> {
+    const s = this.settings
+    const root = this.deps.root()
+    if (this.active || !s || !root || this.consentNeeds(s).length > 0) return
+    const session = this.session
+    const collected = collectParagraphs(root)
+    collected.restore()
+    const { units } = collected
+    const targets = await this.toTranslate(units, s)
+    if (targets.length === 0) return
+    const context = s.precise ? this.register(units, targets, false) : null
+    const top = s.tiers.at(-1)!
+    const found = new Map<string, string>()
+    await Promise.all(
+      targets.map((index) => {
+        const { text } = units[index]
+        const request = { text, sourceLang: s.sourceLang, targetLang: s.targetLang, tiers: [top], ...(context ? { context: { id: context.id, index } } : {}), cachedOnly: true }
+        return this.deps.translate(request, (_, result) => void (result.ok && found.set(text, result.text)))
+      }),
+    )
+    // Something is missing, or the user or new settings came first.
+    if (targets.some((i) => !found.has(units[i].text)) || session !== this.session || s !== this.settings) return
+    for (const [text, translation] of found) this.memo.set(this.memoKey(top, text), translation)
+    this.restored = true
+    await this.start()
   }
 
   stop(): void {
@@ -314,6 +356,7 @@ export class TranslationController {
   /** Put the message back as it was; `again`: a retranslation follows. */
   private clear(again = false): void {
     this.reportPending = false
+    this.restored = false
     if (this.settleTimer) clearTimeout(this.settleTimer)
     this.settleTimer = null
     this.deps.consent?.clear()

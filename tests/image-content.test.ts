@@ -186,6 +186,21 @@ describe("the mode auto", () => {
     expect(slots()[2].querySelector("button")).not.toBeNull()
   })
 
+  it("sends nothing for a message shown again by itself: cached results show, the other images wait for a click", async () => {
+    const { images, request, run } = mount((req) => (req.action === "peek" ? (req.index === 1 ? { ...DONE, cached: true } : { status: "ready" }) : DONE))
+    images.start(run({ mode: "auto" }, { restored: true }))
+    await until(() => expect([document.querySelectorAll(".tt-image-result").length, buttons().length]).toEqual([1, 2]))
+    expect(sent(request, "peek").every((req) => req.cachedOnly)).toBe(true)
+    // Another filter keeps them waiting; the mode chosen anew sends them.
+    images.update(imageSettings({ mode: "auto", minSide: 90 }))
+    await until(() => expect(buttons()).toHaveLength(2))
+    expect(sent(request, "translate")).toEqual([])
+    images.update(imageSettings({ mode: "ask" }))
+    images.update(imageSettings({ mode: "auto" }))
+    await until(() => expect(document.querySelectorAll(".tt-image-result")).toHaveLength(3))
+    expect(sent(request, "translate").map((req) => [req.index, req.cachedOnly])).toEqual([[2, undefined], [3, undefined]])
+  })
+
   it("does not count the images with a cached result", async () => {
     const { images, request, run } = mount((req) => (req.action === "peek" ? (req.index === 1 ? { ...DONE, cached: true } : { status: "ready" }) : DONE))
     images.start(run({ mode: "auto", maxPerMessage: 2 }))

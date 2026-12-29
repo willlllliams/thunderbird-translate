@@ -791,3 +791,91 @@ describe("a whole message", () => {
     ])
   })
 })
+
+describe("a translation shown again by itself", () => {
+  const HTML = "<p>Good morning</p><p>See you on Friday</p><p>这段已经是中文。</p>"
+  /** translate() of a cache that has the AI translations `known`. */
+  const cachedOnly = (known: Record<string, string>) =>
+    vi.fn(async (req: TranslateRequest, onTier: OnTier) => {
+      if (known[req.text]) onTier(req.tiers.at(-1)!, ok(known[req.text]))
+    })
+  const KNOWN = { "Good morning": "AI 1", "See you on Friday": "AI 2" }
+
+  it("shows the results of the highest tier when the cache has all of them, and asks the lower tiers nothing", async () => {
+    const translate = cachedOnly(KNOWN)
+    const images = { start: vi.fn(), update: vi.fn(), stop: vi.fn() }
+    const { c, reports } = await mount(HTML, tieredSettings(["dictionary", "machine", "ai"]), { translate, images })
+    await c.restore()
+    expect(translate.mock.calls.map(([req]) => req)).toEqual(Object.keys(KNOWN).map((text) => ({ text, sourceLang: "auto", targetLang: "zh-CN", tiers: ["ai"], cachedOnly: true })))
+    expect(Array.from(document.querySelectorAll(".tt-translation"), (el) => el.textContent)).toEqual(["AI 1", "AI 2"])
+    expect([c.active, c.restored]).toEqual([true, true])
+    expect(images.start).toHaveBeenCalledWith(expect.objectContaining({ restored: true }))
+    await until(() => expect(reports.at(-1)).toEqual({ active: true, total: 2, done: 2, provisional: 0, failed: 0 }))
+    // Switched off and on by the user, it is an ordinary translation.
+    c.stop()
+    await c.toggle()
+    expect(c.restored).toBe(false)
+    expect(images.start.mock.lastCall![0]).not.toHaveProperty("restored")
+  })
+
+  it("leaves the message as it is when one paragraph is not cached", async () => {
+    const translate = cachedOnly({ "Good morning": "AI 1" })
+    const { c, reports, original } = await mount(HTML, tieredSettings(["machine", "ai"]), { translate })
+    await c.restore()
+    expect([c.active, c.restored, document.body.innerHTML === original, reports]).toEqual([false, false, true, []])
+    // The user translates: every paragraph is asked for, with all tiers.
+    await c.toggle()
+    expect(translate.mock.calls.slice(2).map(([req]) => [req.text, req.tiers, req.cachedOnly])).toEqual(Object.keys(KNOWN).map((text) => [text, ["machine", "ai"], undefined]))
+  })
+
+  it("asks nothing without consent, without settings, for a message in the target language and while translated", async () => {
+    const translate = cachedOnly(KNOWN)
+    const consent = { ask: vi.fn(async () => true), clear: vi.fn() }
+    const need = { id: "google-free", host: "translate.googleapis.com" }
+    const { c } = await mount(HTML, publicSettings({ consent: [need] }), { translate, consent })
+    await c.restore()
+    const { c: unset } = await mount(HTML, null, { translate })
+    await unset.restore()
+    const { c: chinese } = await mount("<p>这段已经是中文。</p>", publicSettings(), { translate })
+    await chinese.restore()
+    expect([translate.mock.calls, consent.ask.mock.calls]).toEqual([[], []])
+    const { c: active } = await mount(HTML, publicSettings(), { translate })
+    await active.start()
+    const asked = translate.mock.calls.length
+    await active.restore()
+    expect(translate).toHaveBeenCalledTimes(asked)
+  })
+
+  it.each<[string, (c: TranslationController) => unknown]>([
+    ["the user translated and went back to the original", async (c) => (await c.toggle(), c.stop())],
+    ["the settings changed", (c) => c.updateSettings(publicSettings({ targetLang: "ja" }))],
+  ])("shows nothing when %s meanwhile", async (_name, meanwhile) => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const translate = vi.fn(async (req: TranslateRequest, onTier: OnTier) => {
+      if (req.cachedOnly) await gate
+      onTier("machine", ok("MT"))
+    })
+    const { c } = await mount(HTML, publicSettings(), { translate })
+    const restored = c.restore()
+    await until(() => expect(translate).toHaveBeenCalledTimes(2))
+    await meanwhile(c)
+    release()
+    await restored
+    expect([c.active, c.restored, document.querySelector(".tt-translation")]).toEqual([false, false, null])
+  })
+
+  it("precise: registers the message before it looks up its paragraphs", async () => {
+    const order: unknown[] = []
+    const translate = vi.fn(async (req: TranslateRequest, onTier: OnTier) => {
+      order.push(req.context)
+      onTier("ai", ok(`AI(${req.text})`))
+    })
+    const { c } = await mount(HTML, tieredSettings(["ai"], { precise: true }), { translate, setContext: (context, bypassCache) => order.push([context.id, context.targets, bypassCache]) })
+    await c.restore()
+    const [[id]] = order as [[string]]
+    // Registered once more by the translation itself, under the same id.
+    expect(order).toEqual([[id, [0, 1], false], { id, index: 0 }, { id, index: 1 }, [id, [0, 1], false]])
+    expect(document.querySelectorAll(".tt-translation")).toHaveLength(2)
+  })
+})

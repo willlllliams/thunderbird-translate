@@ -8,7 +8,9 @@
  * images its content script could read with the access to remote images,
  * which the popup offers while the count is above 0, and keeps the questions
  * of its consent panels after "Allow…" until the popup answers them, each with
- * an id that changes with the question.
+ * an id that changes with the question. What the user leaves open in a message
+ * is noted (background/left-open.ts), and a content script that starts in it
+ * again is told.
  */
 
 import type { AskedQuestion, ConsentKind, ConsentQuestion } from "../shared/consent"
@@ -19,6 +21,7 @@ import { CONTENT_PORT_NAME, IDLE_TAB_STATE, type ImageRequest, type ImageRespons
 import type { Tier } from "../shared/providers"
 import type { PublicSettings } from "../shared/settings"
 import type { SummaryResponse } from "../shared/summary"
+import type { LeftOpen } from "./left-open"
 
 export interface TabRegistryDeps {
   /** Settles once the settings are read: translations and the first settings of a content script wait for it. */
@@ -32,8 +35,10 @@ export interface TabRegistryDeps {
    * of the setup guide), not from a message; `signal` aborts once its Port went away, so nothing more is sent for it.
    */
   translate: (request: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void, options: { sample: boolean; signal: AbortSignal }) => Promise<void>
-  /** The summary of the message displayed in a tab, of its text; `fresh`: past the cache; `signal` aborts once its Port went away. */
-  summarize: (text: string, tabId: number, fresh: boolean, signal: AbortSignal) => Promise<SummaryResponse>
+  /** The summary of the message displayed in a tab, of its text; `fresh`: past the cache; `signal` aborts once its Port went away; `cachedOnly`: from the cache or not at all. */
+  summarize: (text: string, tabId: number, fresh: boolean, signal: AbortSignal, cachedOnly: boolean) => Promise<SummaryResponse>
+  /** What the user left open in the message displayed in a tab. */
+  leftOpen: (tabId: number) => LeftOpen
   /** A content script connected in a tab: the session of its images. */
   openSession: (session: string, tabId: number) => void
   /** An image of the message displayed in a tab, for the content script `session`. */
@@ -74,6 +79,8 @@ interface Client {
   session?: string
   /** Aborts once the Port went away: what it asked for and is still waiting in a queue is not sent. */
   signal: AbortSignal
+  /** What is left open in the message of a content script. */
+  left?: LeftOpen
 }
 
 function safePost(port: browser.runtime.Port, msg: PortPush): void {
@@ -84,7 +91,7 @@ function safePost(port: browser.runtime.Port, msg: PortPush): void {
   }
 }
 
-export function createTabRegistry({ ready, publicSettings, setContext, translate, summarize, openSession, image, grantConsent, consentAsked, forgetSession, consentOver, remoteAccess }: TabRegistryDeps): TabRegistry {
+export function createTabRegistry({ ready, publicSettings, setContext, translate, summarize, leftOpen, openSession, image, grantConsent, consentAsked, forgetSession, consentOver, remoteAccess }: TabRegistryDeps): TabRegistry {
   const ports = new Map<number, Set<browser.runtime.Port>>()
   let sessions = 0
   const tabStates = new Map<number, TabState>()
@@ -112,7 +119,7 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
   }
 
   /** The requests of a client: translations and the message as context; the summary, images and consent panels only of the message on screen. */
-  function serve({ port, tab, tabId, session, signal }: Client, msg: PortReport): void {
+  function serve({ port, tab, tabId, session, signal, left }: Client, msg: PortReport): void {
     const noMessage = () => Promise.reject(new Error("no message"))
     switch (msg.type) {
       case "context":
@@ -126,10 +133,13 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
           .finally(() => safePost(port, { type: "done", id: msg.id }))
         break
       case "summary": {
-        const result = session ? ready().then(() => summarize(msg.text, tabId, msg.bypassCache === true, signal)) : noMessage()
+        const result = session ? ready().then(() => summarize(msg.text, tabId, msg.bypassCache === true, signal, msg.cachedOnly === true)) : noMessage()
         void result.catch((): SummaryResponse => ({ ok: false, error: t("errUnknown") })).then((answer) => safePost(port, { type: "summary", id: msg.id, result: answer }))
         break
       }
+      case "summaryOpen":
+        left?.note("summary", msg.open)
+        break
       case "image": {
         const result = session ? ready().then(() => image(session, tabId, msg.image)) : noMessage()
         void result.catch((): ImageResponse => ({ status: "error", error: t("errUnknown") })).then((answer) => safePost(port, { type: "imageResult", id: msg.id, result: answer }))
@@ -163,6 +173,13 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
       .then(() => safePost(port, { type: "settings", settings: publicSettings() }))
       .catch(() => {})
 
+  /** What the user left open in the message, to its content script, after the settings. */
+  const sendLeftOpen = (port: browser.runtime.Port, left: LeftOpen) =>
+    void ready()
+      .then(() => left.read())
+      .then((parts) => (parts.translation || parts.summary) && safePost(port, { type: "restore", ...parts }))
+      .catch(() => {})
+
   function connect(port: browser.runtime.Port): void {
     if (port.name !== CONTENT_PORT_NAME) return
     const tab = port.sender?.tab
@@ -174,7 +191,8 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
       sessionPorts.set(session, { port, tabId, questions: new Map() })
     }
     const gone = new AbortController()
-    const client = { port, tab, tabId, session, signal: gone.signal }
+    const left = session ? leftOpen(tabId) : undefined
+    const client = { port, tab, tabId, session, signal: gone.signal, left }
     if (!ports.has(tabId)) ports.set(tabId, new Set())
     ports.get(tabId)!.add(port)
     tabStates.set(tabId, { ...IDLE_TAB_STATE, connected: true })
@@ -187,7 +205,9 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
       const wasActive = tabStates.get(tabId)?.active
       tabStates.set(tabId, { connected: true, ...msg.state })
       // Progress reports come many times a second; the badge only shows whether the tab is translated.
-      if (msg.state.active !== wasActive) void updateBadge(tabId)
+      if (msg.state.active === wasActive) return
+      void updateBadge(tabId)
+      left?.note("translation", msg.state.active)
     })
     port.onDisconnect.addListener(() => {
       gone.abort()
@@ -206,6 +226,7 @@ export function createTabRegistry({ ready, publicSettings, setContext, translate
       }
     })
     sendSettings(port)
+    if (left) sendLeftOpen(port, left)
   }
 
   return {

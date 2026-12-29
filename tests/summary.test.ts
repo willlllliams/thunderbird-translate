@@ -158,6 +158,17 @@ describe("the summary request of the translation service", () => {
     expect(summarize.mock.calls[2][1].systemPrompt).toContain('Leave "summary", "questions", "dates" as [].')
   })
 
+  it("answers from the cache or not at all when asked to", async () => {
+    const { service, summarize } = setup()
+    const cachedOnly = () => service.summarize("Text", header, false, undefined, true)
+    expect(await cachedOnly()).toEqual({ ok: false, service: "OpenAI", error: "" })
+    expect(summarize).not.toHaveBeenCalled()
+    const summary = await service.summarize("Text", header)
+    expect(summary.ok).toBe(true)
+    expect(await cachedOnly()).toEqual(summary)
+    expect(summarize).toHaveBeenCalledTimes(1)
+  })
+
   it("uses the service and the model chosen for the summary", async () => {
     const { service, summarize } = setup((s) => {
       s.providers.anthropic = { enabled: true, apiKey: "k", baseURL: "", model: "" }
@@ -607,6 +618,46 @@ describe("the panel above the message", () => {
     expect(markdown).toBe(["## Summary", `- ${escaped}`, "", "## To-dos", `- **Anna${bs}***: Call ${bs}\`Tom${bs}\``].join("\n"))
   })
 
+  it("tells that a summary is on screen, not a failure, and that the user closed it", async () => {
+    const opened = vi.fn()
+    const summary = new SummaryPanel({ root, request, opened, collapsed: () => false })
+    answer({ ok: false, service: "OpenAI", error: "HTTP 500" })
+    await summary.show()
+    expect(opened).not.toHaveBeenCalled()
+    answer({ ok: true, service: "OpenAI", summary: SUMMARY, raw: ANSWER })
+    await summary.show(true)
+    summary.close()
+    expect(opened.mock.calls).toEqual([[true], [false]])
+  })
+
+  it("shows a summary left open again when the cache has it, and nothing otherwise", async () => {
+    const summary = new SummaryPanel({ root, request, collapsed: () => true })
+    answer({ ok: false, service: "OpenAI", error: "" })
+    await summary.restore()
+    expect(panel()).toBeNull()
+    answer({ ok: true, service: "OpenAI", summary: SUMMARY, raw: ANSWER })
+    await summary.restore()
+    expect(request.mock.calls).toEqual([[false, true], [false, true]])
+    expect([document.body.firstElementChild === panel(), panel()!.open, sections().length]).toEqual([true, false, 4])
+    // On screen already: neither asked for nor drawn twice.
+    await summary.restore()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(document.querySelectorAll("details.tt-summary")).toHaveLength(1)
+  })
+
+  it("drops a summary to show again when another one was asked for meanwhile", async () => {
+    let settle!: (result: SummaryResponse) => void
+    request.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)))
+    const summary = new SummaryPanel({ root, request, collapsed: () => false })
+    const restored = summary.restore()
+    answer({ ok: true, service: "Asked", summary: SUMMARY, raw: ANSWER })
+    await summary.show()
+    settle({ ok: true, service: "Cached", summary: SUMMARY, raw: ANSWER })
+    await restored
+    expect(document.querySelectorAll("details.tt-summary")).toHaveLength(1)
+    expect(panel()!.querySelector("strong")!.textContent).toBe(ENGLISH.t("summaryTitleService", ["Asked"]))
+  })
+
   it("the title line keeps the focus when the panel is drawn again, and the Summary button takes it when the panel closes", async () => {
     answer({ ok: true, service: "OpenAI", summary: SUMMARY, raw: ANSWER })
     const summary = new SummaryPanel({ root, request, collapsed: () => false })
@@ -901,6 +952,43 @@ describe("the content script", () => {
     await until(() => expect(port.posted("translate")).toHaveLength(2))
     expect(document.querySelector(".tt-consent")).toBeNull()
     expect(port.posted("summary")).toEqual([])
+  })
+
+  it("shows a message as it was left, the translation before the summary, from the cache alone; the automatic summary stays away", async () => {
+    const client = connectContent({ root: () => document.body, contentScript: true })
+    port.push({ type: "settings", settings: summaryOn({ auto: "translated" }) })
+    port.push({ type: "restore", translation: true, summary: true })
+    await client.ready
+    await until(() => expect(port.posted("translate")).toHaveLength(2))
+    expect(port.posted("summary")).toEqual([])
+    for (const { id, request } of port.posted("translate")) {
+      expect(request.cachedOnly).toBe(true)
+      port.push({ type: "tier", id, tier: "machine", result: { ok: true, text: `[zh] ${request.text}` } })
+      port.push({ type: "done", id })
+    }
+    await until(() => expect(document.querySelectorAll(".tt-translation")).toHaveLength(2))
+    await until(() => expect(port.posted("summary")).toHaveLength(1))
+    expect(port.posted("summary")[0]).toMatchObject({ text: "Guten Morgen, Tom.\n\nKönnen wir die Abnahme verschieben?", cachedOnly: true })
+    await answerSummary({ ok: true, service: "OpenAI", summary: SUMMARY, raw: ANSWER })
+    await until(() => expect(document.querySelectorAll(".tt-summary li")).toHaveLength(5))
+    expect([port.posted("translate").length, port.posted("summary").length, port.posted("summaryOpen")]).toEqual([2, 1, []])
+    // Closed by the user: not shown the next time.
+    document.querySelectorAll<HTMLButtonElement>(".tt-summary summary button")[2].click()
+    expect(port.posted("summaryOpen")).toEqual([{ type: "summaryOpen", open: false }])
+  })
+
+  it("shows the summary alone when only it was left open, and reports one the user opens", async () => {
+    const client = connectContent({ root: () => document.body, contentScript: true })
+    port.push({ type: "settings", settings: summaryOn() })
+    port.push({ type: "restore", translation: false, summary: true })
+    await client.ready
+    await answerSummary({ ok: false, error: "" })
+    port.push({ type: "summarize" })
+    await until(() => expect(port.posted("summary")).toHaveLength(2))
+    expect(document.querySelectorAll(".tt-summary")).toHaveLength(1)
+    await answerSummary({ ok: true, service: "OpenAI", summary: SUMMARY, raw: ANSWER })
+    await until(() => expect(port.posted("summaryOpen")).toEqual([{ type: "summaryOpen", open: true }]))
+    expect(port.posted("translate")).toEqual([])
   })
 
   it("has no summary on the extension pages", async () => {
