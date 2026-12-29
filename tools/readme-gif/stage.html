@@ -307,7 +307,7 @@
       function showPopup() {
         const popup = $("popup")
         popup.hidden = false
-        popup.style.height = `${Math.min(popupDoc().documentElement.scrollHeight + 2, 620)}px`
+        popup.style.height = `${Math.min(popupDoc().body.offsetHeight, 620)}px`
       }
 
       /** The popup has loaded and drawn its tiers and its status. */
@@ -372,20 +372,25 @@
         },
 
         // Precise translation on and images "ask" in the popup, "Translate this message", then the button under the
-        // chart, the consent panel once, and the table of the labels with their translations.
+        // chart, the consent panel with "Allow…", the popup with its question, where the user allows, and the table of
+        // the labels with their translations. A click into the message closes the popup, as in Thunderbird.
         images() {
           const units = sample.report.paragraphs
           const c = sample.scenes.images
           const TRANSLATE = 1.6
           const CLICK = 2.8
-          const ALLOW = 4.5
-          const ANSWER = 5.3
+          const REVIEW = 4.1
+          const ALLOW = 5.7
+          const CLOSE = 6.5
+          const ANSWER = 6.8
           const slot = () => bodyDoc().querySelector(".tt-image")
+          const question = () => popupDoc().getElementById("consentAsk")
           const pointerMoves = pointer({ x: 460, y: 600 }, [
             { from: 0.7, at: TRANSLATE, target: () => popupDoc().getElementById("toggle"), click: true },
             { from: 2.1, at: CLICK, target: () => slot().querySelector("button"), click: true },
-            { from: 3.9, at: ALLOW, target: () => slot().querySelector(".tt-image-consent .tt-notice-actions button"), click: true },
-            { from: 5.6, at: 6.2, target: () => ({ x: 860, y: 300 }) },
+            { from: 3.5, at: REVIEW, target: () => slot().querySelector(".tt-image-consent .tt-notice-actions button"), click: true },
+            { from: 4.9, at: ALLOW, target: () => question().querySelector("button"), click: true },
+            { from: 6.0, at: CLOSE, target: () => ({ x: 520, y: 250 }), click: () => bodyDoc().body },
           ])
           return {
             prepare() {
@@ -394,8 +399,9 @@
             },
             at(s) {
               const intro = s < TRANSLATE
-              intro ? showPopup() : ($("popup").hidden = true)
-              $("button").classList.toggle("on", intro)
+              const open = intro || (s >= REVIEW && s < CLOSE)
+              open ? showPopup() : ($("popup").hidden = true)
+              $("button").classList.toggle("on", open)
               mark(intro ? [popupDoc().getElementById("preciseRow"), popupDoc().getElementById("imageRow")] : null)
               caption(c.steps, s < CLICK ? 0 : s < ALLOW ? 1 : 2, c.say[intro ? 0 : s < CLICK ? 1 : s < ANSWER ? 2 : 3])
               pointerMoves.at(s)
@@ -406,8 +412,8 @@
               if (s < TRANSLATE) return !el && !bodyDoc().querySelector(".tt-translation")
               if (!allFinal(units) || !el) return false
               if (s < CLICK) return Boolean(el.querySelector("button")) && !el.querySelector(".tt-image-consent")
-              if (s < ALLOW) return Boolean(el.querySelector(".tt-image-consent"))
-              if (s < ANSWER) return Boolean(el.querySelector(".tt-image-note .tt-loading"))
+              if (s < ALLOW) return Boolean(el.querySelector(".tt-image-consent")) && question().hidden === s < REVIEW
+              if (s < ANSWER) return Boolean(el.querySelector(".tt-image-note .tt-loading")) && question().hidden
               return Boolean(el.querySelector(".tt-image-result table tr td"))
             },
             check: () => (gif().requests.image === 2 ? "" : `${gif().requests.image} image requests instead of a peek and one translation`),

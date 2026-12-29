@@ -5,9 +5,9 @@
 // each tier's answer for each paragraph, the answer for the image and the summary through window.__gif, so that every
 // frame shows a state chosen by the timeline of the stage, not by the timers of the browser.
 // The popup and the message body are two frames of the stage, each with its own copy of this stub. What the popup
-// asks of the background script for the message (its state, "Show original", "Summary and to-dos") and the settings
-// it stores (display mode, image mode) go to the copy of the message body, which pushes them to the content script as
-// the background script would.
+// asks of the background script for the message (its state with the question of a consent panel, the answer to it,
+// "Show original", "Summary and to-dos") and the settings it stores (display mode, image mode) go to the copy of the
+// message body, which pushes them to the content script as the background script would.
 ;(() => {
   const params = new URLSearchParams(location.search)
   const sample = globalThis.README_GIF_SAMPLES[params.get("variant") || "en"]
@@ -68,7 +68,9 @@
       case "getLocaleMessages":
         return { locale: sample.locale, messages: await (await fetch(`${origin}/__locales/${sample.locale}.json`)).json() }
       case "getTabState":
-        return body()?.tabState ?? { connected: true, active: false, total: 0, done: 0, provisional: 0, failed: 0 }
+        return { ...(body()?.tabState ?? { connected: true, active: false, total: 0, done: 0, provisional: 0, failed: 0 }), ...(body()?.question ? { consent: [body().question] } : {}) }
+      case "answerConsent":
+        return body()?.answerConsent(req)
       case "toggleTab":
         return body()?.toggle()
       case "summarizeTab":
@@ -141,7 +143,7 @@
         skipSignature: true,
         collapsed: false,
         showUsage: true,
-        consent: { id: "deepseek", host: "api.deepseek.com" },
+        consent: gif.imagesAllowed ? null : { id: "deepseek", host: "api.deepseek.com" },
         confirmEachMessage: false,
         maxLongEdge: 1568,
         format: "image/jpeg",
@@ -173,7 +175,9 @@
             images.push(msg.id)
             later()
           }
-        } else if (msg.type === "translate") {
+        } else if (msg.type === "consentAsk") gif.question = { ...msg.question, id: 1 }
+        else if (msg.type === "consentClosed") gif.question = null
+        else if (msg.type === "translate") {
           gif.requests.translate++
           const index = indexOf(msg.request.text)
           if (index < 0) throw new Error(`not a unit of the sample: ${msg.request.text}`)
@@ -191,14 +195,17 @@
 
   /**
    * What the stage drives: start() is the click on the toolbar button, release() one tier's answer for one paragraph,
-   * or the answer for the image ("image") or the summary ("summary"). The popup calls toggle(), summarize() and
-   * stored(); requests counts what the content script sent.
+   * or the answer for the image ("image") or the summary ("summary"). The popup calls toggle(), summarize(),
+   * answerConsent() and stored(); requests counts what the content script sent.
    */
   const gif = {
     connected: false,
     started: 0,
     tabState: { connected: true, active: false, total: 0, done: 0, provisional: 0, failed: 0 },
     requests: { translate: 0, image: 0, summary: 0 },
+    /** The question of the consent panel after "Allow…", until the popup answers it. */
+    question: null,
+    imagesAllowed: false,
     /** The text "Copy as Markdown" put on the clipboard. */
     copied: null,
     /** Until the content script reports the translation as started: a toggle that came before its settings were applied did nothing. */
@@ -212,6 +219,13 @@
     },
     summarize() {
       port.onMessage.fire({ type: "summarize" })
+    },
+    /** The popup answered: the settings hold the consent before the panel hears of it. */
+    answerConsent({ kind, allowed }) {
+      gif.question = null
+      gif.imagesAllowed = allowed
+      port.onMessage.fire({ type: "settings", settings: publicSettings() })
+      port.onMessage.fire({ type: "consentAnswer", kind, allowed })
     },
     release(tier, index) {
       const key = index === undefined ? tier : `${tier}:${index}`

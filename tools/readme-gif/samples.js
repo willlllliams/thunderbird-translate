@@ -107,7 +107,7 @@
         ai: "$1 writes the final translation in Markdown",
       },
       scenes: {
-        images: { steps: ["Ask under each image", "Allow once", "Original and translation"], say: ["Precise translation on, images: ask", "One click sends this image only", "Images are allowed once per service", "Only the labels are translated"] },
+        images: { steps: ["Ask under each image", "Allow once", "Original and translation"], say: ["Precise translation on, images: ask", "One click sends this image only", "You allow a service once, in the popup", "Only the labels are translated"] },
         summary: { steps: ["Summary", "To-dos", "Copy as Markdown"], say: ["A translated message", "One request to $1", "To-dos with owner and due date", "Ready to paste as Markdown"] },
         modes: { steps: ["Bilingual", "Translation only", "Original"], say: ["The translation under each paragraph", "Same translations, no new request", "Back to bilingual at once", "Translation off: the original, unchanged"] },
       },
@@ -163,7 +163,7 @@
         ai: "$1：给出最终译文，按 Markdown 格式显示",
       },
       scenes: {
-        images: { steps: ["图片下询问", "确认一次", "原文与译文对照"], say: ["开启精翻，图片翻译选“图片下询问”", "点击后只发送这一张图片", "每个服务只确认一次", "只译图中的标注"] },
+        images: { steps: ["图片下询问", "确认一次", "原文与译文对照"], say: ["开启精翻，图片翻译选“图片下询问”", "点击后只发送这一张图片", "每个服务只确认一次，在弹出面板中允许", "只译图中的标注"] },
         summary: { steps: ["摘要", "待办", "复制为 Markdown"], say: ["一封已翻译的邮件", "向 $1 发送一次请求", "待办写明负责人和截止日期", "可直接粘贴为 Markdown"] },
         modes: { steps: ["双语对照", "仅译文", "原文"], say: ["译文在每段原文下方", "沿用已有译文，不发新请求", "立即切回双语对照", "关闭翻译，原文原样恢复"] },
       },
@@ -219,7 +219,7 @@
         ai: "$1：產生最終譯文，依 Markdown 格式顯示",
       },
       scenes: {
-        images: { steps: ["圖片下詢問", "確認一次", "原文與譯文對照"], say: ["開啟精翻，圖片翻譯選「圖片下詢問」", "點擊後只傳送這一張圖片", "每個服務只確認一次", "只譯圖中的標示"] },
+        images: { steps: ["圖片下詢問", "確認一次", "原文與譯文對照"], say: ["開啟精翻，圖片翻譯選「圖片下詢問」", "點擊後只傳送這一張圖片", "每個服務只確認一次，在彈出面板中允許", "只譯圖中的標示"] },
         summary: { steps: ["摘要", "待辦", "複製為 Markdown"], say: ["一封已翻譯的郵件", "向 $1 發出一次請求", "待辦寫明負責人和截止日期", "可直接貼上為 Markdown"] },
         modes: { steps: ["雙語對照", "僅譯文", "原文"], say: ["譯文在每段原文下方", "沿用已有譯文，不發新請求", "立即切回雙語對照", "關閉翻譯，原文原樣恢復"] },
       },
