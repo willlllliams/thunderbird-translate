@@ -22,7 +22,7 @@ import { createMailContext } from "../src/shared/mail-context"
 import type { TranslateRequest, TranslateResponse } from "../src/shared/messages"
 import type { Tier } from "../src/shared/providers"
 import { createDefaultSettings, type Settings } from "../src/shared/settings"
-import { asFetch, chatCompletion, createService, fakeDictionary, googleAnswer, googleQueries, jsonResponse, translateOne, until, useFakeTimers } from "./helpers"
+import { asFetch, chatCompletion, createService, fakeDictionary, googleAnswer, googleQueries, translateOne, until, useFakeTimers } from "./helpers"
 
 /** Google endpoint answering G(<text>) for every q of the batch. */
 const echo = async (_url: string | URL | Request, init?: RequestInit) => googleAnswer(init, (q) => `G(${q})`)

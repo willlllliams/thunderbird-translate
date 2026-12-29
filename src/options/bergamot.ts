@@ -43,7 +43,7 @@ export class BergamotSection extends OfflineList<PairItem> {
     return list ? t("bergamotNeeded", [getI18n().tagName(source), getI18n().tagName(target), list]) : ""
   }
 
-  render(): void {
+  override render(): void {
     if (this.deps.needed) this.deps.needed.textContent = this.neededText()
     super.render()
   }
@@ -92,7 +92,7 @@ export class BergamotSection extends OfflineList<PairItem> {
     return out
   }
 
-  protected remove(p: PairItem): Promise<void> {
+  protected override remove(p: PairItem): Promise<void> {
     this.deleting.delete(p.id)
     return super.remove(p)
   }

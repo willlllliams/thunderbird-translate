@@ -5,7 +5,7 @@ import { type OfflineStatus, type OptionsPlace, type PageNotice, send } from "..
 import type { OfflineService } from "../shared/offline-needs"
 import { $, fillAiServiceSelect, fillSelect, fillTierSelects, showSameLanguage, offlineName, offlineStatus, onTierChange, showOfflineHint } from "../shared/page"
 import { getPreset, PROVIDER_PRESETS, providerDisplayName, type ProviderPreset, type Tier, TIER_NAME_KEYS, TIERS, tierOf } from "../shared/providers"
-import { addedProviders, addProvidersInUse, consentParts, type DisplayMode, enabledTiers, removalBlocker, resolveProvider, type Settings, SUMMARY_AUTO, SUMMARY_PARTS, summaryProvider } from "../shared/settings"
+import { addedProviders, addProvidersInUse, consentParts, type DisplayMode, enabledTiers, removalBlocker, type Settings, SUMMARY_AUTO, SUMMARY_PARTS, summaryProvider } from "../shared/settings"
 import type { BergamotSection } from "./bergamot"
 import type { DictionarySection } from "./dictionaries"
 import { button, h } from "../shared/dom"

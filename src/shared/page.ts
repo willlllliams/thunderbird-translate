@@ -1,7 +1,6 @@
 /** Helpers shared by the popup, the settings page and the welcome page. */
 
 import { describeError, firstLine } from "./errors"
-import { ext } from "./ext"
 import { getI18n, type I18n, t } from "./i18n"
 import { thunderbirdUiLanguage } from "./i18n-ext"
 import { LANGUAGES } from "./languages"

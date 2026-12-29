@@ -25,7 +25,7 @@ export class DictionarySection extends OfflineList<PackItem> {
     super(deps)
   }
 
-  protected tag(): string {
+  protected override tag(): string {
     return this.deps.tag()
   }
 
