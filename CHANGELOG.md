@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file, with the date o
 
 ### Settings page
 
+- A button that cannot be used at the moment, such as "Restore default" of the text colour while it is the default, is greyed out everywhere on the page.
 - An error of "Test image" or of the offline lists that has several lines shows them on separate lines.
 - A failed connection test of DeepL names DeepL and hides the API key when the server repeats it in its answer, as the tests of the other services do.
 

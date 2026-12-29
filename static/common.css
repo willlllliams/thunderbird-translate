@@ -1,0 +1,38 @@
+/* What the popup, the settings page and the setup guide share: the first style sheet of each. The styles inside a message are in content.css. */
+
+:root {
+  color-scheme: light dark;
+  --accent: #4c8bf5;
+  --ok: #188038;
+  --warn: #b06000;
+  --fail: #c5221f;
+  --fail-tint: color-mix(in srgb, var(--fail) 8%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ok: #81c995;
+    --warn: #fdd663;
+    --fail: #f28b82;
+    --fail-tint: color-mix(in srgb, var(--fail) 12%, transparent);
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* A selected offline service lacks its data: the selector and its statement under the selectors, in red and in words. */
+select.missing,
+option.missing,
+.offline-hint .missing {
+  color: var(--fail);
+}
+
+select.missing option:not(.missing) {
+  color: CanvasText;
+}
+
+.offline-hint {
+  color: var(--warn);
+}

@@ -1,6 +1,4 @@
 :root {
-  color-scheme: light dark;
-  --accent: #4c8bf5;
   --border: color-mix(in srgb, currentColor 18%, transparent);
   --muted: color-mix(in srgb, currentColor 62%, transparent);
   --panel: color-mix(in srgb, currentColor 4%, transparent);
@@ -38,7 +36,7 @@ body {
 
 .saved {
   margin-left: auto;
-  color: #188038;
+  color: var(--ok);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -48,7 +46,7 @@ body {
 }
 
 .saved.error {
-  color: #c5221f;
+  color: var(--fail);
 }
 
 main {
@@ -130,6 +128,20 @@ button.primary {
   color: #fff;
 }
 
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A disabled group is greyed out as a whole, its buttons not once more. */
+fieldset:disabled {
+  opacity: 0.55;
+}
+
+fieldset:disabled button {
+  opacity: 1;
+}
+
 .hint {
   color: var(--muted);
   font-size: 12px;
@@ -208,11 +220,6 @@ button.primary {
   gap: 12px;
 }
 
-.provider-panel button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .provider-panel .hint:empty {
   display: none;
 }
@@ -268,32 +275,8 @@ button.primary {
   gap: 4px;
 }
 
-/* A selected offline service lacks its data: the selector and its statement under the selectors, in red and in words. */
-select.missing,
-option.missing,
-.offline-hint .missing {
-  color: #c5221f;
-}
-
-select.missing option:not(.missing) {
-  color: CanvasText;
-}
-
 .offline-hint {
   margin: 4px 0;
-  color: #b06000;
-}
-
-@media (prefers-color-scheme: dark) {
-  select.missing,
-  option.missing,
-  .offline-hint .missing {
-    color: #f28b82;
-  }
-
-  .offline-hint {
-    color: #fdd663;
-  }
 }
 
 .field-group {
@@ -302,42 +285,25 @@ select.missing option:not(.missing) {
   gap: 6px;
 }
 
-.field-warning {
-  --warn: #b06000;
+/* .host-access is the row of an endpoint the extension may not connect to yet: the host and "Allow access". */
+.field-warning,
+.host-access {
   border-left: 3px solid var(--warn);
   border-radius: 4px;
   padding: 6px 10px;
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   font-size: 12px;
+}
+
+.field-warning {
   display: flex;
   flex-direction: column;
   gap: 6px;
   overflow-wrap: anywhere;
 }
 
-.field-warning[hidden],
-.host-access[hidden] {
-  display: none;
-}
-
-/* An endpoint the extension may not connect to yet: the host and "Allow access". */
-.host-access {
-  --warn: #b06000;
-  border-left: 3px solid var(--warn);
-  border-radius: 4px;
-  padding: 6px 10px;
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-  font-size: 12px;
-  align-items: center;
-  gap: 8px;
-}
-
+.field-warning button,
 .host-access button {
-  padding: 2px 10px;
-  font-size: 12px;
-}
-
-.field-warning button {
   padding: 2px 10px;
   font-size: 12px;
 }
@@ -355,18 +321,17 @@ select.missing option:not(.missing) {
 }
 
 .test-result.ok {
-  color: #188038;
+  color: var(--ok);
 }
 
 .test-result.fail {
-  --fail: #c5221f;
   display: flex;
   flex-direction: column;
   gap: 4px;
   border-left: 3px solid var(--fail);
   border-radius: 4px;
   padding: 8px 12px;
-  background: color-mix(in srgb, var(--fail) 8%, transparent);
+  background: var(--fail-tint);
   line-height: 1.55;
 }
 
@@ -381,30 +346,6 @@ select.missing option:not(.missing) {
 
 .test-result .test-line {
   color: color-mix(in srgb, currentColor 85%, transparent);
-}
-
-@media (prefers-color-scheme: dark) {
-  .saved {
-    color: #81c995;
-  }
-
-  .saved.error {
-    color: #f28b82;
-  }
-
-  .test-result.ok {
-    color: #81c995;
-  }
-
-  .test-result.fail {
-    --fail: #f28b82;
-    background: color-mix(in srgb, var(--fail) 12%, transparent);
-  }
-
-  .field-warning,
-  .host-access {
-    --warn: #fdd663;
-  }
 }
 
 .preview {
@@ -437,21 +378,12 @@ select.missing option:not(.missing) {
   gap: 12px;
 }
 
-.azure-fields[hidden],
-.provider-panel .hint[hidden] {
-  display: none;
-}
-
 /* Preset library above the prompts. */
 .presets {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px 16px 12px;
   margin: 12px 0 18px;
-}
-
-.presets [hidden] {
-  display: none;
 }
 
 .preset-example q {
@@ -521,12 +453,8 @@ details summary {
 .subgroup {
   margin: 0.4em 0 1em 1.6em;
   padding: 0.6em 0.9em;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border: 1px solid var(--border);
   border-radius: 6px;
-}
-
-.subgroup:disabled {
-  opacity: 0.55;
 }
 
 .subgroup details {
@@ -534,7 +462,6 @@ details summary {
 }
 
 .subgroup summary {
-  cursor: pointer;
   font-weight: 600;
 }
 

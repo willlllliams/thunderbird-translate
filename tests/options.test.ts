@@ -9,7 +9,7 @@ import type { BackgroundRequest, OfflineStatus } from "../src/shared/messages"
 import { ADD_SERVICE } from "../src/shared/page"
 import { applyPreset, getPromptPreset, NO_PRESET } from "../src/shared/prompt-presets"
 import { DEFAULT_PROMPTS, PROMPT_KINDS } from "../src/shared/prompts"
-import { createDefaultSettings, type Settings } from "../src/shared/settings"
+import { createDefaultSettings, normalizeSettings, type Settings } from "../src/shared/settings"
 import { bergamotStandIn } from "./fixtures/offline"
 import { flushSave, openPage } from "./fixtures/pages"
 import { jsonResponse, until, useFakeTimers } from "./helpers"
@@ -151,12 +151,7 @@ describe("general settings", () => {
 describe("batching, style and cache", () => {
   it.each([
     ["batchDelayMs", "batch", "120", 120],
-    ["batchDelayMs", "batch", "-5", 0],
     ["maxCharsPerBatch", "batch", "100", 200],
-    ["maxCharsPerBatch", "batch", "90000", 50000],
-    ["maxItemsPerBatch", "batch", "0", 1],
-    ["concurrency", "batch", "64", 20],
-    ["maxRetries", "batch", "2", 2],
     ["cacheMax", "cache", "250000", 100000],
   ])("%s %s → %s", async (id, group, value, expected) => {
     const page = await options()
@@ -178,6 +173,42 @@ describe("batching, style and cache", () => {
     // The page saved after the delay, with the value as it was.
     expect(page.browser.local.set).toHaveBeenCalledTimes(1)
     expect(page.stored()).toEqual(createDefaultSettings("en"))
+  })
+
+  it("gives every number field and slider the range normalizeSettings keeps for its setting", async () => {
+    const page = await options()
+    const store = async (id: string, value: string) => {
+      set(id, value, "input")
+      await flushSave()
+      return page.stored() as unknown as Record<string, Record<string, unknown>>
+    }
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"][id], input[type="range"]'))
+    expect(fields).toHaveLength(22)
+    for (const { id, min, max } of fields) {
+      const low = await store(id, min)
+      const high = await store(id, max)
+      // The one setting the field writes.
+      const settings = ["batch", "cache", "image", "style", "summary"].flatMap((group) => Object.keys(low[group]).map((key) => [group, key]))
+      const [[group, key], ...others] = settings.filter(([g, k]) => JSON.stringify(low[g][k]) !== JSON.stringify(high[g][k]))
+      expect(others).toEqual([])
+      const kept = (value: number) => (normalizeSettings({ ...high, [group]: { ...high[group], [key]: value } }) as unknown as typeof high)[group][key]
+      expect([id, kept(-1e12), kept(1e12)]).toEqual([id, Number(min), Number(max)])
+    }
+  })
+
+  it("stores every choice of the selectors as normalizeSettings keeps it", async () => {
+    const page = await options()
+    for (const id of ["mode", "stylePreset", "summaryDisplay", "summaryAuto", "imageMode", "imageAnimated", "imageFormat", "imageDetail", "imageOutput", "imageNoText", "imageDisplay"]) {
+      const values = optionTexts($(id))
+      const stored = new Set<string>()
+      for (const value of values) {
+        set(id, value)
+        await flushSave()
+        expect(normalizeSettings(page.stored())).toEqual(page.stored())
+        stored.add(JSON.stringify(page.stored()))
+      }
+      expect([id, stored.size]).toEqual([id, values.length])
+    }
   })
 
   it("saves the switches of batching and cache", async () => {

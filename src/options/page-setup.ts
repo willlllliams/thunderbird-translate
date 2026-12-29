@@ -35,8 +35,6 @@ interface SettingsPage {
   dictionaries: DictionarySection
   bergamot: BergamotSection
   prompts: PromptEditor
-  /** The interface language set on the page: stored with the next save, the page redrawn in it. */
-  changeUiLanguage: (value: unknown) => Promise<void>
 }
 
 export async function openSettingsPage(page: {
@@ -47,11 +45,11 @@ export async function openSettingsPage(page: {
   stylePreview: () => void
   /** Writes every text of the page in the interface language of the moment. */
   applyLanguage: () => void
+  /** Changes made elsewhere were taken over; when they change the interface language, applyLanguage() runs instead. */
   onRemoteChange: (before: Settings) => void
 }): Promise<SettingsPage> {
   const session = await SettingsSession.open()
   const settings = session.settings
-  session.onRemoteChange = page.onRemoteChange
   session.onSaved = showSaved
   session.onSaveError = showSaveError
   const { dictionaries, bergamot } = offlineSections(() => settings, page.offline)
@@ -62,6 +60,10 @@ export async function openSettingsPage(page: {
   const changeUiLanguage = async (value: unknown) => {
     settings.uiLanguage = normalizeUiLanguageSetting(value)
     await followLanguage(settings.uiLanguage)
+  }
+  session.onRemoteChange = (before) => {
+    if (settings.uiLanguage !== before.uiLanguage) void changeUiLanguage(settings.uiLanguage)
+    else page.onRemoteChange(before)
   }
   const uiLanguage = $<HTMLSelectElement>("uiLanguage")
   uiLanguage.addEventListener("change", () => {
@@ -75,5 +77,5 @@ export async function openSettingsPage(page: {
   })
   $("dictFilter").addEventListener("input", () => dictionaries.render())
   $("bergamotFilter").addEventListener("input", () => bergamot.render())
-  return { session, settings, dictionaries, bergamot, prompts, changeUiLanguage }
+  return { session, settings, dictionaries, bergamot, prompts }
 }

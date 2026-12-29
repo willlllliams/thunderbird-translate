@@ -137,8 +137,6 @@ async function leave(state: WelcomeState): Promise<void> {
 const exit = () => leave({ step })
 const finish = () => leave({ step, finished: true })
 
-/* ---------- step 1: languages ---------- */
-
 /* ---------- step 2: display mode ---------- */
 
 /** Sample message with its translations, drawn by the content script's renderer in the chosen mode and style. */
@@ -283,12 +281,8 @@ function applyLanguage(): void {
   enterStep()
 }
 
-/** Set once the page has its first language (openSettingsPage()). */
-let changeUiLanguage: (value: unknown) => Promise<void> = async () => {}
-
 /** Changes made elsewhere (popup, settings page) were taken over. */
 function remoteChanged(before: Settings): void {
-  if (settings.uiLanguage !== before.uiLanguage) return void changeUiLanguage(settings.uiLanguage)
   fillTierSelects(settings, true)
   renderStepList()
   showSameLanguage(settings)
@@ -304,7 +298,7 @@ async function main(): Promise<void> {
     toured = true
     void saveState({ step })
   })
-  ;({ session, settings, dictionaries, bergamot, prompts, changeUiLanguage } = await openSettingsPage({
+  ;({ session, settings, dictionaries, bergamot, prompts } = await openSettingsPage({
     kinds: PROMPT_KINDS,
     offline: { pick: true, onRender: showDownloadState },
     stylePreview: renderModePreview,

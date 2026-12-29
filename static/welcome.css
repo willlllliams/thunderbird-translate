@@ -1,4 +1,4 @@
-/* Welcome page; builds on options.css (colors, fields, buttons, lists). */
+/* Welcome page; builds on options.css (fields, buttons, lists). */
 
 main {
   max-width: 820px;
@@ -106,10 +106,6 @@ main {
   background: var(--panel);
 }
 
-.sample-mail[hidden] {
-  display: none;
-}
-
 .table-wrap {
   overflow-x: auto;
   margin: 12px 0;
@@ -208,15 +204,6 @@ main {
   flex: 1;
 }
 
-.wizard-nav button[hidden] {
-  display: none;
-}
-
-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -255,8 +242,4 @@ textarea:focus-visible {
 .image-mode legend {
   margin-bottom: 0.3em;
   font-weight: 600;
-}
-
-.image-mode:disabled {
-  opacity: 0.55;
 }

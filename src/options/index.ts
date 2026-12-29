@@ -106,7 +106,6 @@ function fillSummaryProviders(): void {
 function remoteChanged(before: Settings): void {
   const providerState = (s: Settings) => JSON.stringify([s.providers, s.tiers])
   applyPreview()
-  if (settings.uiLanguage !== before.uiLanguage) return void changeUiLanguage(settings.uiLanguage)
   renderMuted()
   renderConsent()
   images.refresh()
@@ -249,11 +248,8 @@ function applyLanguage(): void {
   void refreshCacheCount()
 }
 
-/** Set once the page has its first language (openSettingsPage()). */
-let changeUiLanguage: (value: unknown) => Promise<void> = async () => {}
-
 async function main(): Promise<void> {
-  ;({ session, settings, dictionaries, bergamot, prompts, changeUiLanguage } = await openSettingsPage({ stylePreview: applyPreview, applyLanguage, onRemoteChange: remoteChanged }))
+  ;({ session, settings, dictionaries, bergamot, prompts } = await openSettingsPage({ stylePreview: applyPreview, applyLanguage, onRemoteChange: remoteChanged }))
   selectedProvider = settings.tiers[enabledTiers(settings.tiers).at(-1)!]!
   images = new ImageSettingsSection(session)
   // The popup, the notice above a message and the tier selectors link to a place: options.html?dict=…&bergamot=…&tier=…#section.

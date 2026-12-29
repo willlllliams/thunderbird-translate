@@ -1,6 +1,4 @@
 :root {
-  color-scheme: light dark;
-  --accent: #4c8bf5;
   --border: color-mix(in srgb, currentColor 20%, transparent);
   --muted: color-mix(in srgb, currentColor 60%, transparent);
 }
@@ -53,10 +51,6 @@ button.secondary {
   cursor: pointer;
 }
 
-button.secondary[hidden] {
-  display: none;
-}
-
 button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -72,9 +66,9 @@ button:disabled {
 .last-error {
   margin: -6px 0 10px;
   padding: 4px 8px;
-  border-left: 3px solid #c5221f;
+  border-left: 3px solid var(--fail);
   border-radius: 4px;
-  background: color-mix(in srgb, #c5221f 8%, transparent);
+  background: var(--fail-tint);
   font-size: 12px;
   /* At most three lines; the full description is in the tooltip. */
   display: -webkit-box;
@@ -83,17 +77,6 @@ button:disabled {
   overflow: hidden;
   overflow-wrap: anywhere;
   user-select: text;
-}
-
-.last-error[hidden] {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .last-error {
-    border-left-color: #f28b82;
-    background: color-mix(in srgb, #f28b82 12%, transparent);
-  }
 }
 
 .field {
@@ -132,7 +115,7 @@ select {
 .consent > div {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border: 1px solid #4c8bf5;
+  border: 1px solid var(--accent);
   border-radius: 6px;
   font-size: 12px;
 }
@@ -155,47 +138,13 @@ select {
 
 .warning {
   margin: -4px 0 10px;
-  color: #b06000;
+  color: var(--warn);
   font-size: 12px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .warning {
-    color: #fdd663;
-  }
-}
-
-/* A selected offline service lacks its data: the selector and its statement under the selectors, in red and in words. */
-select.missing,
-option.missing,
-.offline-hint .missing {
-  color: #c5221f;
-}
-
-select.missing option:not(.missing) {
-  color: CanvasText;
 }
 
 .offline-hint {
   margin: 2px 0 6px;
-  color: #b06000;
   font-size: 12px;
-}
-
-@media (prefers-color-scheme: dark) {
-  select.missing,
-  option.missing,
-  .offline-hint .missing {
-    color: #f28b82;
-  }
-
-  .offline-hint {
-    color: #fdd663;
-  }
-}
-
-[hidden] {
-  display: none !important;
 }
 
 .segmented {
