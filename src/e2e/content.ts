@@ -404,8 +404,8 @@ export function createContentProbe(): ContentProbe {
 
     // Retranslated: every tier is asked again although everything is cached.
     phase = "retranslate"
-    await send({ e2e: "command", command: "retranslate" })
     const total = last!.total
+    await send({ e2e: "command", command: "retranslate" })
     await until("the AI results of the retranslation", () => events.filter((e) => e.phase === "retranslate" && e.tier === "ai").length >= total && last?.done === total)
     report.retranslated = { state: last, shown: snapshot(body) }
   }
