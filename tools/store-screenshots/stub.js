@@ -1,7 +1,7 @@
 // A stand-in for Thunderbird's WebExtension API, loaded before the scripts of the extension's pages for the
 // listing screenshots (tools/store-screenshots/shoot.mjs). It answers the requests the pages send with fixed data:
-// the settings of the shot, a translated message tab, the offline lists, the summary, the text of the chart image and
-// the translations of the sample texts. Nothing is sent anywhere. The shot is chosen with ?shot=<name> in the address
+// the settings of the shot, a translated message tab, the offline lists, the summary, the text of the chart image, the
+// counts of the usage and the translations of the sample texts. Nothing is sent anywhere. The shot is chosen with ?shot=<name> in the address
 // of the page. The images shot uses the message with the chart of the README animations (tools/readme-gif/samples.js).
 ;(() => {
   const params = new URLSearchParams(location.search)
@@ -86,6 +86,15 @@
     onlineConsent: ["google-free@translate.googleapis.com", "openai@api.openai.com"],
   }
   const stored = { settings, welcome: { step: "tiers", toured: true } }
+  // The usage shot: an invented use of this month, OpenAI with the prices of its price page (December 2026), and monthly limits.
+  if (shot === "usage") {
+    const now = new Date()
+    settings.providers.deepl = { enabled: true, apiKey: "example-key-for-screenshots", baseURL: "", model: "", monthlyAmount: 1000000 }
+    Object.assign(settings.providers.openai, { prices: { "gpt-6-luna": { input: 0.1, output: 0.5 }, "gpt-6.1-terra": { input: 1, output: 5 } }, monthlyCost: 5 })
+    stored.usage = {
+      [`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`]: { "google-free|": [214, 268400, 0], "deepl|": [162, 642300, 0], "openai|gpt-6-luna": [128, 402000, 176000], "openai|gpt-6.1-terra": [361, 1318000, 575000] },
+    }
+  }
 
   const MB = 1024 * 1024
   const pack = (src, tgt, bytes, entries, installed) => ({ src, tgt, bytes, entries, license: "CC BY-SA 4.0", attribution: "Adapted from Wiktionary by Wiktionary contributors; CC BY-SA 4.0", installed, ...(installed ? { version: "20261011" } : {}) })

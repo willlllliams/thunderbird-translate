@@ -110,6 +110,7 @@
         images: { steps: ["Ask under each image", "Allow once", "Original and translation"], say: ["Precise translation on, images: ask", "One click sends this image only", "You allow a service once, in the popup", "Only the labels are translated"] },
         summary: { steps: ["Summary", "To-dos", "Copy as Markdown"], say: ["A translated message", "One request to $1", "To-dos with owner and due date", "Ready to paste as Markdown"] },
         modes: { steps: ["Bilingual", "Translation only", "Original"], say: ["The translation under each paragraph", "Same translations, no new request", "Back to bilingual at once", "Translation off: the original, unchanged"] },
+        usage: { steps: ["Read models", "Usage and limits", "Monthly limit"], say: ["An AI service in the settings", "The models your key can use", "Counted on your computer, at your prices", "At the limit it gets no more requests"] },
       },
       paragraphs: [
         { text: DE.greeting, dictionary: "hello together,", machine: "Hello everyone,", ai: "Hi all," },
@@ -166,6 +167,7 @@
         images: { steps: ["图片下询问", "确认一次", "原文与译文对照"], say: ["开启精翻，图片翻译选“图片下询问”", "点击后只发送这一张图片", "每个服务只确认一次，在弹出面板中允许", "只译图中的标注"] },
         summary: { steps: ["摘要", "待办", "复制为 Markdown"], say: ["一封已翻译的邮件", "向 $1 发送一次请求", "待办写明负责人和截止日期", "可直接粘贴为 Markdown"] },
         modes: { steps: ["双语对照", "仅译文", "原文"], say: ["译文在每段原文下方", "沿用已有译文，不发新请求", "立即切回双语对照", "关闭翻译，原文原样恢复"] },
+        usage: { steps: ["读取模型列表", "用量与预算", "每月上限"], say: ["设置页中的一个 AI 服务", "列出你的密钥可用的模型", "用量只在本机统计，费用按你填的单价算", "达到上限后不再向它发送请求"] },
       },
       paragraphs: [
         { text: EN.greeting, dictionary: "喂每个人,", machine: "大家好，", ai: "大家好：" },
@@ -222,6 +224,7 @@
         images: { steps: ["圖片下詢問", "確認一次", "原文與譯文對照"], say: ["開啟精翻，圖片翻譯選「圖片下詢問」", "點擊後只傳送這一張圖片", "每個服務只確認一次，在彈出面板中允許", "只譯圖中的標示"] },
         summary: { steps: ["摘要", "待辦", "複製為 Markdown"], say: ["一封已翻譯的郵件", "向 $1 發出一次請求", "待辦寫明負責人和截止日期", "可直接貼上為 Markdown"] },
         modes: { steps: ["雙語對照", "僅譯文", "原文"], say: ["譯文在每段原文下方", "沿用已有譯文，不發新請求", "立即切回雙語對照", "關閉翻譯，原文原樣恢復"] },
+        usage: { steps: ["讀取模型清單", "用量與預算", "每月上限"], say: ["設定頁中的一個 AI 服務", "列出你的金鑰可用的模型", "用量只在本機統計，費用依你填的單價算", "達到上限後不再向它傳送請求"] },
       },
       paragraphs: [
         { text: EN.greeting, dictionary: "喂每個人,", machine: "大家好，", ai: "大家好：" },

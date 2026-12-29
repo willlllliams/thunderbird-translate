@@ -66,9 +66,9 @@ async function openPage(debugPort, url, { width, height, scheme = "light" }) {
       pending.set(++id, { ok, fail })
       ws.send(JSON.stringify({ id, method, params }))
     })
-  /** The value of an expression in the page; an exception in the page is thrown here. */
+  /** The value of an expression in the page, run as after a click of the user (showPicker() asks for one); an exception in the page is thrown here. */
   const evaluate = async (expression) => {
-    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
+    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true })
     if (exceptionDetails) throw new Error(`${expression}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
     return result.value
   }

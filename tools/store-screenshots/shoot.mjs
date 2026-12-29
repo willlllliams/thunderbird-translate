@@ -27,6 +27,7 @@ const SHOTS = [
   { name: "8-settings-markdown", url: "/options.html?shot=settings", ready: "document.querySelector('#providerPanel h3') !== null && document.getElementById('renderMarkdown').checked", after: "document.body.style.paddingBottom = '400px'; window.scrollTo(0, document.getElementById('renderMarkdown').closest('section').getBoundingClientRect().top + window.scrollY - 76)" },
   { name: "9-summary", url: "/__shots/mail.html?shot=summary", ready: `frame('body').querySelectorAll('.tt-translation').length === ${UNITS} && !frame('body').querySelector('.tt-loading, .tt-provisional') && frame('body').querySelector('.tt-summary li') !== null` },
   { name: "10-images", url: "/__shots/mail.html?shot=images", ready: "frame('body').querySelectorAll('.tt-translation').length >= 2 && !frame('body').querySelector('.tt-loading, .tt-provisional') && frame('body').querySelector('.tt-image-result table td') !== null" },
+  { name: "11-usage", url: "/options.html?shot=usage", ready: "document.querySelectorAll('#usageList table').length === 3", after: "window.scrollTo(0, document.getElementById('usage').getBoundingClientRect().top + window.scrollY - 76)" },
 ]
 
 const FRAME = "const frame = (id) => document.getElementById(id).contentDocument;"

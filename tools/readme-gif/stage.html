@@ -165,10 +165,11 @@
     <div class="click" id="click" hidden></div>
     <svg class="cursor" id="cursor" viewBox="0 0 22 22" hidden><path d="M3 2 L3 18 L7.5 14 L10.5 20.5 L13.2 19.3 L10.3 12.9 L16.5 12.6 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round" /></svg>
     <script>
-      // One scene per animation (?scene=tiers|images|summary|modes), for one variant (?variant=en|zh-CN|zh-TW). A scene
-      // is a timeline in seconds: at(s) puts the stage in its state at time s, settled(s) tells whether the pages
+      // One scene per animation (?scene=tiers|images|summary|modes|usage), for one variant (?variant=en|zh-CN|zh-TW). A
+      // scene is a timeline in seconds: at(s) puts the stage in its state at time s, settled(s) tells whether the pages
       // show that state. The stage only moves forward. The pointer moves to an element of the popup or of the message
-      // and clicks it at a set time; the click is the real one on the real element.
+      // and clicks it at a set time; the click is the real one on the real element. The scene usage shows the settings
+      // page of the extension in place of the message and the popup.
       const params = new URLSearchParams(location.search)
       const variant = params.get("variant") || "en"
       const sceneName = params.get("scene") || "tiers"
@@ -181,8 +182,10 @@
       document.documentElement.lang = sample.targetLang
       for (const key of ["from", "date", "labelFrom", "labelDate", "reply", "forward"]) $(key).textContent = sample.header[key]
       $("subject").textContent = sceneName === "images" ? sample.header.reportSubject : sample.header.subject
-      $("body").src = `/__gif/body.html?variant=${variant}&scene=${sceneName}`
-      $("popup").src = `/popup.html?variant=${variant}&scene=${sceneName}`
+      const settingsPage = sceneName === "usage"
+      document.querySelector(".header").hidden = settingsPage
+      $("body").src = `${settingsPage ? "/options.html" : "/__gif/body.html"}?variant=${variant}&scene=${sceneName}`
+      if (!settingsPage) $("popup").src = `/popup.html?variant=${variant}&scene=${sceneName}`
 
       let messages = null
       const t = (key, ...args) => messages[key].replace(/\$(\d)/g, (_, n) => String(args[n - 1]))
@@ -498,6 +501,74 @@
             check: () => (gif().requests.translate === requests ? "" : `${gif().requests.translate - requests} translation requests after the start`),
           }
         },
+
+        // The settings page: "Read models" lists the models of the service, and one of them is chosen; then the usage
+        // of the month with its cost, and a monthly limit of which the larger part is used.
+        usage() {
+          const c = sample.scenes.usage
+          const MODEL = "gpt-6-luna"
+          const READ = 1.4
+          const ANSWER = 2.1
+          const OPEN = 3.0
+          const CHOOSE = 4.2
+          const SCROLL = 4.9
+          const LIMIT = 6.8
+          const TYPED = 7.3
+          const page = bodyDoc()
+          const panel = (selector) => page.querySelector(`#providerPanel ${selector}`)
+          const select = () => panel(".models select")
+          const option = () => [...select().options].find((o) => o.value === MODEL)
+          /** The last field of the list: the monthly limit for the cost of the AI service. */
+          const limit = () => [...page.querySelectorAll("#usageList .grid input")].at(-1)
+          const change = (el, value) => {
+            el.value = value
+            el.dispatchEvent(new Event("change"))
+          }
+          // The open list of a selector is a window of its own, which no screenshot shows; with this style it is a part of the page.
+          const inPage = Object.assign(page.createElement("style"), {
+            textContent: `.models select, .models ::picker(select) { appearance: base-select }
+              .models ::picker(select) { border-color: #c9ced6; border-radius: 5px }
+              .models .at { background: #3b78e7; color: #fff }`,
+          })
+          const open = () => {
+            page.head.append(inPage)
+            select().showPicker()
+            return select()
+          }
+          const choose = () => {
+            change(select(), MODEL)
+            inPage.remove()
+            return select()
+          }
+          /** Where the page is scrolled to when the section `id` stands below the top bar. */
+          const top = (id) => page.defaultView.scrollY + page.getElementById(id).getBoundingClientRect().top - page.querySelector(".top").offsetHeight - 12
+          const pointerMoves = pointer({ x: 620, y: 600 }, [
+            { from: 0.6, at: READ, target: () => panel(".models button"), click: true },
+            { from: 2.4, at: OPEN, target: select, click: open },
+            { from: 3.4, at: CHOOSE, target: option, dx: 0.3, click: choose },
+            { from: 6.0, at: LIMIT, target: limit, click: () => (limit().focus(), limit()) },
+            { from: 7.8, at: 8.4, target: () => ({ x: 860, y: 660 }) },
+          ])
+          return {
+            prepare: () => true,
+            at(s) {
+              const step = s < SCROLL ? 0 : s < LIMIT ? 1 : 2
+              caption(c.steps, step, c.say[s < ANSWER ? 0 : step + 1])
+              page.defaultView.scrollTo(0, top("providers") + (top("usage") - top("providers")) * ease((s - SCROLL) / 0.9))
+              pointerMoves.at(s)
+              option()?.classList.toggle("at", s >= CHOOSE - 0.2)
+              if (s >= ANSWER) gif().release("models")
+              if (s >= TYPED && !limit().value) change(limit(), "5")
+            },
+            settled(s) {
+              if (s < READ) return select().hidden
+              if (s < ANSWER) return panel(".field-group .test-result").textContent === t("probeRunning")
+              if (select().hidden || (s >= CHOOSE && panel("#providerModel").value !== MODEL)) return false
+              return s < TYPED || limit().nextElementSibling.classList.contains("near")
+            },
+            check: () => (gif().requests.models === 1 ? "" : `${gif().requests.models} requests for the models instead of one`),
+          }
+        },
       }
 
       let scene = null
@@ -505,7 +576,7 @@
         duration: DURATION,
         /** Whether the extension's pages have loaded and the scene has its first state. */
         ready() {
-          if (!messages || !popupReady() || !$("body").contentWindow.__gif?.connected) return false
+          if (!messages || !(settingsPage ? bodyDoc()?.getElementById("providerModel") : popupReady() && gif()?.connected)) return false
           scene ??= SCENES[sceneName]()
           return scene.prepare()
         },

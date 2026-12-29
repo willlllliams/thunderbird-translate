@@ -1,8 +1,8 @@
 # README animations
 
-`record.mjs` makes the animations of the READMEs in `docs/media/`: four scenes, each in three variants. The variant `en` has an English interface and a German message translated into English, `zh-CN` an English message translated into Simplified Chinese, `zh-TW` the same in Traditional Chinese. The files are named `<scene>-<variant>.gif`. README.md and the translated READMEs show the `en` animations; the two Chinese READMEs show their own.
+`record.mjs` makes the animations of the READMEs in `docs/media/`: five scenes, each in three variants. The variant `en` has an English interface and a German message translated into English, `zh-CN` an English message translated into Simplified Chinese, `zh-TW` the same in Traditional Chinese. The files are named `<scene>-<variant>.gif`. README.md and the translated READMEs show the `en` animations; the two Chinese READMEs show their own.
 
-Each animation is 900×716 pixels, lasts 10 seconds at 12 frames per second and loops. A line at the top names the steps of the scene and what the current one shows. A pointer moves to the controls and clicks them; the clicks are real clicks on the elements of the popup and of the content script.
+Each animation is 900×716 pixels, lasts 10 seconds at 12 frames per second and loops. A line at the top names the steps of the scene and what the current one shows. A pointer moves to the controls and clicks them; the clicks are real clicks on the elements of the popup, of the content script and of the settings page.
 
 ## Scenes
 
@@ -20,12 +20,14 @@ The machine and AI answers reach the paragraphs one after another, 0.2 seconds a
 
 `modes` sits next to the display modes. The popup stays open beside the translated message, with precise translation on. The pointer switches to "Translation only" at 1.6 seconds and back to "Bilingual" at 4.2 seconds; the content script draws the results it holds again, and the script checks that no translation is requested after the start. At 6.6 seconds "Show original" turns the translation off, and the script checks that the body is the same HTML as before the translation.
 
+`usage` sits next to usage and limits in the feature list and shows the settings page in place of the message. The pointer clicks "Read models" of OpenAI, and at 2.1 seconds the list arrives. It opens the selector at 3.0 seconds and chooses `gpt-6-luna` at 4.2 seconds, which the model field then holds. The page scrolls to "Usage and limits": the requests, tokens and cost of the month, with the prices of the [price page of OpenAI](https://developers.openai.com/api/docs/pricing) from December 2026 and an invented use. At 7.3 seconds a monthly limit of 5 is typed, and the 4.31 used turn orange. The open list of a selector is a window of its own, which no screenshot shows; the stage has Chrome draw it as a part of the page (`appearance: base-select`) while it is open.
+
 ## Regenerating
 
 ```sh
 npm run build
-node tools/readme-gif/record.mjs                  # all twelve
-node tools/readme-gif/record.mjs images           # one scene: tiers, images, summary or modes
+node tools/readme-gif/record.mjs                  # all fifteen
+node tools/readme-gif/record.mjs images           # one scene: tiers, images, summary, modes or usage
 node tools/readme-gif/record.mjs summary zh-CN    # one scene in one variant: en, zh-CN or zh-TW
 ```
 
@@ -33,9 +35,9 @@ The script needs Chrome or Edge and ffmpeg. `CHROME_BIN` selects the browser, `F
 
 ## How it works
 
-The server and the headless Chrome are those of the store screenshots (`tools/lib/stage.mjs`). A local server on 127.0.0.1 serves `dist/` and puts `samples.js` and `stub.js` in front of the scripts of each page of the extension. `stub.js` stands in for Thunderbird's WebExtension API. The popup and the content script are the built ones, with their real interface texts from `locales/`.
+The server and the headless Chrome are those of the store screenshots (`tools/lib/stage.mjs`). A local server on 127.0.0.1 serves `dist/` and puts `samples.js` and `stub.js` in front of the scripts of each page of the extension. `stub.js` stands in for Thunderbird's WebExtension API. The popup, the content script and the settings page are the built ones, with their real interface texts from `locales/`.
 
-`stage.html` lays out a message pane with the real popup and a message body that runs the real content script, plus the caption line and the pointer. It holds the timeline of each scene. Nothing in it depends on the browser's timers: for each frame, `record.mjs` sets the time on the stage, the stage clicks what is due and releases the answers that are due (tiers, image, summary) through `stub.js`, and the script waits until the pages show the expected state before it takes the screenshot. The popup and the message body each load their own copy of `stub.js`; what the popup asks for the message ("Show original", its answer to a consent panel, the display mode and image mode it stores) goes to the copy of the message body, which pushes it to the content script as the background script would.
+`stage.html` lays out a message pane with the real popup and a message body that runs the real content script, plus the caption line and the pointer; for the scene `usage` the settings page takes the place of both. It holds the timeline of each scene. Nothing in it depends on the browser's timers: for each frame, `record.mjs` sets the time on the stage, the stage clicks what is due and releases the answers that are due (tiers, image, summary, models) through `stub.js`, and the script waits until the pages show the expected state before it takes the screenshot. The popup and the message body each load their own copy of `stub.js`; what the popup asks for the message ("Show original", its answer to a consent panel, the display mode and image mode it stores) goes to the copy of the message body, which pushes it to the content script as the background script would.
 
 ffmpeg encodes the frames in two passes: `palettegen` computes one 256-colour palette over all frames, and `paletteuse` maps the frames to it with light Bayer dithering. Only the changed rectangle of each frame is stored.
 

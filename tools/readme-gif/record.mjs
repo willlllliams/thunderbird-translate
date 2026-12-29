@@ -1,4 +1,4 @@
-// The animations of the README: node tools/readme-gif/record.mjs [tiers] [images] [summary] [modes] [en] [zh-CN] [zh-TW]
+// The animations of the README: node tools/readme-gif/record.mjs [tiers] [images] [summary] [modes] [usage] [en] [zh-CN] [zh-TW]
 //
 // stage.html shows the real popup and the real content script of dist/ (run npm run build first) on a made-up message
 // (samples.js), over a stand-in for Thunderbird's WebExtension API (stub.js), and holds the timeline of each scene.
@@ -17,7 +17,7 @@ const WIDTH = 900
 const HEIGHT = 716
 const FPS = 12
 const VARIANTS = ["en", "zh-CN", "zh-TW"]
-const SCENES = ["tiers", "images", "summary", "modes"]
+const SCENES = ["tiers", "images", "summary", "modes", "usage"]
 /** Largest file the README should carry. */
 const MAX_BYTES = 2.5 * 1024 * 1024
 const FFMPEG = process.env.FFMPEG_BIN ?? "ffmpeg"
