@@ -70,3 +70,23 @@ export function manualTranslate() {
     done: (text: string) => waiting.get(text)!.done(),
   }
 }
+
+/** An HTML mail with blocks to translate and content to leave alone; one paragraph is Chinese. */
+export const HTML_MAIL = `
+<div class="moz-text-html">
+  <h1>Quarterly update</h1>
+  <p>Hello team, the <b>report</b> is attached.</p>
+  <p>   </p>
+  <p>12,345.00</p>
+  <p><a href="https://example.com/x">https://example.com/x</a></p>
+  <p><code>npm install --save foo</code></p>
+  <ul><li>First item to review</li><li>Second item, with <i>emphasis</i></li></ul>
+  <table><tr><td>Cell text in a table</td><td><table><tr><td>Nested cell content</td></tr></table></td></tr></table>
+  <blockquote type="cite">Quoted text from the previous mail</blockquote>
+  <div>Loose text before a block<div>Inner block paragraph</div>and loose text after</div>
+  <div>First line of a paragraph<br>second line<br><br>Next paragraph after blank line</div>
+  <pre>const x = 1; // code in an HTML pre</pre>
+  <div style="display:none">Hidden preheader text</div>
+  <p translate="no">Do not translate me</p>
+  <p>这是一段中文，不需要翻译。</p>
+</div>`

@@ -1,20 +1,52 @@
 // @vitest-environment jsdom
-/** Paragraph detection on quotes, tables, lists, code and plain text, exact restoration after rendering, and the styles of the message. */
+/** Text filters, paragraph detection on quotes, tables, lists, code and plain text, rendering and exact restoration, sample translations and the styles of the message. */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { collectParagraphs, extractText, restoreLeftovers } from "../src/content/paragraphs"
-import { Renderer } from "../src/content/render"
-import { unwrapPlainText } from "../src/shared/text"
+import { Renderer, sampleRenderer } from "../src/content/render"
+import { hasTranslatableText, unwrapPlainText } from "../src/shared/text"
+import { HTML_MAIL } from "./fixtures/content"
+import { shownText } from "./helpers"
 
 const texts = (html: string) => {
   document.body.innerHTML = html
   return collectParagraphs(document.body).units.map((u) => u.text)
 }
+const PLAIN_MAIL = `<div class="moz-text-plain" wrap="true"><pre class="moz-quote-pre" wrap="">Hi Anna,
+
+Thanks for the update. The meeting is moved to Thursday at 10:00, please let
+everyone in your team know about the change as soon as possible.
+
+- bring the slides
+- bring the budget
+
+Best,
+Tom
+</pre></div>`
 const plain = (body: string) => `<div class="moz-text-plain"><pre class="moz-quote-pre" wrap="">${body}</pre></div>`
 
 beforeEach(() => {
   document.body.innerHTML = ""
+})
+
+describe("text filters", () => {
+  it("rejects empty, numeric, link-only and address-only text", () => {
+    expect(hasTranslatableText("   ")).toBe(false)
+    expect(hasTranslatableText("12,345.00 €")).toBe(false)
+    expect(hasTranslatableText("https://example.com/path?q=1")).toBe(false)
+    expect(hasTranslatableText("someone@example.com")).toBe(false)
+    expect(hasTranslatableText("— — !!")).toBe(false)
+    expect(hasTranslatableText("See https://example.com for details")).toBe(true)
+    expect(hasTranslatableText("你好")).toBe(true)
+  })
+
+  it("joins hard-wrapped lines but keeps short lines and lists", () => {
+    const src = "This line is long enough to be a hard wrapped line in mail\ncontinued here.\n- item one\nBest,\nTom"
+    expect(unwrapPlainText(src)).toBe(
+      "This line is long enough to be a hard wrapped line in mail continued here.\n- item one\nBest,\nTom",
+    )
+  })
 })
 
 describe("paragraph detection", () => {
@@ -96,6 +128,53 @@ describe("paragraph detection", () => {
     const ko = "안녕하세요. 다음 주 회의 건으로 연락드립니다. 회의실 사정으로"
     expect(unwrapPlainText(`${ko}\n월요일 오후로 바꿔 주세요.`)).toBe(`${ko} 월요일 오후로 바꿔 주세요.`)
     expect(unwrapPlainText("")).toBe("")
+  })
+
+  it("finds paragraph-level blocks in an HTML mail and skips non-text", () => {
+    const found = texts(HTML_MAIL)
+    expect(found).toEqual([
+      "Quarterly update",
+      "Hello team, the report is attached.",
+      "First item to review",
+      "Second item, with emphasis",
+      "Cell text in a table",
+      "Nested cell content",
+      "Quoted text from the previous mail",
+      "Loose text before a block",
+      "Inner block paragraph",
+      "and loose text after",
+      "First line of a paragraph\nsecond line",
+      "Next paragraph after blank line",
+      "这是一段中文，不需要翻译。",
+    ])
+  })
+
+  it("splits a plain-text mail into blank-line separated paragraphs", () => {
+    document.body.innerHTML = PLAIN_MAIL
+    const units = collectParagraphs(document.body).units
+    expect(units.map((u) => u.text)).toEqual([
+      "Hi Anna,",
+      "Thanks for the update. The meeting is moved to Thursday at 10:00, please let everyone in your team know about the change as soon as possible.",
+      "- bring the slides\n- bring the budget",
+      "Best,\nTom",
+    ])
+    expect(units.every((u) => u.pre)).toBe(true)
+  })
+
+  it("restore() puts back the exact original DOM", () => {
+    for (const html of [HTML_MAIL, PLAIN_MAIL]) {
+      document.body.innerHTML = html
+      const before = document.body.innerHTML
+      const collected = collectParagraphs(document.body)
+      expect(document.body.innerHTML).not.toBe(before) // wrappers were inserted
+      collected.restore()
+      expect(document.body.innerHTML).toBe(before)
+    }
+  })
+
+  it("extracts text with <br> as newline and collapsed whitespace", () => {
+    document.body.innerHTML = "<p>  a\n  b <br> c  </p>"
+    expect(extractText(document.body.firstElementChild!)).toBe("a b\nc")
   })
 })
 
@@ -217,6 +296,59 @@ two</pre>`
     const [unit] = collectParagraphs(document.body).units
     new Renderer(document).clear(unit)
     expect(document.body.innerHTML).toBe(original)
+  })
+
+  it("renders bilingual and translation-only, then restores", () => {
+    document.body.innerHTML = HTML_MAIL
+    const original = document.body.innerHTML
+    const collected = collectParagraphs(document.body)
+    const renderer = new Renderer(document)
+    const [h1, p] = collected.units
+
+    renderer.showTranslation(h1, "季度更新", "bilingual")
+    const added = h1.el.querySelector(".tt-translation")!
+    expect(added.textContent).toBe("季度更新")
+    expect(added.classList.contains("tt-bilingual")).toBe(true)
+    expect(h1.el.textContent).toContain("Quarterly update")
+
+    renderer.showTranslation(p, "大家好，报告已附上。", "translation-only")
+    expect(shownText(p.el)).toBe("大家好，报告已附上。")
+    expect(p.el.querySelector("b")!.closest<HTMLElement>(".tt-original")!.hidden).toBe(true)
+
+    // Switch modes in place.
+    renderer.showTranslation(h1, "季度更新", "translation-only")
+    expect(shownText(h1.el)).toBe("季度更新")
+    renderer.showTranslation(p, "大家好，报告已附上。", "bilingual")
+    expect(p.el.querySelector("b")?.textContent).toBe("report")
+
+    renderer.clearAll()
+    collected.restore()
+    expect(document.body.innerHTML).toBe(original)
+  })
+
+  it("keeps original element nodes (not copies) after translation-only restore", () => {
+    document.body.innerHTML = "<p>Click <a href='#'>here</a> to continue</p>"
+    const link = document.querySelector("a")!
+    const collected = collectParagraphs(document.body)
+    const r = new Renderer(document)
+    r.showTranslation(collected.units[0], "点击此处继续", "translation-only")
+    expect(link.closest<HTMLElement>(".tt-original")!.hidden).toBe(true)
+    r.clearAll()
+    collected.restore()
+    expect(document.querySelector("a")).toBe(link)
+  })
+})
+
+describe("sample translations of a page", () => {
+  it("show in the style of the settings and the interface language, each paragraph replacing what it showed", () => {
+    document.body.innerHTML = "<div id=box><p>Hello</p></div>"
+    const box = document.getElementById("box")!
+    const p = box.querySelector("p")!
+    const sample = sampleRenderer(box, { preset: "dashed", color: "#112233", textColor: "", opacity: 0.9, fontScale: 1 })
+    sample.loading(p, "…")
+    sample.show(p, "Hallo", "bilingual")
+    expect(box.style.getPropertyValue("--tt-color")).toBe("#112233")
+    expect(Array.from(p.querySelectorAll(".tt-translation, .tt-loading"), (el) => [el.className, el.getAttribute("lang")])).toEqual([["tt-translation tt-bilingual tt-style-dashed tt-flow", "en"]])
   })
 })
 

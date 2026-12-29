@@ -1,6 +1,6 @@
 /** Script-based language guesses, the target-language check before translation, and the browser detector wrapper. */
 import { describe, expect, it } from "vitest"
-import { browserDetector, candidateLanguages, detectSourceLanguage, isInTargetLanguage, type LanguageDetector } from "../src/shared/lang-detect"
+import { browserDetector, candidateLanguages, detectSourceLanguage, englishScore, isInTargetLanguage, type LanguageDetector } from "../src/shared/lang-detect"
 import { createMailContext } from "../src/shared/mail-context"
 
 const says = (lang: string | null): LanguageDetector => async () => lang
@@ -18,8 +18,16 @@ describe("candidateLanguages", () => {
     ["नमस्ते दुनिया", ["hi", "mr", "ne"]],
     ["12345 !?", []],
     ["Hello Привет мир друзья", ["ru", "uk", "bg", "sr"]],
+    ["这是一段中文", ["zh"]],
+    ["これは日本語の文章です", ["ja"]],
+    ["한국어 문장입니다", ["ko"]],
+    ["Hello world", ["latin"]],
   ])("%s → %j", (text, expected) => {
     expect(candidateLanguages(text)).toEqual(expected)
+  })
+
+  it("scores English text by its stop words", () => {
+    expect(englishScore("Thank you for the report, please send it to me")).toBeGreaterThan(0.3)
   })
 })
 
@@ -37,6 +45,12 @@ describe("isInTargetLanguage", () => {
     ["detector unsure, chosen source equals target", "Bonjour à tous", "fr", says(null), "fr-CA", true],
     ["detector unsure, chosen source differs", "Thank you for the report", "en", says(null), "de", false],
     ["detector variant against the base target", "Hola a todos", "es", says("es-419"), "auto", true],
+    ["Chinese text, Chinese target", "这是一段中文", "zh-CN", undefined, "auto", true],
+    ["English text, Chinese target", "Hello, how are you today?", "zh-CN", undefined, "auto", false],
+    ["Japanese text, Chinese target", "これは日本語です", "zh-CN", undefined, "auto", false],
+    ["English text, English target, no detector", "Thank you for the report, it is very useful", "en", undefined, "auto", true],
+    ["French by the detector, English target", "Merci beaucoup pour le rapport", "en", says("fr"), "auto", false],
+    ["French by the detector, French target", "Merci beaucoup pour le rapport", "fr", says("fr"), "auto", true],
   ])("%s", async (_name, text, target, detect, source, expected) => {
     expect(await isInTargetLanguage(text, target, detect, source)).toBe(expected)
   })

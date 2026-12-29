@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** TranslationController: tier combinations, result handling, settings changes and lifecycle. */
+/** TranslationController: tier combinations, result handling, settings changes, lifecycle and a whole message from start to stop. */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { type ControllerDeps, SETTLE_MS, TranslationController } from "../src/content/controller"
 import { ENGLISH } from "../src/shared/i18n"
@@ -7,8 +7,8 @@ import type { MailContext } from "../src/shared/mail-context"
 import type { TabState, TranslateRequest, TranslateResponse } from "../src/shared/messages"
 import type { Tier } from "../src/shared/providers"
 import type { PublicSettings } from "../src/shared/settings"
-import { answering, manualTranslate, type OnTier, publicSettings, tieredSettings } from "./fixtures/content"
-import { until, useFakeTimers } from "./helpers"
+import { answering, HTML_MAIL, manualTranslate, type OnTier, publicSettings, tieredSettings } from "./fixtures/content"
+import { shownText, until, useFakeTimers } from "./helpers"
 
 type Reports = Omit<TabState, "connected">[]
 
@@ -499,5 +499,267 @@ describe("lifecycle", () => {
     await Promise.resolve()
     expect(document.body.innerHTML).toBe(original)
     expect(reports).toHaveLength(count)
+  })
+})
+
+describe("a whole message", () => {
+  /** Dictionary, machine translation and AI in use; the AI signature follows the display mode. */
+  const threeTiers = (over: Partial<PublicSettings> = {}) => tieredSettings(["dictionary", "machine", "ai"], over)
+  const zh = (text: string) => ok(`ZH:${text}`)
+
+  it("translates, switches mode without new requests, and restores on stop", async () => {
+    const translate = answering(zh)
+    const { c, original } = await mount(HTML_MAIL, publicSettings(), { translate })
+    await c.start()
+
+    // The Chinese paragraph is skipped, 12 others are requested.
+    expect(translate).toHaveBeenCalledTimes(12)
+    expect(translate.mock.calls[0][0]).toMatchObject({ sourceLang: "auto", targetLang: "zh-CN", tiers: ["machine"] })
+    expect(document.querySelectorAll(".tt-translation.tt-bilingual").length).toBe(12)
+    expect(document.body.textContent).toContain("Quarterly update")
+    expect(document.body.textContent).toContain("ZH:Quarterly update")
+
+    await c.updateSettings(publicSettings({ mode: "translation-only" }))
+    expect(translate).toHaveBeenCalledTimes(12)
+    expect(document.querySelectorAll(".tt-translation.tt-only").length).toBe(12)
+    expect(shownText(document.body)).not.toMatch(/(?<!ZH:)Hello team, the report is attached./)
+
+    await c.updateSettings(publicSettings({ mode: "bilingual" }))
+    expect(document.querySelectorAll(".tt-translation.tt-bilingual").length).toBe(12)
+
+    c.stop()
+    expect(document.body.innerHTML).toBe(original)
+    expect(c.active).toBe(false)
+  })
+
+  it("re-translates when the target or the source language changes, using its own memo on re-toggle", async () => {
+    const translate = vi.fn(async (req: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void) =>
+      onTier("machine", { ok: true, text: `${req.sourceLang}>${req.targetLang}:${req.text}` }),
+    )
+    const { c } = await mount("<p>Good morning</p><p>See you later</p>", publicSettings(), { translate })
+    await c.start()
+    expect(translate).toHaveBeenCalledTimes(2)
+    await c.updateSettings(publicSettings({ targetLang: "ja" }))
+    expect(translate).toHaveBeenCalledTimes(4)
+    expect(document.body.textContent).toContain("auto>ja:Good morning")
+    await c.updateSettings(publicSettings({ targetLang: "ja", sourceLang: "en" }))
+    expect(translate).toHaveBeenCalledTimes(6)
+    expect(document.body.textContent).toContain("en>ja:Good morning")
+    c.stop()
+    await c.start()
+    expect(translate).toHaveBeenCalledTimes(6) // served from memo
+  })
+
+  it("shows an error marker and retries on click", async () => {
+    let fail = true
+    const translate = answering((text) => (fail ? { ok: false, error: "HTTP 500" } : zh(text)))
+    const { c } = await mount("<p>Good morning</p>", publicSettings(), { translate })
+    await c.start()
+    const err = document.querySelector(".tt-error") as HTMLElement
+    expect(err).not.toBeNull()
+    expect(err.title).toBe("HTTP 500")
+    fail = false
+    err.click()
+    await until(() => expect(document.querySelector(".tt-translation")?.textContent).toBe("ZH:Good morning"))
+  })
+
+  it("never shows an empty failure reason and reports the last one", async () => {
+    const translate = vi.fn(async ({ text }: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void) => {
+      if (text.startsWith("Good")) return onTier("machine", { ok: false, error: "" })
+      throw new Error("")
+    })
+    const { c, reports } = await mount("<p>Good morning</p><p>See you later</p>", publicSettings(), { translate })
+    await c.start()
+    const markers = Array.from(document.querySelectorAll<HTMLElement>(".tt-error"))
+    expect(markers).toHaveLength(2)
+    for (const m of markers) expect(m.title.trim()).not.toBe("")
+    await until(() => expect(reports.at(-1)).toMatchObject({ failed: 2, lastError: expect.stringMatching(/\S/) }))
+    c.stop()
+    await until(() => expect(reports.at(-1)!.lastError).toBeUndefined())
+  })
+
+  it("auto-starts only for messages not in the target language", async () => {
+    const translate = answering((text) => ({ ok: true, text }))
+    const { c } = await mount("<p>这封邮件已经是中文了。</p>", publicSettings({ autoTranslate: true }), { translate })
+    expect(await c.maybeAutoStart()).toBe(false)
+
+    const { c: c2 } = await mount("<p>This message is written in English.</p>", publicSettings({ autoTranslate: true }), { translate })
+    expect(await c2.maybeAutoStart()).toBe(true)
+    expect(translate).toHaveBeenCalledTimes(1)
+  })
+
+  it("treats paragraphs the detectors cannot place as the chosen source language", async () => {
+    const translate = answering(zh)
+    // Without a source language the English stop words decide: only the French paragraph is translated.
+    const { c } = await mount("<p>Bonjour à tous</p><p>Thank you for the report</p>", publicSettings({ targetLang: "en" }), { translate, detect: async () => null })
+    await c.start()
+    expect(translate.mock.calls.map(([req]) => req.text)).toEqual(["Bonjour à tous"])
+    c.stop()
+    // With German as source language, both paragraphs count as German.
+    await c.updateSettings(publicSettings({ targetLang: "en", sourceLang: "de" }))
+    translate.mockClear()
+    await c.start()
+    expect(translate.mock.calls.map(([req]) => req.text)).toEqual(["Bonjour à tous", "Thank you for the report"])
+  })
+
+  it("does nothing more when stopped while the language of the last paragraphs is detected", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const detect = vi.fn(async (text: string) => (text.startsWith("Good") ? gate.then(() => "en") : "fr"))
+    const translate = answering((text) => ({ ok: true, text }))
+    const { c, reports } = await mount("<p>Bonjour à toute l'équipe</p><p>Good morning everyone</p>", publicSettings({ targetLang: "en" }), { translate, detect })
+    const started = c.start()
+    await until(() => expect(detect).toHaveBeenCalledTimes(2))
+    c.stop()
+    release()
+    await started
+    expect(translate).not.toHaveBeenCalled()
+    await until(() => expect(reports.at(-1)).toMatchObject({ active: false, total: 0 }))
+    expect(document.querySelector(".tt-status")).toBeNull()
+  })
+
+  /* ---------- tiers ---------- */
+
+  const texts = () => Array.from(document.querySelectorAll(".tt-translation")).map((el) => el.firstChild?.textContent)
+
+  it("shows a lower tier as provisional, labelled with its tier, until the highest tier replaces it", async () => {
+    const r = manualTranslate()
+    const { c, reports, original } = await mount("<p>Good morning</p><p>See you later</p>", threeTiers(), { translate: r.translate })
+    const started = c.start()
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(2))
+    expect(r.translate.mock.calls[0][0].tiers).toEqual(["dictionary", "machine", "ai"])
+
+    r.answer("Good morning", "dictionary", { ok: true, text: "DICT" })
+    let block = document.querySelector<HTMLElement>(".tt-translation.tt-provisional")!
+    expect(block.querySelector(".tt-tag")!.textContent).toBe(ENGLISH.t("tierDictionary"))
+    expect(block.querySelector<HTMLElement>(".tt-tag")!.title).toBe(ENGLISH.t("statusProvisionalHint", [ENGLISH.t("tierAi")]))
+
+    r.answer("Good morning", "machine", { ok: true, text: "MT" })
+    block = document.querySelector<HTMLElement>(".tt-translation.tt-provisional")!
+    expect(block.firstChild!.textContent).toBe("MT")
+    expect(block.querySelector(".tt-tag")!.textContent).toBe(ENGLISH.t("tierMachine"))
+    await until(() => expect(reports.at(-1)).toMatchObject({ total: 2, done: 0, provisional: 1, failed: 0 }))
+
+    r.answer("Good morning", "ai", { ok: true, text: "AI" })
+    r.answer("See you later", "ai", { ok: true, text: "AI2" })
+    expect(document.querySelector(".tt-provisional")).toBeNull()
+    expect(texts()).toEqual(["AI", "AI2"])
+    await until(() => expect(reports.at(-1)).toMatchObject({ total: 2, done: 2, provisional: 0, failed: 0 }))
+    r.done("Good morning")
+    r.done("See you later")
+    await started
+    c.stop()
+    expect(document.body.innerHTML).toBe(original)
+  })
+
+  it("ignores a lower tier that arrives after the highest tier", async () => {
+    const r = manualTranslate()
+    const { c } = await mount("<p>Good morning</p>", threeTiers(), { translate: r.translate })
+    void c.start()
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(1))
+    r.answer("Good morning", "ai", { ok: true, text: "AI" })
+    r.answer("Good morning", "machine", { ok: true, text: "MT" })
+    r.answer("Good morning", "dictionary", { ok: true, text: "DICT" })
+    expect(texts()).toEqual(["AI"])
+    expect(document.querySelector(".tt-provisional")).toBeNull()
+  })
+
+  it("keeps the best lower result when the highest tier fails, and the click retries only the failed tier", async () => {
+    const r = manualTranslate()
+    const { c, reports, original } = await mount("<p>Good morning</p>", threeTiers(), { translate: r.translate })
+    void c.start()
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(1))
+    r.answer("Good morning", "dictionary", { ok: true, text: "DICT" })
+    r.answer("Good morning", "ai", { ok: false, error: "OpenAI request failed: HTTP 401" })
+    // The machine tier is still running: the dictionary result stays, marked with the AI failure.
+    let block = document.querySelector<HTMLElement>(".tt-translation.tt-fallback")!
+    expect(block.firstChild!.textContent).toBe("DICT")
+    r.answer("Good morning", "machine", { ok: true, text: "MT" })
+    r.done("Good morning")
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(1))
+
+    block = document.querySelector<HTMLElement>(".tt-translation.tt-fallback")!
+    expect(block.firstChild!.textContent).toBe("MT")
+    const marker = block.querySelector<HTMLElement>(".tt-error")!
+    expect(marker.textContent).toBe(ENGLISH.t("statusTierFailed", [ENGLISH.t("tierAi")]))
+    expect(marker.title).toBe(`OpenAI request failed: HTTP 401\n${ENGLISH.t("tipRetryTier")}`)
+    await until(() => expect(reports.at(-1)).toMatchObject({ done: 0, provisional: 0, failed: 1, lastError: "OpenAI request failed: HTTP 401" }))
+
+    marker.click()
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(2))
+    expect(r.translate.mock.calls[1][0].tiers).toEqual(["ai"])
+    // While the AI tier runs again, the machine translation is provisional.
+    expect(document.querySelector(".tt-translation.tt-provisional")!.firstChild!.textContent).toBe("MT")
+    r.answer("Good morning", "ai", { ok: true, text: "AI" })
+    expect(texts()).toEqual(["AI"])
+    expect(document.querySelector(".tt-fallback")).toBeNull()
+
+    c.stop()
+    expect(document.body.innerHTML).toBe(original)
+  })
+
+  it("marks the paragraph as failed only when every tier failed", async () => {
+    const r = manualTranslate()
+    const { c } = await mount("<p>Good morning</p>", threeTiers(), { translate: r.translate })
+    void c.start()
+    await until(() => expect(r.translate).toHaveBeenCalledTimes(1))
+    r.answer("Good morning", "ai", { ok: false, error: "AI down" })
+    r.answer("Good morning", "machine", { ok: false, error: "MT down" })
+    expect(document.querySelector(".tt-loading")).not.toBeNull()
+    r.answer("Good morning", "dictionary", { ok: false, error: "Dictionary not installed" })
+    const marker = document.querySelector<HTMLElement>(".tt-error")!
+    expect(marker.textContent).toBe(ENGLISH.t("statusFailed"))
+    expect(marker.title).toBe("AI down")
+    expect(document.querySelector(".tt-translation")).toBeNull()
+  })
+
+  it("on a display mode switch asks the AI tier again and only re-renders the lower tiers", async () => {
+    const translate = answering((text, tier) => ({ ok: true, text: `${tier}:${text}` }))
+    const { c } = await mount("<p>Good morning</p>", threeTiers(), { translate })
+    await c.start()
+    expect(translate).toHaveBeenCalledTimes(1)
+    await c.updateSettings(threeTiers({ mode: "translation-only" }))
+    expect(translate).toHaveBeenCalledTimes(2)
+    expect(translate.mock.calls[1][0].tiers).toEqual(["ai"])
+    expect(document.querySelector(".tt-translation.tt-only")!.textContent).toBe("ai:Good morning")
+    // Back to bilingual: the AI result for that prompt is remembered.
+    await c.updateSettings(threeTiers())
+    expect(translate).toHaveBeenCalledTimes(2)
+    expect(document.querySelector(".tt-translation.tt-bilingual")!.textContent).toBe("ai:Good morning")
+  })
+
+  it("without an AI tier only re-renders on a display mode switch", async () => {
+    const translate = answering(zh)
+    const twoTiers = (mode: "bilingual" | "translation-only") =>
+      publicSettings({ mode, tiers: ["dictionary", "machine"], signatures: { dictionary: "dictionary", machine: "google-free" } })
+    const { c } = await mount("<p>Good morning</p>", twoTiers("bilingual"), { translate })
+    await c.start()
+    await c.updateSettings(twoTiers("translation-only"))
+    expect(translate).toHaveBeenCalledTimes(1)
+    expect(document.querySelector(".tt-translation.tt-only")!.textContent).toBe("ZH:Good morning")
+  })
+
+  it("shows the highest tier at once when the background answers only that tier from its cache", async () => {
+    const translate = vi.fn(async (_req: TranslateRequest, onTier: (tier: Tier, result: TranslateResponse) => void) => onTier("ai", { ok: true, text: "AI" }))
+    const { c, reports } = await mount("<p>Good morning</p>", threeTiers(), { translate })
+    await c.start()
+    expect(texts()).toEqual(["AI"])
+    await until(() => expect(reports.at(-1)).toMatchObject({ total: 1, done: 1, provisional: 0, failed: 0 }))
+  })
+
+  /* ---------- precise mode ---------- */
+
+  it("precise: registers the message once and refers to it from every request", async () => {
+    const contexts: MailContext[] = []
+    const translate = answering(zh)
+    const { c } = await mount("<p>Hello Anna</p><p>这段已经是中文。</p><p>See you on Friday</p>", threeTiers({ precise: true }), { translate, setContext: (ctx) => contexts.push(ctx) })
+    await c.start()
+    expect(contexts).toHaveLength(1)
+    expect(contexts[0].paragraphs).toEqual(["Hello Anna", "这段已经是中文。", "See you on Friday"])
+    expect(contexts[0].targets).toEqual([0, 2])
+    expect(translate.mock.calls.map(([req]) => req.context)).toEqual([
+      { id: contexts[0].id, index: 0 },
+      { id: contexts[0].id, index: 2 },
+    ])
   })
 })
