@@ -25,7 +25,7 @@ What it does
 - Translates paragraphs, list items, table cells, headings and quotes of HTML mail, and the paragraphs of plain-text mail. Code, numbers, bare links and paragraphs already in your language are skipped.
 - Shows the translation under each paragraph (bilingual) or in place of it (translation only). Turning translation off restores the original message exactly.
 - Bold text, lists and links that an AI service writes in Markdown appear formatted. Only http, https and mailto addresses become links, and Thunderbird opens them as any link in a message.
-- Runs up to three tiers at the same time: an offline dictionary, a machine translator and an AI service. The fastest result appears first as a provisional translation, and the highest tier replaces it. A tier that fails can be retried with a click.
+- Runs up to three tiers at the same time: an offline dictionary, a machine translator and an AI service. The fastest result appears first as a provisional translation, and the highest tier replaces it. A tier that fails can be retried with a click. The AI tier can also work only on request: "Refine with AI" in the popup then sends it the message.
 - Machine translation without an account: Google Translate and Microsoft Translator (also with your own Azure Translator key), or your DeepLX server.
 - Machine translation with your own account: DeepL API (free and paid plans), Baidu Translate, Youdao and Caiyun.
 - Offline translation: dictionary packs built from Wiktionary and ECDICT, and Mozilla's Bergamot models, the engine of Firefox Translations. Downloads run in the background, and a pack or model is used as soon as it is stored.
@@ -35,7 +35,7 @@ What it does
 - Text in images: with precise translation, an AI service reads the text in the images of a message and shows the original and its translation under each image; of a chart only its labels. A button under each image (the default), every image by itself, or off.
 - Usage and limits: how much each online service was used, by month and model, in tokens or characters, and what that costs at the prices you enter. A monthly limit per service, in tokens or characters or in cost, at which it gets no more requests.
 - Three editable prompts with presets for regional varieties, writing styles and difficult words.
-- Optional automatic translation of every message that is not in your language.
+- Optional automatic translation of messages that are not in your language; other languages you read can be left out.
 
 How to use it
 - Open a message and click "Translate message" in the message header toolbar, or press Alt+A. The popup switches the display, the languages and the services of the three tiers.

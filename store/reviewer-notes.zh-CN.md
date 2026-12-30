@@ -22,6 +22,8 @@ AI 服务需要审核员自己的 API 密钥；扩展的其他部分都不依赖
 - 翻译和摘要共用每个服务的一项同意。面板和弹出窗口写明发送的内容：段落、整封邮件，或整封邮件连同发件人、日期和标题。
 - 翻译缓存从 `storage.local` 移到 IndexedDB（见“权限”中的 `storage`）。
 - 离开时译文或摘要仍然打开的邮件，再次打开时自动重新显示这两项内容（`src/content/controller.ts` 和 `src/content/summary.ts` 的 `restore()`）。结果只来自缓存：`src/background/service.ts` 中的 `cachedOnly` 在发出任何请求之前返回，缺少结果时什么也不显示。后台脚本把“仍然打开”记为一条缓存记录，键是 Message-ID 的哈希值（`src/background/left-open.ts`）。
+- 设置页新增“你还看得懂的语言”：自动翻译跳过这些语言的邮件（`src/content/controller.ts` 的 `maybeAutoStart()`）。语言由 Thunderbird 自带的检测功能在本机判断。列表默认为空。
+- 新增“只在需要时使用 AI 层级”，默认关闭：较低的层级翻译邮件，点击弹出面板中的“用 AI 精修”后 AI 服务才收到邮件（`src/content/controller.ts` 的 `refine()`）。同意的方式不变，在这次点击时询问。
 - AI 服务的模型字段旁新增“读取模型列表”，向该服务查询它的模型：带用户密钥、不带请求体的 GET，发往接口地址下的 `/models` 或该服务文档写明的地址（`src/background/models.ts`）。请求只在点击后发出，主机尚未授权时先申请授权。返回的名称作为文本列在选择框中。
 - 设置页新增“用量与预算”：后台脚本按模型统计每个在线服务当天和每个月得到应答的请求数，以及这些请求所用的 token 数或字符数（`src/background/usage.ts`）。这些数字保存在 `storage.local` 中，不含邮件文字，也不发送给任何人。页面按用户填写的单价算出费用；服务达到用户设置的每月上限后不再收到请求（`src/background/outbound.ts`，发往服务的每个请求都经过这里）。
 
@@ -141,7 +143,7 @@ Ollama 和 LM Studio 是运行在用户自己电脑上的 AI 服务器。它们�
 
 ## webext-linter
 
-用 thunderbird/webext-linter 2.3.2 检查 3.3.0 的 xpi，并用 `--sca-root` 指向解压后的源代码包（审核 schema 为 Thunderbird 162.0.1 的 release-mv2）。unsafe-html 检查和依赖的已知漏洞检查都没有报告任何问题。它把 `messagesRead` 对应到四处调用（两处 `messageDisplay.getDisplayedMessage`、`messages.getAttachmentFile` 和 `messages.getFull`，都在 `src/background/displayed.ts` 中），判为通过。所有 API 权限、6 个主机权限和可选权限（需要密钥的服务的 24 个主机，以及 `http://*/*`、`https://*/*`）都是 schema 认识的条目，6 个主机权限也通过了宽泛主机检查。远程图片的 `fetch()`（`src/background/remote-images.ts`）以参数传入 fetch 函数，所以用户数据外传检查没有列出它：它只发送一个不带 Cookie、来源页和请求体的 GET，只请求当前显示邮件 HTML 中写明的、位于公共主机上的地址，并且只在用户允许读取远程图片之后。以下调用不需要 schema 中的权限：`messageDisplayAction.openPopup()`（打开弹出窗口，显示同意面板的问题或“允许读取远程图片”）、`windows.create()`（按钮不在工具栏中时在单独的窗口中打开弹出页面）、翻译缓存、词典包和 Bergamot 模型所用的 `indexedDB`、针对可选主机的 `permissions.request()` 和 `permissions.remove()`、“复制为 Markdown”所用的 `navigator.clipboard.writeText()`。剩余项目：
+用 thunderbird/webext-linter 2.3.2 检查 3.4.0 的 xpi，并用 `--sca-root` 指向解压后的源代码包（审核 schema 为 Thunderbird 162.0.1 的 release-mv2）。unsafe-html 检查和依赖的已知漏洞检查都没有报告任何问题。它把 `messagesRead` 对应到四处调用（两处 `messageDisplay.getDisplayedMessage`、`messages.getAttachmentFile` 和 `messages.getFull`，都在 `src/background/displayed.ts` 中），判为通过。所有 API 权限、6 个主机权限和可选权限（需要密钥的服务的 24 个主机，以及 `http://*/*`、`https://*/*`）都是 schema 认识的条目，6 个主机权限也通过了宽泛主机检查。远程图片的 `fetch()`（`src/background/remote-images.ts`）以参数传入 fetch 函数，所以用户数据外传检查没有列出它：它只发送一个不带 Cookie、来源页和请求体的 GET，只请求当前显示邮件 HTML 中写明的、位于公共主机上的地址，并且只在用户允许读取远程图片之后。以下调用不需要 schema 中的权限：`messageDisplayAction.openPopup()`（打开弹出窗口，显示同意面板的问题或“允许读取远程图片”）、`windows.create()`（按钮不在工具栏中时在单独的窗口中打开弹出页面）、翻译缓存、词典包和 Bergamot 模型所用的 `indexedDB`、针对可选主机的 `permissions.request()` 和 `permissions.remove()`、“复制为 Markdown”所用的 `navigator.clipboard.writeText()`。剩余项目：
 
 - sync-xhr（`bergamot-translator.js` 第 63、70 行）：Mozilla 原版胶水脚本中 Emscripten 文件加载器的两个同步 `XMLHttpRequest`。扩展不会执行到它们：worker 自行读取 wasm，并以 `wasmBinary` 传给 `loadBergamot()`（`src/offline/bergamot/worker.ts`、`worker-core.ts`），胶水脚本因此跳过加载器。这个文件已在 `VENDOR.md` 中声明；在源代码审核模式下，linter 只从源代码包读取 vendoring 声明，所以把 xpi 中的副本当作自写代码扫描。
 - 第三方来源无法自动审计（info）：胶水脚本没有发布在 npm 上，来源是 Firefox 仓库的固定提交，sha256 一致。

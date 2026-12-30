@@ -28,7 +28,7 @@ Video: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 min) · [Bilibi
 - Translates paragraphs, list items, table cells, headings and quotes of HTML mail, and blank-line separated paragraphs of plain-text mail. Code, numbers, bare links and paragraphs already in the target language are skipped.
 - Two display modes: bilingual (the translation under each original paragraph) or translation only, both showing the bold text, lists and links of AI translations formatted. Turning translation off restores the original message exactly.
   ![Switching between bilingual and translation-only display in the popup; turning translation off restores the original](docs/media/modes-en.gif)
-- Three translation tiers run at the same time: an offline dictionary, a machine translator and an AI service. The fastest result appears first, and the highest tier replaces it.
+- Three translation tiers run at the same time: an offline dictionary, a machine translator and an AI service. The fastest result appears first, and the highest tier replaces it. The AI tier can also wait until you ask for it with "Refine with AI".
 - Machine translation without an account (Google Translate, the default, and Microsoft Translator), or with a key of your own (DeepL, Baidu, Youdao, Caiyun).
 - Offline translation with dictionary packs and Mozilla's Bergamot models; no text leaves your computer.
 - 22 AI provider presets, including OpenAI, Claude, Gemini, DeepSeek, Qwen, local Ollama and LM Studio, and any OpenAI-compatible service. "Read models" in the settings lists the models your key can use.
@@ -39,7 +39,7 @@ Video: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 min) · [Bilibi
 - Usage and limits: the settings page shows how many tokens or characters each online service used, by month and model, and what that costs at the prices you enter. Each service can have a monthly limit, at which it gets no more requests.
   ![“Read models” lists the models of a service; “Usage and limits” shows what was used this month, its cost and a monthly limit](docs/media/usage-en.gif)
 - Three editable prompts with presets for regional varieties, writing styles and difficult words.
-- Optional automatic translation of every message not in the target language.
+- Optional automatic translation of every message not in the target language. Messages in other languages you read can stay as they are.
 - Interface in 12 languages and a setup guide that opens after installation.
 
 ## Install
@@ -60,6 +60,7 @@ Open a message and click the "Translate message" button in the message header to
 
 - "Translate this message" starts translating. While a translation is shown, the button reads "Show original".
 - "Retranslate" asks every tier again and ignores the cache; "Summary and to-dos" shows the summary of the message above it.
+- "Refine with AI" appears while the AI tier is set to work only on request: the dictionary and machine translation translate the message, and the AI service gets it once you click.
 - A message you leave with its translation or summary on screen shows both again by itself when you return to it, also after a restart of Thunderbird: from the cache, without a new request. "Show original", or "Close" in the summary, ends this for the message.
 - Display mode, source language ("Detect automatically" by default), target language, one service list per tier, precise translation with the mode of image translation (off, ask under each image, on; greyed out with a "Turn on precise translation" button while precise translation is off), and the switch "Automatically translate messages not in the target language".
 

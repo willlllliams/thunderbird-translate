@@ -28,7 +28,7 @@ Vídeo de presentación: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) 
 - Traduce los párrafos, elementos de lista, celdas de tabla, encabezados y citas del correo HTML, y los párrafos separados por líneas en blanco del correo de texto sin formato. Se omiten el código, los números, los enlaces sueltos y los párrafos que ya están en el idioma de destino.
 - Dos modos de visualización: bilingüe (la traducción debajo de cada párrafo original) o solo traducción, y en ambos la negrita, las listas y los enlaces de las traducciones de IA aparecen con formato. Al desactivar la traducción, el mensaje original se restaura exactamente.
   ![Cambio entre la vista bilingüe y solo traducción en la ventana emergente; al desactivar la traducción vuelve el original](../docs/media/modes-en.gif)
-- Tres niveles de traducción trabajan a la vez: un diccionario sin conexión, un traductor automático y un servicio de IA. El resultado más rápido aparece primero y el del nivel más alto lo sustituye.
+- Tres niveles de traducción trabajan a la vez: un diccionario sin conexión, un traductor automático y un servicio de IA. El resultado más rápido aparece primero y el del nivel más alto lo sustituye. El nivel de IA también puede esperar hasta que se pida con "Refinar con IA".
 - Traducción automática sin cuenta (Google Translate, el predeterminado, y Microsoft Translator) o con una clave propia (DeepL, Baidu, Youdao, Caiyun).
 - Traducción sin conexión con paquetes de diccionario y los modelos Bergamot de Mozilla; ningún texto sale de su equipo.
 - 22 configuraciones predefinidas de proveedores de IA, entre ellas OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama y LM Studio en local, y cualquier servicio compatible con OpenAI. "Leer modelos", en la configuración, muestra los modelos que su clave puede usar.
@@ -39,7 +39,7 @@ Vídeo de presentación: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) 
 - Uso y límites: la página de configuración muestra, por mes y modelo, cuántos tokens o caracteres ha usado cada servicio en línea y cuánto cuestan con los precios que usted introduce. Cada servicio puede tener un límite mensual; al alcanzarlo, no recibe más solicitudes.
   !["Leer modelos" muestra los modelos de un servicio; "Uso y límites" muestra el uso del mes, su coste y un límite mensual](../docs/media/usage-en.gif)
 - Tres prompts editables con preajustes para variedades regionales, estilos de redacción y palabras difíciles.
-- Traducción automática opcional de todo mensaje que no esté en el idioma de destino.
+- Traducción automática opcional de todo mensaje que no esté en el idioma de destino. Los mensajes en otros idiomas que usted lee pueden quedar sin traducir.
 - Interfaz en 12 idiomas y una guía de configuración que se abre después de la instalación.
 
 ## Instalación
@@ -60,6 +60,7 @@ Abra un mensaje y haga clic en el botón "Traducir mensaje" de la barra de herra
 
 - "Traducir este mensaje" inicia la traducción. Mientras se muestra una traducción, el botón dice "Mostrar original".
 - "Volver a traducir" consulta de nuevo a todos los niveles e ignora la caché; "Resumen y tareas" muestra el resumen del mensaje encima de él.
+- "Refinar con IA" aparece cuando el nivel de IA solo trabaja a petición: el diccionario y la traducción automática traducen el mensaje, y el servicio de IA lo recibe al hacer clic.
 - Un mensaje que se deja con la traducción o el resumen en pantalla vuelve a mostrarlos por sí solo al abrirlo de nuevo, también después de reiniciar Thunderbird: desde la caché, sin una nueva solicitud. "Mostrar original", o "Cerrar" en el resumen, pone fin a esto para ese mensaje.
 - Modo de visualización, idioma de origen ("Detectar automáticamente" de forma predeterminada), idioma de destino, una lista de servicios por nivel, la traducción precisa con el modo de la traducción de imágenes (desactivada, preguntar bajo cada imagen, activada; en gris y con el botón "Activar la traducción precisa" mientras la traducción precisa está desactivada) y el interruptor "Traducir automáticamente los mensajes que no estén en el idioma de destino".
 

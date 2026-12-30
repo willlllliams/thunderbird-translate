@@ -28,7 +28,7 @@ Vorstellungsvideo: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 Min
 - Übersetzt Absätze, Listeneinträge, Tabellenzellen, Überschriften und Zitate von HTML-Nachrichten sowie durch Leerzeilen getrennte Absätze von Nur-Text-Nachrichten. Code, Zahlen, nackte Links und Absätze, die bereits in der Zielsprache verfasst sind, werden übersprungen.
 - Zwei Anzeigemodi: zweisprachig (die Übersetzung unter jedem Originalabsatz) oder nur Übersetzung, beide mit Fettdruck, Listen und Links von KI-Übersetzungen formatiert. Wird die Übersetzung ausgeschaltet, steht die Nachricht wieder exakt im Original da.
   ![Wechsel zwischen zweisprachiger Anzeige und nur Übersetzung im Pop-up; nach dem Ausschalten der Übersetzung erscheint das Original](../docs/media/modes-en.gif)
-- Drei Übersetzungsstufen arbeiten gleichzeitig: ein Offline-Wörterbuch, ein maschineller Übersetzer und ein KI-Dienst. Das schnellste Ergebnis erscheint zuerst, das der höchsten Stufe ersetzt es.
+- Drei Übersetzungsstufen arbeiten gleichzeitig: ein Offline-Wörterbuch, ein maschineller Übersetzer und ein KI-Dienst. Das schnellste Ergebnis erscheint zuerst, das der höchsten Stufe ersetzt es. Die KI-Stufe kann auch warten, bis man „Mit KI verfeinern“ wählt.
 - Maschinelle Übersetzung ohne Konto (Google Translate als Standard und Microsoft Translator) oder mit eigenem Schlüssel (DeepL, Baidu, Youdao, Caiyun).
 - Offline-Übersetzung mit Wörterbuchpaketen und den Bergamot-Modellen von Mozilla; kein Text verlässt den Computer.
 - 22 Voreinstellungen für KI-Anbieter, darunter OpenAI, Claude, Gemini, DeepSeek, Qwen, lokale Instanzen von Ollama und LM Studio sowie jeder OpenAI-kompatible Dienst. „Modelle abrufen“ in den Einstellungen listet die Modelle auf, die Ihr Schlüssel nutzen kann.
@@ -39,7 +39,7 @@ Vorstellungsvideo: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 Min
 - Nutzung und Limits: Die Einstellungsseite zeigt nach Monat und Modell, wie viele Token oder Zeichen jeder Online-Dienst verbraucht hat und was das zu den eingetragenen Preisen kostet. Jeder Dienst kann ein Monatslimit haben; ist es erreicht, erhält er keine Anfragen mehr.
   ![„Modelle abrufen“ listet die Modelle eines Dienstes auf; „Nutzung und Limits“ zeigt die Nutzung des Monats, ihre Kosten und ein Monatslimit](../docs/media/usage-en.gif)
 - Drei bearbeitbare Prompts mit Vorlagen für regionale Varianten, Schreibstile und schwierige Wörter.
-- Optional: automatische Übersetzung jeder Nachricht, die nicht in der Zielsprache verfasst ist.
+- Optional: automatische Übersetzung jeder Nachricht, die nicht in der Zielsprache verfasst ist. Nachrichten in weiteren Sprachen, die man liest, können davon ausgenommen werden.
 - Benutzeroberfläche in 12 Sprachen und ein Einrichtungsassistent, der sich nach der Installation öffnet.
 
 ## Installation
@@ -60,6 +60,7 @@ Eine Nachricht öffnen und in der Symbolleiste des Nachrichtenkopfs auf „Nachr
 
 - „Diese Nachricht übersetzen“ startet die Übersetzung. Solange eine Übersetzung angezeigt wird, lautet die Schaltfläche „Original anzeigen“.
 - „Neu übersetzen“ fragt jede Stufe erneut und ignoriert den Cache; „Zusammenfassung und Aufgaben“ zeigt die Zusammenfassung der Nachricht über ihr.
+- „Mit KI verfeinern“ erscheint, wenn die KI-Stufe nur auf Wunsch arbeitet: Wörterbuch und maschinelle Übersetzung übersetzen die Nachricht, und der KI-Dienst erhält sie erst nach dem Klick.
 - Eine Nachricht, die man mit angezeigter Übersetzung oder Zusammenfassung verlässt, zeigt beides beim nächsten Öffnen von selbst wieder an, auch nach einem Neustart von Thunderbird: aus dem Cache, ohne neue Anfrage. „Original anzeigen“ oder „Schließen“ in der Zusammenfassung beendet das für diese Nachricht.
 - Anzeigemodus, Ausgangssprache („Automatisch erkennen“ ist voreingestellt), Zielsprache, pro Stufe eine Liste der Dienste, „Präzise Übersetzung“ mit dem Modus der Bildübersetzung (aus, unter jedem Bild fragen, ein; ausgegraut mit der Schaltfläche „Präzise Übersetzung einschalten“, solange die präzise Übersetzung aus ist) und der Schalter „Nachrichten, die nicht in der Zielsprache verfasst sind, automatisch übersetzen“.
 

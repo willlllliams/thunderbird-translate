@@ -28,7 +28,7 @@ Video giới thiệu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 
 - Dịch đoạn văn, mục danh sách, ô bảng, tiêu đề và khối trích dẫn của thư HTML, cùng các đoạn cách nhau bằng dòng trống của thư văn bản thuần. Mã nguồn, con số, liên kết trơn và các đoạn đã ở ngôn ngữ đích được bỏ qua.
 - Hai chế độ hiển thị: song ngữ (bản dịch nằm dưới từng đoạn gốc) hoặc chỉ bản dịch, cả hai đều hiển thị chữ đậm, danh sách và liên kết của bản dịch AI có định dạng. Khi tắt dịch, thư gốc được khôi phục nguyên vẹn.
   ![Chuyển giữa hiển thị song ngữ và chỉ bản dịch trong cửa sổ bật lên; tắt dịch thì bản gốc trở lại](../docs/media/modes-en.gif)
-- Ba tầng dịch chạy cùng lúc: từ điển ngoại tuyến, dịch máy và dịch vụ AI. Kết quả nhanh nhất hiện trước, và kết quả của tầng cao nhất thay thế nó.
+- Ba tầng dịch chạy cùng lúc: từ điển ngoại tuyến, dịch máy và dịch vụ AI. Kết quả nhanh nhất hiện trước, và kết quả của tầng cao nhất thay thế nó. Tầng AI cũng có thể chờ đến khi bạn yêu cầu bằng "Tinh chỉnh bằng AI".
 - Dịch máy không cần tài khoản (Google Translate, mặc định, và Microsoft Translator) hoặc bằng khóa của riêng bạn (DeepL, Baidu, Youdao, Caiyun).
 - Dịch ngoại tuyến bằng gói từ điển và các mô hình Bergamot của Mozilla; không có văn bản nào rời khỏi máy của bạn.
 - 22 cấu hình sẵn cho nhà cung cấp AI, trong đó có OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama và LM Studio chạy cục bộ, cùng mọi dịch vụ tương thích OpenAI. Nút "Đọc danh sách mô hình" trong phần cài đặt liệt kê các mô hình mà khóa của bạn dùng được.
@@ -39,7 +39,7 @@ Video giới thiệu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 
 - Mức dùng và giới hạn: trang cài đặt cho biết theo tháng và theo mô hình mỗi dịch vụ trực tuyến đã dùng bao nhiêu token hoặc ký tự và chi phí tính theo đơn giá bạn nhập. Mỗi dịch vụ có thể có giới hạn tháng; khi đã chạm giới hạn, dịch vụ đó không nhận thêm yêu cầu nào.
   ![Nút "Đọc danh sách mô hình" liệt kê các mô hình của dịch vụ; "Mức dùng và giới hạn" cho biết mức dùng trong tháng, chi phí và giới hạn tháng](../docs/media/usage-en.gif)
 - Ba lời nhắc có thể chỉnh sửa, kèm mẫu có sẵn cho biến thể vùng miền, văn phong và từ khó.
-- Tùy chọn tự động dịch mọi thư không ở ngôn ngữ đích.
+- Tùy chọn tự động dịch mọi thư không ở ngôn ngữ đích. Thư bằng các ngôn ngữ khác mà bạn đọc được có thể giữ nguyên.
 - Giao diện có 12 ngôn ngữ và hướng dẫn thiết lập tự mở sau khi cài đặt.
 
 ## Cài đặt
@@ -60,6 +60,7 @@ Mở một thư và nhấn nút "Dịch thư" trên thanh công cụ ở phần 
 
 - "Dịch thư này" bắt đầu dịch. Khi bản dịch đang hiển thị, nút này đổi thành "Hiện bản gốc".
 - "Dịch lại" hỏi lại mọi tầng và bỏ qua bộ nhớ đệm; "Tóm tắt và việc cần làm" hiện bản tóm tắt của thư phía trên thư.
+- "Tinh chỉnh bằng AI" xuất hiện khi tầng AI chỉ dùng theo yêu cầu: từ điển và dịch máy dịch thư, và dịch vụ AI chỉ nhận thư sau khi bạn nhấp.
 - Thư mà bạn rời đi khi bản dịch hoặc bản tóm tắt còn trên màn hình sẽ tự hiện lại cả hai khi bạn mở lại thư, kể cả sau khi khởi động lại Thunderbird: lấy từ bộ nhớ đệm, không gửi yêu cầu mới. Nút "Hiện bản gốc", hoặc "Đóng" trong bản tóm tắt, chấm dứt việc này đối với thư đó.
 - Chế độ hiển thị, ngôn ngữ nguồn (mặc định là "Tự động phát hiện"), ngôn ngữ đích, danh sách dịch vụ của từng tầng, dịch chính xác cùng chế độ dịch hình ảnh (tắt, hỏi dưới mỗi ảnh, bật; bị làm mờ kèm nút "Bật dịch chính xác" khi dịch chính xác đang tắt), và công tắc "Tự động dịch thư không ở ngôn ngữ đích".
 

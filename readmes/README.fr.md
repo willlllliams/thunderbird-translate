@@ -28,7 +28,7 @@ Vidéo de présentation : [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0)
 - Traduction des paragraphes, éléments de liste, cellules de tableau, titres et citations des messages HTML, ainsi que des paragraphes séparés par une ligne vide dans les messages en texte brut. Le code, les nombres, les liens nus et les paragraphes déjà dans la langue cible sont ignorés.
 - Deux modes d’affichage : bilingue (la traduction sous chaque paragraphe original) ou traduction seule, avec dans les deux le gras, les listes et les liens des traductions par l’IA mis en forme. Désactiver la traduction restaure exactement le message original.
   ![Passage de l’affichage bilingue à la traduction seule dans la fenêtre contextuelle ; la désactivation de la traduction rétablit l’original](../docs/media/modes-en.gif)
-- Trois niveaux de traduction fonctionnent en même temps : un dictionnaire hors ligne, un traducteur automatique et un service d’IA. Le résultat le plus rapide s’affiche en premier, puis celui du niveau le plus élevé le remplace.
+- Trois niveaux de traduction fonctionnent en même temps : un dictionnaire hors ligne, un traducteur automatique et un service d’IA. Le résultat le plus rapide s’affiche en premier, puis celui du niveau le plus élevé le remplace. Le niveau IA peut aussi attendre que vous le demandiez avec « Affiner avec l’IA ».
 - Traduction automatique sans compte (Google Translate, par défaut, et Microsoft Translator) ou avec votre propre clé (DeepL, Baidu, Youdao, Caiyun).
 - Traduction hors ligne avec des paquets de dictionnaires et les modèles Bergamot de Mozilla ; aucun texte ne quitte votre ordinateur.
 - 22 préréglages de fournisseurs d’IA, dont OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama et LM Studio en local, ainsi que tout service compatible OpenAI. « Lire les modèles », dans les paramètres, affiche les modèles que votre clé permet d’utiliser.
@@ -39,7 +39,7 @@ Vidéo de présentation : [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0)
 - Utilisation et limites : la page des paramètres indique combien de jetons ou de caractères chaque service en ligne a utilisés, par mois et par modèle, et ce que cela coûte aux tarifs que vous saisissez. Chaque service peut avoir une limite mensuelle ; une fois la limite atteinte, il ne reçoit plus de requêtes.
   ![« Lire les modèles » affiche les modèles d’un service ; « Utilisation et limites » montre l’utilisation du mois, son coût et une limite mensuelle](../docs/media/usage-en.gif)
 - Trois invites modifiables, avec des préréglages pour les variantes régionales, les styles d’écriture et les mots difficiles.
-- Traduction automatique facultative de chaque message qui n’est pas dans la langue cible.
+- Traduction automatique facultative de chaque message qui n’est pas dans la langue cible. Les messages dans d’autres langues que vous lisez peuvent rester tels quels.
 - Interface en 12 langues et guide de configuration qui s’ouvre après l’installation.
 
 ## Installation
@@ -60,6 +60,7 @@ Ouvrez un message et cliquez sur le bouton « Traduire le message » de la barre
 
 - « Traduire ce message » lance la traduction. Tant qu’une traduction est affichée, le bouton indique « Afficher l’original ».
 - « Retraduire » interroge de nouveau tous les niveaux et ignore le cache ; « Résumé et tâches » affiche le résumé du message au-dessus de lui.
+- « Affiner avec l’IA » apparaît lorsque le niveau IA ne travaille que sur demande : le dictionnaire et la traduction automatique traduisent le message, et le service d’IA ne le reçoit qu’après votre clic.
 - Un message quitté avec sa traduction ou son résumé à l’écran les affiche de nouveau de lui-même quand vous y revenez, même après un redémarrage de Thunderbird : depuis le cache, sans nouvelle requête. « Afficher l’original », ou « Fermer » dans le résumé, y met fin pour ce message.
 - Le mode d’affichage, la langue source (« Détecter automatiquement » par défaut), la langue cible, une liste de services par niveau, la traduction précise avec le mode de la traduction des images (désactivée, demander sous chaque image, activée ; grisé, avec le bouton « Activer la traduction précise », tant que la traduction précise est désactivée) et l’interrupteur « Traduire automatiquement les messages qui ne sont pas dans la langue cible ».
 

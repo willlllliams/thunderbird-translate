@@ -28,7 +28,7 @@ Tanıtım videosu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 dk)
 - HTML iletilerdeki paragrafları, liste öğelerini, tablo hücrelerini, başlıkları ve alıntıları; düz metin iletilerde ise boş satırlarla ayrılmış paragrafları çevirir. Kod, sayılar, çıplak bağlantılar ve zaten hedef dilde olan paragraflar atlanır.
 - İki görünüm modu: iki dilli (çeviri her özgün paragrafın altında) veya yalnızca çeviri; ikisinde de yapay zekâ çevirilerindeki kalın yazı, listeler ve bağlantılar biçimli görünür. Çeviri kapatıldığında özgün ileti olduğu gibi geri gelir.
   ![Açılır pencerede iki dilli görünüm ile yalnızca çeviri arasında geçiş; çeviri kapatılınca özgün ileti geri gelir](../docs/media/modes-en.gif)
-- Üç çeviri kademesi aynı anda çalışır: çevrimdışı sözlük, makine çevirisi ve yapay zekâ hizmeti. En hızlı sonuç önce görünür, en yüksek kademenin sonucu gelince onun yerini alır.
+- Üç çeviri kademesi aynı anda çalışır: çevrimdışı sözlük, makine çevirisi ve yapay zekâ hizmeti. En hızlı sonuç önce görünür, en yüksek kademenin sonucu gelince onun yerini alır. Yapay zekâ kademesi, "Yapay zekâ ile iyileştir" ile isteyene kadar da bekleyebilir.
 - Hesap gerektirmeyen makine çevirisi (varsayılan Google Translate ve Microsoft Translator) veya kendi anahtarınızla DeepL, Baidu, Youdao ve Caiyun.
 - Sözlük paketleri ve Mozilla'nın Bergamot modelleriyle çevrimdışı çeviri; hiçbir metin bilgisayarınızdan çıkmaz.
 - OpenAI, Claude, Gemini, DeepSeek, Qwen, yerel Ollama ve LM Studio ile OpenAI uyumlu her hizmeti içeren 22 yapay zekâ sağlayıcısı ön ayarı. Ayarlardaki "Modelleri oku", anahtarınızla kullanabileceğiniz modelleri listeler.
@@ -39,7 +39,7 @@ Tanıtım videosu: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0) (1 dk)
 - Kullanım ve sınırlar: ayarlar sayfası her çevrimiçi hizmetin kaç token veya karakter kullandığını ve bunun girdiğiniz fiyatlarla ne tuttuğunu aya ve modele göre gösterir. Her hizmete aylık bir sınır konabilir; sınırına ulaşan hizmete artık istek gönderilmez.
   !["Modelleri oku" bir hizmetin modellerini listeler; "Kullanım ve sınırlar" bu ayın kullanımını, maliyetini ve aylık sınırı gösterir](../docs/media/usage-en.gif)
 - Bölgesel çeşitler, yazım üslupları ve zor sözcükler için hazır ayarları olan, düzenlenebilir üç istem.
-- Hedef dilde olmayan her iletinin isteğe bağlı otomatik çevirisi.
+- Hedef dilde olmayan her iletinin isteğe bağlı otomatik çevirisi. Okuduğunuz diğer dillerdeki iletiler olduğu gibi bırakılabilir.
 - 12 dilde arayüz ve kurulumdan sonra açılan bir kurulum rehberi.
 
 ## Kurulum
@@ -60,6 +60,7 @@ Bir ileti açın ve ileti başlığı araç çubuğundaki "İletiyi çevir" dü�
 
 - "Bu iletiyi çevir" çeviriyi başlatır. Çeviri gösterilirken düğmenin adı "Özgün metni göster" olur.
 - "Yeniden çevir" her kademeye yeniden sorar ve önbelleği yok sayar; "Özet ve yapılacaklar" iletinin özetini iletinin üstünde gösterir.
+- "Yapay zekâ ile iyileştir", yapay zekâ kademesi yalnızca istendiğinde çalışacak şekilde ayarlandığında görünür: iletiyi sözlük ve makine çevirisi çevirir, yapay zekâ hizmeti iletiyi ancak tıkladıktan sonra alır.
 - Çevirisi veya özeti ekrandayken ayrıldığınız ileti, yeniden açtığınızda ikisini de kendiliğinden gösterir; Thunderbird yeniden başlatıldıktan sonra da böyledir. İçerik önbellekten gelir, yeni istek gönderilmez. "Özgün metni göster" veya özetteki "Kapat" bunu o ileti için sona erdirir.
 - Görünüm modu, kaynak dil (varsayılan "Otomatik algıla"), hedef dil, her kademe için bir hizmet listesi, görsel çevirisinin moduyla (kapalı, her görselin altında sor, açık; hassas çeviri kapalıyken soluk gösterilir ve yanında "Hassas çeviriyi aç" düğmesi bulunur) hassas çeviri ve "Hedef dilde olmayan iletileri otomatik olarak çevir" anahtarı.
 

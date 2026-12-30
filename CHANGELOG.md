@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file, with the date of each version. It lists what users of the extension notice. The record up to 1.12.0 with the internal changes is kept in [docs/archive/CHANGELOG-full.md](docs/archive/CHANGELOG-full.md). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 3.4.0 - 2026-12-30
+
+### Languages you read
+
+- "Other languages you read" on the settings page, under the switch of automatic translation, names languages whose messages are not translated automatically. The popup says why such a message stayed as it is, and "Translate this message" translates it as before. The list is empty by default. A message whose language cannot be told is translated.
+
+### AI tier on request
+
+- With "AI tier only on request" on the settings page, the dictionary and machine translation translate a message, and the AI service gets it only when you click "Refine with AI" in the popup. The switch is off by default and needs a service in the AI tier and one in a lower tier.
+- A refined message shows its AI translation again after "Show original" and back, without a new request. The consent for the AI service is asked at the first "Refine with AI".
+- The summary and image translation keep their own settings and still ask an AI service when they are set to start by themselves.
+
 ## 3.3.0 - 2026-12-29
 
 Version 3.2.0 was not published; its changes are part of this version.

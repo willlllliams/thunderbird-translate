@@ -28,7 +28,7 @@ Vídeo de apresentação: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0)
 - Traduz parágrafos, itens de lista, células de tabela, títulos e citações de mensagens HTML, e parágrafos separados por linhas em branco em mensagens de texto simples. Código, números, links soltos e parágrafos que já estão no idioma de destino são ignorados.
 - Dois modos de exibição: bilíngue (a tradução abaixo de cada parágrafo original) ou só tradução, e nos dois o negrito, as listas e os links das traduções por IA aparecem formatados. Ao desativar a tradução, a mensagem original é restaurada exatamente como era.
   ![Alternância entre a exibição bilíngue e só tradução no pop-up; ao desligar a tradução, o original volta](../docs/media/modes-en.gif)
-- Três níveis de tradução funcionam ao mesmo tempo: um dicionário offline, um tradutor automático e um serviço de IA. O resultado mais rápido aparece primeiro, e o do nível mais alto o substitui.
+- Três níveis de tradução funcionam ao mesmo tempo: um dicionário offline, um tradutor automático e um serviço de IA. O resultado mais rápido aparece primeiro, e o do nível mais alto o substitui. O nível de IA também pode esperar até você pedir com "Refinar com IA".
 - Tradução automática sem conta (Google Tradutor, o padrão, e Microsoft Translator) ou com a sua própria chave (DeepL, Baidu, Youdao, Caiyun).
 - Tradução offline com pacotes de dicionário e os modelos Bergamot da Mozilla; nenhum texto sai do seu computador.
 - 22 predefinições de provedores de IA, entre eles OpenAI, Claude, Gemini, DeepSeek, Qwen, Ollama e LM Studio locais e qualquer serviço compatível com OpenAI. "Ler modelos", nas configurações, lista os modelos que a sua chave pode usar.
@@ -39,7 +39,7 @@ Vídeo de apresentação: [YouTube](https://www.youtube.com/watch?v=OZmiMGeuhJ0)
 - Uso e limites: a página de configurações mostra, por mês e modelo, quantos tokens ou caracteres cada serviço on-line usou e quanto isso custa com os preços que você informa. Cada serviço pode ter um limite mensal; ao atingi-lo, não recebe mais requisições.
   !["Ler modelos" lista os modelos de um serviço; "Uso e limites" mostra o uso do mês, o custo e um limite mensal](../docs/media/usage-en.gif)
 - Três prompts editáveis, com predefinições para variantes regionais, estilos de escrita e palavras difíceis.
-- Tradução automática opcional de toda mensagem que não está no idioma de destino.
+- Tradução automática opcional de toda mensagem que não está no idioma de destino. Mensagens em outros idiomas que você lê podem ficar como estão.
 - Interface em 12 idiomas e um guia de configuração que abre após a instalação.
 
 ## Instalação
@@ -60,6 +60,7 @@ Abra uma mensagem e clique no botão "Traduzir mensagem" na barra de ferramentas
 
 - "Traduzir esta mensagem" inicia a tradução. Enquanto uma tradução é exibida, o botão passa a mostrar "Mostrar original".
 - "Traduzir de novo" consulta todos os níveis outra vez e ignora o cache; "Resumo e tarefas" mostra o resumo da mensagem acima dela.
+- "Refinar com IA" aparece quando o nível de IA só trabalha a pedido: o dicionário e a tradução automática traduzem a mensagem, e o serviço de IA só a recebe depois do clique.
 - Uma mensagem deixada com a tradução ou o resumo na tela volta a mostrar os dois sozinha quando você a abre de novo, mesmo depois de reiniciar o Thunderbird: a partir do cache, sem nova solicitação. "Mostrar original", ou "Fechar" no resumo, encerra isso para a mensagem.
 - Modo de exibição, idioma de origem ("Detectar automaticamente" por padrão), idioma de destino, uma lista de serviços por nível, a tradução precisa com o modo da tradução de imagens (desativada, perguntar sob cada imagem, ativada; em cinza e com o botão "Ativar a tradução precisa" enquanto a tradução precisa está desativada) e a chave "Traduzir automaticamente mensagens que não estão no idioma de destino".
 
