@@ -39,7 +39,7 @@ interface TierEvent {
   shown: Shown[]
 }
 
-type Phase = "translate" | "mode" | "restore" | "cached" | "retranslate" | "limit"
+type Phase = "translate" | "refine" | "mode" | "restore" | "cached" | "retranslate" | "limit"
 
 /** What the probe saw; each scenario writes fields of its own, which e2e/checks.mjs reads. */
 type Report = Record<string, unknown>
@@ -177,6 +177,32 @@ export function createContentProbe(): ContentProbe {
     await finished()
     await until("the settings with the consent recorded", () => settings?.consent.length === 0)
     report.translated = { state: last, active: controller.active, shown: snapshot(root()!), panelLeft: document.querySelector(".tt-consent") !== null }
+  }
+
+  /** The "refine" scenario: the lower tiers alone, then what "Refine with AI" in the popup sends, with the consent panel first, and the translation switched off and on. */
+  async function refine(report: Report): Promise<void> {
+    const { controller } = parts!
+    await translate()
+    await sleep(QUIET_MS)
+    report.before = { state: last, shown: snapshot(root()!), panel: parts!.consent?.shown === true }
+    phase = "refine"
+    await send({ e2e: "refine" })
+    await until("the consent panel", () => parts!.consent?.shown === true)
+    await sleep(QUIET_MS)
+    report.services = Array.from(document.querySelectorAll(".tt-consent li"), (li) => li.textContent)
+    report.allowedAt = Date.now()
+    document.querySelector<HTMLButtonElement>(".tt-consent button")!.click()
+    await send({ e2e: "consent", kind: "text" })
+    await until("the AI translation of every paragraph", () => last !== null && !last.refinable && last.total > 0 && last.done === last.total)
+    report.refined = { state: last, shown: snapshot(root()!) }
+
+    phase = "cached"
+    await send({ e2e: "command", command: "toggle-translation" })
+    await until("the original", () => !controller.active && last?.active === false)
+    report.againAt = Date.now()
+    await send({ e2e: "command", command: "toggle-translation" })
+    await until("the remembered translation", () => last !== null && last.active && last.total > 0 && last.done === last.total)
+    report.again = { state: last, shown: snapshot(root()!) }
   }
 
   /** A "machine-…" scenario: one translation by the machine translator with a key of its own. */
@@ -437,6 +463,7 @@ export function createContentProbe(): ContentProbe {
     "auto-read": autoSkip,
     missing,
     consent,
+    refine,
     limit,
     summary,
     "left-open": leftOpen,

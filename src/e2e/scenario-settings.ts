@@ -30,6 +30,7 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   settings.mode = "bilingual"
   settings.autoTranslate = scenario.startsWith("auto")
   if (scenario === "auto-read") settings.readLanguages = ["en"]
+  settings.aiOnDemand = scenario === "refine"
   // The image runs: precise translation with the AI service of the mock server, in the mode of the run.
   const image = IMAGE_MODES[scenario]
   settings.precise.enabled = image !== undefined
@@ -46,14 +47,14 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   settings.providers.custom = { enabled: true, apiKey: "e2e-test-key", baseURL: `${server}/v1`, model: "e2e-model", ...(scenario === "limit" ? { monthlyAmount: 1 } : {}) }
   settings.providers.dictionary = { ...settings.providers.dictionary, enabled: true }
   if (offline) settings.providers.bergamot = { ...settings.providers.bergamot, enabled: true }
-  // The user allowed Google and the AI service in the consent panel of an earlier message; the "consent" run starts without.
-  const allowed = scenario === "consent" ? [] : scenario === "summary" ? ["google-free"] : ["google-free", "custom", ...(machine ? [machine.id] : [])]
+  // The user allowed Google and the AI service in the consent panel of an earlier message; the "consent" run starts without, the "summary" and "refine" runs without the AI service.
+  const allowed = scenario === "consent" ? [] : scenario === "summary" || scenario === "refine" ? ["google-free"] : ["google-free", "custom", ...(machine ? [machine.id] : [])]
   settings.onlineConsent = allowed.map((id) => consentEntry(settings, id))
   // The "image-ask" run asks before the first image; the others have the AI service allowed for images already.
   settings.imageConsent = image && scenario !== "image-ask" ? [consentEntry(settings, "custom")] : []
   // The earlier runs share the profile and its cache: in these runs Google, the AI service and the machine translators
   // have to answer themselves, not the cache. Every other run has the cache on, the "summary" run to answer its second
   // request from it, the "again" run to show what the "left-open" run left.
-  settings.cache.enabled = !(scenario === "missing" || scenario.startsWith("auto") || scenario === "consent" || scenario === "limit" || machine || scenario === "image-auto" || scenario === "image-switch" || scenario === "image-remote")
+  settings.cache.enabled = !(scenario === "missing" || scenario.startsWith("auto") || scenario === "consent" || scenario === "refine" || scenario === "limit" || machine || scenario === "image-auto" || scenario === "image-switch" || scenario === "image-remote")
   return settings
 }

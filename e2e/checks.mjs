@@ -154,6 +154,25 @@ function checkConsent({ expect, c, report, calls }) {
   for (const s of translated?.shown ?? []) expect(s.mark === null && s.text.startsWith("[AI bilingual] "), "final translation is not the AI translation", s)
 }
 
+/** The AI tier waits: nothing reaches the AI service before "Refine with AI" and the consent; the refined translation stays. */
+function checkRefine({ expect, c, report, calls }) {
+  const units = c.paragraphs
+  const complete = (seen, text) => seen?.state?.total === units && seen.state.done === units && seen.shown?.length === units && seen.shown.every((s) => s.mark === null && s.text.startsWith(text))
+  const { before, refined, again } = report
+  expect(complete(before, "[G] ") && before.state.refinable === true, "the lower tiers did not translate every paragraph, or the popup offers no refining", before)
+  expect(before?.panel === false, "the consent panel asked for the AI service before the refining")
+  expect(report.services?.length === 1 && report.services[0].includes("127.0.0.1"), "the consent panel does not name the AI service alone", report.services)
+  const answers = (phase) => report.events.filter((e) => e.phase === phase)
+  expect(answers("translate").length === 2 * units && answers("translate").every((e) => e.ok && e.tier !== "ai"), "the first translation is not that of the two lower tiers", answers("translate").map((e) => `${e.tier}:${e.ok}`))
+  expect(answers("refine").length === units && answers("refine").every((e) => e.ok && e.tier === "ai"), "the refining asked another tier than the AI tier", answers("refine").map((e) => `${e.tier}:${e.ok}`))
+  expect(typeof report.allowedAt === "number" && typeof report.againAt === "number", "the probe reported no times")
+  const ai = calls.filter((x) => x.type === "ai")
+  expect(ai.length > 0 && ai.every((x) => x.at >= report.allowedAt), "the AI service was not requested, or before the consent", ai)
+  expect(complete(refined, "[AI bilingual] ") && !refined.state.refinable, "not every paragraph has the AI translation", refined)
+  expect(complete(again, "[AI bilingual] ") && !again.state.refinable, "the refined translation did not come back", again)
+  expect(online(calls).every((x) => x.at < report.againAt), "a service was requested for the refined message shown again", online(calls))
+}
+
 /** The language codes each machine translator gets for automatic detection into Simplified Chinese. */
 const MACHINE_CODES = { deepl: { to: "ZH-HANS", from: "" }, baidu: { to: "zh", from: "auto" }, youdao: { to: "zh-CHS", from: "auto" }, caiyun: { to: "auto2zh", from: "auto" } }
 
@@ -443,6 +462,7 @@ export const KINDS = {
     line: ({ report, calls }) => `after ${report.skipped?.waitedMs} ms ${report.events?.length} tier results, ${online(calls).length} requests; read by the user: ${report.skipped?.state?.readable}`,
   },
   consent: { check: checkConsent, line: ({ report, calls }) => `panel ${JSON.stringify(report.panel?.services)}; ${online(calls).filter((x) => x.at < report.allowedAt).length} requests before "Allow…", ${online(calls).length} in all; ${progress(report.translated?.state)}` },
+  refine: { check: checkRefine, line: ({ report, calls }) => `${progress(report.before?.state)} without the AI tier, ${progress(report.refined?.state)} refined; ${calls.filter((x) => x.type === "ai" && x.at < report.allowedAt).length} AI requests before "Allow…", ${calls.filter((x) => x.type === "ai").length} in all` },
   machine: { check: checkMachine, line: ({ report, calls }) => `${progress(report.translated?.state)} in ${calls.filter((x) => x.type === "mt").length} requests` },
   limit: { check: checkLimit, line: ({ report, calls }) => `usage ${JSON.stringify(report.usage)}; ${online(calls).filter((x) => x.at >= report.againAt).length} requests after the limit, ${report.again?.shown?.length} translations of Google kept` },
   summary: { check: checkSummary, line: ({ report, calls }) => `${report.first?.parts?.length} parts; ${calls.filter((x) => x.type === "ai" && x.mode === "summary").length} summary requests for 3 summaries` },

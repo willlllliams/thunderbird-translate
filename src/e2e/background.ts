@@ -35,6 +35,8 @@ export type E2eMessage =
   | { e2e: "command"; command: "toggle-translation" | "toggle-display-mode" | "retranslate" | "summarize" }
   /** Allow in the popup what the consent panel of `kind` in the tab of the sender asks, as the user would. */
   | { e2e: "consent"; kind: ConsentKind }
+  /** What "Refine with AI" in the popup sends to the tab of the sender. */
+  | { e2e: "refine" }
   | { e2e: "report"; report: unknown }
   | { e2e: "log"; message: string }
   /** Answer: the scenario of the run. */
@@ -129,6 +131,10 @@ export async function setUpE2e({ storage, dictionary, runCommand, tabs }: E2eDep
     // The mark separates the requests before and after the command in the server's log.
     if (msg.e2e === "command") return post("/mark", { command: msg.command }).then(() => runCommand(msg.command, sender.tab))
     if (msg.e2e === "consent") return sender.tab?.id === undefined ? Promise.resolve() : allowConsent(tabs(), sender.tab.id, msg.kind)
+    if (msg.e2e === "refine") {
+      if (sender.tab?.id !== undefined) tabs().postToTab(sender.tab.id, { type: "refine" })
+      return Promise.resolve()
+    }
     if (msg.e2e === "report") return post("/report", { ...(msg.report as object), userAgent: navigator.userAgent })
     if (msg.e2e === "scenario") return Promise.resolve(scenario)
     if (msg.e2e === "screenshot") return screenshot(msg.name, msg.windowType)
