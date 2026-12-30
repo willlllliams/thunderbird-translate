@@ -107,34 +107,50 @@ function holdFocus(el: HTMLElement): void {
   el.focus({ preventScroll: true })
 }
 
-export class TranslationController {
-  active = false
-  /** The translation on screen came back by itself (restore()): its images and the automatic summary ask no service. */
-  restored = false
-  private settings: PublicSettings | null = null
-  private session = 0
-  private collected: Collected | null = null
+/** Where a translation comes from when it is not the first of the message: a retranslation, whose requests pass every cache, or the cache alone (restore()). */
+type Origin = "again" | "restored"
+
+/** A translation on screen, from its start to its stop. */
+interface Run {
+  origin?: Origin
+  collected: Collected
   /** The position of each collected unit in the message, for the context of precise mode. */
-  private positions = new Map<Unit, number>()
-  private units: Unit[] = []
-  private context: MailContext | null = null
-  private results = new Map<Unit, Partial<Record<Tier, TierState>>>()
-  private renderer: Renderer | null = null
+  positions: Map<Unit, number>
+  /** The paragraphs to translate, once the languages are detected. */
+  units: Unit[]
+  context: MailContext | null
+  results: Map<Unit, Partial<Record<Tier, TierState>>>
+  renderer: Renderer
+  lastError: string
+  /** The settings the results on screen were asked with. */
+  asked: PublicSettings
+}
+
+export class TranslationController {
+  private run: Run | null = null
+  /** Counts the starts and stops. */
+  private session = 0
+  private settings: PublicSettings | null = null
   /** Results already received, keyed by tier signature + languages + text. */
   private memo = new Map<string, string>()
-  /** The running translation is a retranslation: its requests pass the background's cache. */
-  private bypassCache = false
-  private lastError = ""
   /** Online services allowed in the consent panel of this message, before the settings that record them arrive. */
   private readonly allowed: MessageConsent
   private reportTimer: ReturnType<typeof setTimeout> | null = null
   private reportPending = false
-  /** The settings the results on screen were asked with, and the request of new results while the settings change. */
-  private asked: PublicSettings | null = null
+  /** The request of new results while the settings change. */
   private settleTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly deps: ControllerDeps) {
     this.allowed = deps.allowed ?? new MessageConsent()
+  }
+
+  get active(): boolean {
+    return this.run !== null
+  }
+
+  /** The translation on screen came back by itself (restore()): its images and the automatic summary ask no service. */
+  get restored(): boolean {
+    return this.run?.origin === "restored"
   }
 
   /** Send the state now, or once the interval since the last report has passed. */
@@ -155,17 +171,18 @@ export class TranslationController {
 
   private sendReport(): void {
     const count = { done: 0, provisional: 0, failed: 0 }
-    for (const unit of this.results.keys()) {
+    const { run } = this
+    for (const unit of run?.results.keys() ?? []) {
       const view = this.view(unit)
       if (view.kind === "done") count.done++
       else if (view.kind === "provisional") count.provisional++
       else if (view.kind !== "loading") count.failed++
     }
     this.deps.report?.({
-      active: this.active,
-      total: this.units.length,
+      active: run !== null,
+      total: run?.units.length ?? 0,
       ...count,
-      ...(count.failed > 0 && this.lastError ? { lastError: this.lastError } : {}),
+      ...(count.failed > 0 && run?.lastError ? { lastError: run.lastError } : {}),
     })
   }
 
@@ -176,7 +193,8 @@ export class TranslationController {
     // A service asked for anew (its host changed, or the user took the consent back) is asked for again in this message.
     this.allowed.follow(prev?.consent ?? [], next.consent)
     this.applyStyleVars()
-    if (!this.active || !prev) return
+    const { run } = this
+    if (!run || !prev) return
     if (prev.targetLang !== next.targetLang || prev.sourceLang !== next.sourceLang || prev.precise !== next.precise) return this.restart()
     const changed = TIERS.filter((tier) => prev.signatures[tier] !== next.signatures[tier])
     // A tier now uses an online service the user has not allowed yet: translate again from the start, which asks first.
@@ -187,7 +205,7 @@ export class TranslationController {
     this.settleTimer = null
     // A new display mode asks at once; a prompt, model, endpoint or key edited on the settings page once it stays.
     if (prev.mode !== next.mode) return this.askChanged()
-    if (TIERS.some((tier) => this.asked!.signatures[tier] !== next.signatures[tier]) || this.asked!.credentials !== next.credentials) {
+    if (TIERS.some((tier) => run.asked.signatures[tier] !== next.signatures[tier]) || run.asked.credentials !== next.credentials) {
       this.settleTimer = setTimeout(() => void this.askChanged(), SETTLE_MS)
     }
   }
@@ -196,15 +214,16 @@ export class TranslationController {
   private async askChanged(): Promise<void> {
     this.settleTimer = null
     const s = this.settings!
-    const changed = TIERS.filter((tier) => this.asked!.signatures[tier] !== s.signatures[tier])
-    const retry = this.asked!.credentials !== s.credentials
-    this.asked = s
-    for (const state of this.results.values()) for (const tier of changed) delete state[tier]
-    if (retry) for (const state of this.results.values()) for (const tier of TIERS) if (state[tier]?.status === "error") delete state[tier]
+    const run = this.run!
+    const changed = TIERS.filter((tier) => run.asked.signatures[tier] !== s.signatures[tier])
+    const retry = run.asked.credentials !== s.credentials
+    run.asked = s
+    for (const state of run.results.values()) for (const tier of changed) delete state[tier]
+    if (retry) for (const state of run.results.values()) for (const tier of TIERS) if (state[tier]?.status === "error") delete state[tier]
     if (changed.length === 0 && !retry) return
     if (changed.length > 0) this.rerender()
     this.report()
-    await Promise.all(this.units.map((unit) => this.translateUnit(unit, this.session)))
+    await Promise.all(run.units.map((unit) => this.translateUnit(unit, run)))
   }
 
   /**
@@ -215,9 +234,9 @@ export class TranslationController {
   messageText(): string {
     const root = this.deps.root()
     if (!root) return ""
-    const collected = this.collected ?? collectParagraphs(root)
+    const collected = this.run?.collected ?? collectParagraphs(root)
     const text = createMailContext(collected.units.map((unit) => unit.text), []).text
-    if (collected !== this.collected) collected.restore()
+    if (collected !== this.run?.collected) collected.restore()
     return text
   }
 
@@ -248,14 +267,14 @@ export class TranslationController {
   /** Translate again from the start; `again`: a retranslation. The badge and the popup hear of the stop in between only when a consent panel asks first. */
   private async restart(again = false): Promise<void> {
     this.clear(again)
-    const started = this.start(again, again)
+    const started = this.start(again ? { origin: "again", byUser: true } : {})
     if (!this.active) this.report()
     await started
   }
 
   async toggle(): Promise<void> {
     if (this.active) this.stop()
-    else await this.start(false, true)
+    else await this.start({ byUser: true })
   }
 
   /** The online services of `s` that still need the user's consent. */
@@ -273,7 +292,7 @@ export class TranslationController {
   }
 
   /** `byUser`: a command of the user, not automatic translation or new settings; a consent panel then takes the focus. */
-  async start(bypassCache = false, byUser = false): Promise<void> {
+  async start({ byUser = false, origin }: { byUser?: boolean; origin?: Origin } = {}): Promise<void> {
     if (this.active || !this.settings || !this.deps.root()) return
     const needs = this.consentNeeds(this.settings)
     // Without a question the translation starts at once.
@@ -282,29 +301,36 @@ export class TranslationController {
     if (!s || this.active) return
     const root = this.deps.root()
     if (!root) return
-    this.active = true
-    this.bypassCache = bypassCache
-    this.asked = s
-    const session = ++this.session
-    this.renderer = new Renderer(root.ownerDocument)
-    this.renderer.stylePreset = s.style.preset
+    this.session++
+    const collected = collectParagraphs(root)
+    const all = collected.units
+    const run: Run = {
+      origin,
+      collected,
+      positions: new Map(all.map((unit, i) => [unit, i])),
+      units: [],
+      context: null,
+      results: new Map(),
+      renderer: new Renderer(root.ownerDocument),
+      lastError: "",
+      asked: s,
+    }
+    this.run = run
+    run.renderer.stylePreset = s.style.preset
     this.applyStyleVars()
-    this.collected = collectParagraphs(root)
 
-    const all = this.collected.units
-    this.positions = new Map(all.map((unit, i) => [unit, i]))
     const targets = await this.toTranslate(all, s)
     // Stopped or restarted while the language was detected.
-    if (session !== this.session) return
-    const candidates = targets.map((i) => all[i])
-    this.units = candidates
+    if (run !== this.run) return
+    run.units = targets.map((i) => all[i])
     this.deps.notice?.begin()
-    if (s.precise && candidates.length > 0) this.context = this.register(all, targets, bypassCache)
+    const fresh = origin === "again"
+    if (s.precise && targets.length > 0) run.context = this.register(all, targets, fresh)
     // The settings of the images may have changed while the language was detected; a change of the others started again.
-    this.deps.images?.start({ settings: this.settings!.image, targetLang: s.targetLang, units: all, ...(this.context ? { context: this.context.id } : {}), ...(bypassCache ? { fresh: true } : {}), ...(this.restored ? { restored: true } : {}) })
+    this.deps.images?.start({ settings: this.settings!.image, targetLang: s.targetLang, units: all, ...(run.context ? { context: run.context.id } : {}), ...(fresh ? { fresh } : {}), ...(this.restored ? { restored: true } : {}) })
     this.report()
-    await Promise.all(candidates.map((unit) => this.translateUnit(unit, session)))
-    if (session === this.session) this.deps.notice?.end()
+    await Promise.all(run.units.map((unit) => this.translateUnit(unit, run)))
+    if (run === this.run) this.deps.notice?.end()
   }
 
   /** The positions of the paragraphs that are not in the target language already. */
@@ -344,8 +370,7 @@ export class TranslationController {
     // Something is missing, or the user or new settings came first.
     if (targets.some((i) => !found.has(units[i].text)) || session !== this.session || s !== this.settings) return
     for (const [text, translation] of found) this.memo.set(this.memoKey(top, text), translation)
-    this.restored = true
-    await this.start()
+    await this.start({ origin: "restored" })
   }
 
   stop(): void {
@@ -356,22 +381,14 @@ export class TranslationController {
   /** Put the message back as it was; `again`: a retranslation follows. */
   private clear(again = false): void {
     this.reportPending = false
-    this.restored = false
     if (this.settleTimer) clearTimeout(this.settleTimer)
     this.settleTimer = null
     this.deps.consent?.clear()
     this.deps.images?.stop()
     this.session++
-    this.active = false
-    this.renderer?.clearAll()
-    this.collected?.restore()
-    this.collected = null
-    this.positions.clear()
-    this.renderer = null
-    this.units = []
-    this.context = null
-    this.results.clear()
-    this.lastError = ""
+    this.run?.renderer.clearAll()
+    this.run?.collected.restore()
+    this.run = null
     this.deps.notice?.clear(again)
     this.deps.root()?.ownerDocument.getElementById(STYLE_ID)?.remove()
   }
@@ -381,24 +398,24 @@ export class TranslationController {
     return `${s.signatures[tier]}|${s.sourceLang}>${s.targetLang}|${text}`
   }
 
-  private request(unit: Unit, tiers: Tier[]): TranslateRequest {
+  private request({ positions, context, origin }: Run, unit: Unit, tiers: Tier[]): TranslateRequest {
     const s = this.settings!
-    const index = this.positions.get(unit) ?? -1
+    const index = positions.get(unit) ?? -1
     return {
       text: unit.text,
       sourceLang: s.sourceLang,
       targetLang: s.targetLang,
       tiers,
-      ...(this.context && index >= 0 ? { context: { id: this.context.id, index } } : {}),
-      ...(this.bypassCache ? { bypassCache: true } : {}),
+      ...(context && index >= 0 ? { context: { id: context.id, index } } : {}),
+      ...(origin === "again" ? { bypassCache: true } : {}),
     }
   }
 
   /** Request the enabled tiers that have no result yet; none when the highest tier has its translation. */
-  private async translateUnit(unit: Unit, session: number): Promise<void> {
+  private async translateUnit(unit: Unit, run: Run): Promise<void> {
     const s = this.settings!
-    let state = this.results.get(unit)
-    if (!state) this.results.set(unit, (state = {}))
+    let state = run.results.get(unit)
+    if (!state) run.results.set(unit, (state = {}))
     const missing = s.tiers.filter((tier) => !state[tier])
     for (const tier of missing) {
       const known = this.memo.get(this.memoKey(tier, unit.text))
@@ -412,7 +429,7 @@ export class TranslationController {
 
     const signatures = Object.fromEntries(wanted.map((tier) => [tier, s.signatures[tier]]))
     /** Whether a result for `tier` still belongs to what is on screen. */
-    const current = (tier: Tier) => session === this.session && this.settings?.signatures[tier] === signatures[tier] && this.results.get(unit) === state
+    const current = (tier: Tier) => run === this.run && this.settings?.signatures[tier] === signatures[tier] && run.results.get(unit) === state
     const receive = (tier: Tier, res: TranslateResponse) => {
       if (!current(tier)) return
       // Never show an empty reason, whatever the background sent.
@@ -422,14 +439,14 @@ export class TranslationController {
         this.memo.set(this.memoKey(tier, unit.text), res.text)
       } else {
         state[tier] = { status: "error", error: res.error }
-        if (tier === this.settings!.tiers.at(-1)) this.lastError = res.error
+        if (tier === this.settings!.tiers.at(-1)) run.lastError = res.error
         if (res.missing) this.deps.notice?.add(res.missing)
       }
       this.renderResult(unit)
       this.report()
     }
     try {
-      await this.deps.translate(this.request(unit, wanted), receive)
+      await this.deps.translate(this.request(run, unit, wanted), receive)
     } catch (error) {
       for (const tier of wanted) if (state[tier]?.status === "pending") receive(tier, { ok: false, error: failure(error) })
     }
@@ -439,9 +456,9 @@ export class TranslationController {
     const top = wanted.at(-1)!
     if (current(top) && !s.tiers.some((tier) => state[tier])) {
       state[top] = { status: "error", error: failure() }
-      if (top === s.tiers.at(-1)) this.lastError = state[top].error
+      if (top === s.tiers.at(-1)) run.lastError = state[top].error
     }
-    if (session === this.session) {
+    if (run === this.run) {
       this.renderResult(unit)
       this.report()
     }
@@ -450,7 +467,7 @@ export class TranslationController {
   /** The highest tier with a translation wins; the highest enabled tier makes it final. */
   private view(unit: Unit): View {
     const tiers = this.settings?.tiers ?? []
-    const state = this.results.get(unit) ?? {}
+    const state = this.run?.results.get(unit) ?? {}
     const top = state[tiers.at(-1)!]
     const best = [...tiers].reverse().find((tier) => state[tier]?.status === "ok")
     if (best) {
@@ -465,27 +482,29 @@ export class TranslationController {
 
   /** Retry the tiers that failed; the others keep their results. The paragraph keeps the focus of its retry button, which goes. */
   private retry(unit: Unit): void {
-    const state = this.results.get(unit)
-    if (!state) return
+    const run = this.run
+    const state = run?.results.get(unit)
+    if (!run || !state) return
     const focused = unit.el.contains(unit.el.ownerDocument.activeElement)
     for (const tier of TIERS) if (state[tier]?.status === "error") delete state[tier]
-    void this.translateUnit(unit, this.session)
+    void this.translateUnit(unit, run)
     if (focused) holdFocus(unit.el)
   }
 
   private renderResult(unit: Unit): void {
     const s = this.settings
-    if (!this.renderer || !s) return
+    const renderer = this.run?.renderer
+    if (!renderer || !s) return
     const view = this.view(unit)
     const retry = () => this.retry(unit)
     const topName = t(TIER_NAME_KEYS[s.tiers.at(-1)!])
     let mark: TranslationMark | undefined
     switch (view.kind) {
       case "loading":
-        this.renderer.showLoading(unit, t("statusTranslating"))
+        renderer.showLoading(unit, t("statusTranslating"))
         return
       case "error":
-        this.renderer.showError(unit, view.error, t("statusFailed"), retry)
+        renderer.showError(unit, view.error, t("statusFailed"), retry)
         return
       case "provisional":
         mark = { kind: "provisional", label: t(TIER_NAME_KEYS[view.tier]), title: t("statusProvisionalHint", [topName]) }
@@ -496,20 +515,20 @@ export class TranslationController {
     }
     // Identical output adds nothing in bilingual mode.
     if (view.text.trim() === unit.text.trim() || !view.text.trim()) {
-      if (view.kind === "fallback") this.renderer.showError(unit, view.error, t("statusFailed"), retry)
-      else if (view.kind === "provisional") this.renderer.showLoading(unit, t("statusTranslating"))
-      else this.renderer.clear(unit)
+      if (view.kind === "fallback") renderer.showError(unit, view.error, t("statusFailed"), retry)
+      else if (view.kind === "provisional") renderer.showLoading(unit, t("statusTranslating"))
+      else renderer.clear(unit)
       return
     }
     // Markdown only for a final AI translation with the switch on.
     const markdown = view.kind === "done" && view.tier === "ai" && s.renderMarkdown
-    this.renderer.showTranslation(unit, view.text, s.mode, s.targetLang, mark, markdown ? "markdown" : "text")
+    renderer.showTranslation(unit, view.text, s.mode, s.targetLang, mark, markdown ? "markdown" : "text")
   }
 
   private rerender(): void {
-    if (!this.renderer || !this.settings) return
-    this.renderer.stylePreset = this.settings.style.preset
-    for (const unit of this.units) this.renderResult(unit)
+    if (!this.run || !this.settings) return
+    this.run.renderer.stylePreset = this.settings.style.preset
+    for (const unit of this.run.units) this.renderResult(unit)
   }
 
   private applyStyleVars(): void {
