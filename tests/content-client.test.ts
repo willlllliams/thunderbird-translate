@@ -255,6 +255,16 @@ describe("connectContent", () => {
     expect(port.posted("translate")[1].request).toMatchObject({ tiers: ["machine", "ai"], bypassCache: true })
   })
 
+  it("asks the AI tier that waited when the background pushes the click in the popup", async () => {
+    const client = connectContent({ root: () => document.body })
+    settingsPush(tieredSettings(["machine", "ai"], { aiOnDemand: true }))
+    await client.ready
+    void client.controller.start()
+    await until(() => expect(port.posted("translate")).toHaveLength(1))
+    port.push({ type: "refine" })
+    await until(() => expect(port.posted("translate").map((msg) => msg.request.tiers)).toEqual([["machine"], ["ai"]]))
+  })
+
   it("on disconnect fails the tiers that did not answer, settles the requests and stops reporting", async () => {
     document.body.innerHTML = "<p>Good morning</p><p>See you later</p>"
     const client = connectContent({ root: () => document.body })

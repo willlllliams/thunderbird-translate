@@ -51,9 +51,11 @@ describe("requests from pages", () => {
     const { send, pushed } = router()
     expect(await send({ type: "toggleTab", tabId: 4 })).toBeUndefined()
     expect(await send({ type: "retranslateTab", tabId: 4 })).toBeUndefined()
+    expect(await send({ type: "refineTab", tabId: 4 })).toBeUndefined()
     expect(pushed).toEqual([
       [4, { type: "toggle" }],
       [4, { type: "retranslate" }],
+      [4, { type: "refine" }],
     ])
   })
 
@@ -177,6 +179,7 @@ describe("requests from pages", () => {
       offlineCancel: true,
       offlineProgress: true,
       offlineRemove: true,
+      refineTab: true,
       summarizeTab: true,
       testVision: true,
       listModels: true,

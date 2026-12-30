@@ -13,6 +13,7 @@ import {
   resultInputs,
   tiersValid,
   toPublicSettings,
+  type Settings,
 } from "../src/shared/settings"
 
 describe("added services", () => {
@@ -91,6 +92,14 @@ describe("public settings", () => {
     expect(toPublicSettings(s).precise).toBe(false)
     s.tiers.ai = "openai"
     expect(toPublicSettings(s).precise).toBe(true)
+  })
+
+  it("let the AI tier wait for the user only beside a lower tier", () => {
+    const s = { ...createDefaultSettings(), aiOnDemand: true }
+    const waits = (tiers: Settings["tiers"]) => toPublicSettings({ ...s, tiers }).aiOnDemand
+    expect(waits({ dictionary: null, machine: "google-free", ai: "openai" })).toBe(true)
+    expect(waits({ dictionary: null, machine: null, ai: "openai" })).toBe(false)
+    expect(waits({ dictionary: "dictionary", machine: "google-free", ai: null })).toBe(false)
   })
 
   it("change the AI signature with the display mode and the prompt, the other signatures not", () => {

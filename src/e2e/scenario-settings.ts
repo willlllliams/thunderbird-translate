@@ -29,6 +29,7 @@ export function scenarioSettings(scenario: string, server: string): Settings {
   settings.targetLang = "zh-CN"
   settings.mode = "bilingual"
   settings.autoTranslate = scenario.startsWith("auto")
+  if (scenario === "auto-read") settings.readLanguages = ["en"]
   // The image runs: precise translation with the AI service of the mock server, in the mode of the run.
   const image = IMAGE_MODES[scenario]
   settings.precise.enabled = image !== undefined

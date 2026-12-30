@@ -21,6 +21,7 @@ export interface BackgroundApi {
   toggleTab: { req: { tabId: number }; res: void }
   /** Translate the message of the tab again, past every cache; nothing happens while it is not translated. */
   retranslateTab: { req: { tabId: number }; res: void }
+  refineTab: { req: { tabId: number }; res: void }
   /** Show the summary and to-dos of the message of the tab. */
   summarizeTab: { req: { tabId: number }; res: void }
   getTabState: { req: { tabId: number }; res: TabState }
@@ -207,6 +208,10 @@ export interface TabState {
   failed: number
   /** Description of the most recent failure while some paragraphs are still failed. */
   lastError?: string
+  /** The AI tier waits for the user to ask for it (PublicSettings.aiOnDemand). */
+  refinable?: true
+  /** Code of the language the message is in, when it was not translated automatically because the user reads that language. */
+  readable?: string
   /** Remote images on screen that image translation could read once the extension may read remote images (the popup offers the access). */
   remoteImages?: number
   /** The questions of the consent panels in the message that wait for the popup ("Allow…"). */
@@ -263,6 +268,8 @@ export type PortPush =
   | { type: "toggle" }
   /** Translate the displayed message again, past every cache. */
   | { type: "retranslate" }
+  /** Ask the AI tier for the translated message, which waited for this (PublicSettings.aiOnDemand). */
+  | { type: "refine" }
   /** Show the summary and to-dos of the displayed message. */
   | { type: "summarize" }
   /** Answer to the summary request `id`. */
@@ -308,7 +315,7 @@ function ofTypes<T extends { type: string }>(types: Record<T["type"], true>) {
 }
 
 /** A push of the background script, as the content script receives it over the Port. */
-export const isPortPush = /* @__PURE__ */ ofTypes<PortPush>({ settings: true, restore: true, toggle: true, retranslate: true, summarize: true, summary: true, imageResult: true, tier: true, done: true, offlineDataChanged: true, consentAnswer: true })
+export const isPortPush = /* @__PURE__ */ ofTypes<PortPush>({ settings: true, restore: true, toggle: true, retranslate: true, refine: true, summarize: true, summary: true, imageResult: true, tier: true, done: true, offlineDataChanged: true, consentAnswer: true })
 
 /** A report of a content script, as the background script receives it over the Port. */
 export const isPortReport = /* @__PURE__ */ ofTypes<PortReport>({ state: true, context: true, translate: true, summary: true, summaryOpen: true, image: true, consentAsk: true, consentClosed: true, remoteImages: true, remoteAccess: true })

@@ -215,6 +215,8 @@ export function connectContent({ root, contentScript = false, probe }: ClientOpt
       void controller.toggle()
     } else if (msg.type === "retranslate") {
       void controller.retranslate()
+    } else if (msg.type === "refine") {
+      void controller.refine()
     } else if (msg.type === "summarize") {
       void summary?.open(true)
     } else if (msg.type === "summary") {

@@ -2,7 +2,7 @@ import { type AskedQuestion, consentText } from "../shared/consent"
 import { button, h } from "../shared/dom"
 import { firstLine, truncate } from "../shared/errors"
 import { ext } from "../shared/ext"
-import { t } from "../shared/i18n"
+import { getI18n, t } from "../shared/i18n"
 import { localizeDocument } from "../shared/i18n-dom"
 import { followUiLanguage, loadExtensionI18n } from "../shared/i18n-ext"
 import { REMOTE_ORIGINS } from "../shared/hosts"
@@ -26,6 +26,7 @@ async function main(): Promise<void> {
 
   const toggle = $<HTMLButtonElement>("toggle")
   const retranslate = $<HTMLButtonElement>("retranslate")
+  const refine = $<HTMLButtonElement>("refine")
   const summarize = $<HTMLButtonElement>("summarize")
   const status = $<HTMLParagraphElement>("status")
   const lastError = $<HTMLParagraphElement>("lastError")
@@ -169,12 +170,13 @@ async function main(): Promise<void> {
     toggle.title = st.active ? t("tipShowOriginal") : t("tipTranslate")
     // Retranslating needs a translated message.
     retranslate.hidden = !(st.connected && st.active)
+    refine.hidden = !st.refinable
     // The summary needs a message and an AI service, of its own or of the AI tier.
     const summarizer = summaryProvider(settings) !== null
     summarize.disabled = !st.connected || !summarizer
     summarize.title = t(summarizer ? "tipSummarize" : "tipSummarizeNone")
     if (!st.connected) status.textContent = t("popupNotConnected")
-    else if (!st.active) status.textContent = t("popupIdle")
+    else if (!st.active) status.textContent = st.readable ? t("popupReadable", [getI18n().tagName(st.readable)]) : t("popupIdle")
     else if (st.total === 0) status.textContent = t("popupNothing")
     else {
       let text = st.provisional > 0 ? t("popupProgressProvisional", [st.done, st.total, st.provisional]) : t("popupProgress", [st.done, st.total])
@@ -215,6 +217,7 @@ async function main(): Promise<void> {
   for (const [button, type] of [
     [toggle, "toggleTab"],
     [retranslate, "retranslateTab"],
+    [refine, "refineTab"],
     [summarize, "summarizeTab"],
   ] as const) {
     button.addEventListener("click", async () => {

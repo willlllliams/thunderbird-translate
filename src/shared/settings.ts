@@ -182,6 +182,10 @@ export interface Settings {
   targetLang: string
   mode: DisplayMode
   autoTranslate: boolean
+  /** Languages the user reads besides the target language: a message in one of them is not translated automatically. Codes of LANGUAGES. */
+  readLanguages: string[]
+  /** The AI tier translates a message only once the user asks for it ("Refine with AI"); see aiWaits(). */
+  aiOnDemand: boolean
   /** Show the Markdown of AI translations formatted (shared/markdown.ts); off shows the text as the service wrote it. */
   renderMarkdown: boolean
   tiers: TierSettings
@@ -232,6 +236,8 @@ export function createDefaultSettings(uiLang?: string): Settings {
     targetLang: defaultTargetLang(uiLang),
     mode: "bilingual",
     autoTranslate: false,
+    readLanguages: [],
+    aiOnDemand: false,
     renderMarkdown: true,
     tiers: { ...DEFAULT_TIERS },
     providers,
@@ -419,6 +425,8 @@ export function normalizeSettings(stored: unknown, uiLang?: string): Settings {
     targetLang: LANGUAGES.some((l) => l.code === s.targetLang) ? (s.targetLang as string) : d.targetLang,
     mode: s.mode === "translation-only" ? "translation-only" : "bilingual",
     autoTranslate: s.autoTranslate === true,
+    readLanguages: LANGUAGES.map((l) => l.code).filter((code) => Array.isArray(s.readLanguages) && s.readLanguages.includes(code)),
+    aiOnDemand: s.aiOnDemand === true,
     renderMarkdown: s.renderMarkdown !== false,
     tiers: normalizeTiers((s.tiers ?? {}) as Partial<Record<Tier, unknown>>),
     providers,
@@ -594,6 +602,9 @@ export function isOnlineService(providerId: string): boolean {
 /** Whether precise translation applies: switched on, with an AI tier. */
 export const preciseApplies = (settings: Pick<Settings, "precise" | "tiers">): boolean => settings.precise.enabled && settings.tiers.ai !== null
 
+/** Whether the AI tier waits for the user (aiOnDemand): only beside a lower tier, which translates the message meanwhile. */
+export const aiWaits = (settings: Pick<Settings, "aiOnDemand" | "tiers">): boolean => settings.aiOnDemand && settings.tiers.ai !== null && enabledTiers(settings.tiers).length > 1
+
 /** The host `provider` sends to, as the consent panel names it; empty when the endpoint is not a URL. */
 export function hostOf(provider: ResolvedProvider): string {
   const origin = providerOrigin(provider)
@@ -714,6 +725,9 @@ export interface PublicSettings {
   targetLang: string
   mode: DisplayMode
   autoTranslate: boolean
+  readLanguages: string[]
+  /** The AI tier waits until the user asks for it (aiWaits()). */
+  aiOnDemand: boolean
   /** AI translations show their Markdown formatted; it decides only how a result is shown, so it is not part of any signature. */
   renderMarkdown: boolean
   /** Tiers in use, lowest first. */
@@ -813,6 +827,8 @@ export function toPublicSettings(settings: Settings, credentials = 0, hostAccess
     targetLang: settings.targetLang,
     mode: settings.mode,
     autoTranslate: settings.autoTranslate,
+    readLanguages: settings.readLanguages,
+    aiOnDemand: aiWaits(settings),
     renderMarkdown: settings.renderMarkdown,
     tiers: enabledTiers(settings.tiers),
     signatures,

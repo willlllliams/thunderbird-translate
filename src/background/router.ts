@@ -51,6 +51,7 @@ export function createHandlers({ tabs, service, images, localeMessages, offlineM
   return {
     toggleTab: (req) => tabs.postToTab(req.tabId, { type: "toggle" }),
     retranslateTab: (req) => tabs.postToTab(req.tabId, { type: "retranslate" }),
+    refineTab: (req) => tabs.postToTab(req.tabId, { type: "refine" }),
     summarizeTab: (req) => tabs.postToTab(req.tabId, { type: "summarize" }),
     getTabState: (req) => tabs.stateOf(req.tabId),
     testProvider: (req) => answer(async () => ({ text: await service.testProvider(req.providerId, req.config, req.targetLang) })),

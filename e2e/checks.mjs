@@ -130,7 +130,7 @@ function checkAuto(run) {
 function checkAutoSkip({ expect, report, calls }) {
   const skipped = report.skipped
   expect(skipped?.waitedMs >= 2000, "the probe did not wait for a translation that must not start", skipped)
-  expect(skipped?.active === false && skipped.shown === 0 && (skipped.state === null || skipped.state.total === 0), "the message in the target language was translated", skipped)
+  expect(skipped?.active === false && skipped.shown === 0 && (skipped.state === null || skipped.state.total === 0), "the message was translated", skipped)
   expect(report.events?.length === 0, "a paragraph was requested", report.events)
   expect(online(calls).length === 0, "a service was requested", online(calls))
 }
@@ -435,6 +435,13 @@ export const KINDS = {
   },
   auto: { check: checkAuto, line: ({ report, calls }) => `${progress(report.translated?.state)} automatically; ${online(calls).length} requests` },
   "auto-skip": { check: checkAutoSkip, line: ({ report, calls }) => `after ${report.skipped?.waitedMs} ms ${report.events?.length} tier results, ${online(calls).length} requests` },
+  "auto-read": {
+    check(run) {
+      checkAutoSkip(run)
+      run.expect(run.report.skipped?.state?.readable === "en", "the popup does not learn that the user reads the language of the message", run.report.skipped)
+    },
+    line: ({ report, calls }) => `after ${report.skipped?.waitedMs} ms ${report.events?.length} tier results, ${online(calls).length} requests; read by the user: ${report.skipped?.state?.readable}`,
+  },
   consent: { check: checkConsent, line: ({ report, calls }) => `panel ${JSON.stringify(report.panel?.services)}; ${online(calls).filter((x) => x.at < report.allowedAt).length} requests before "Allow…", ${online(calls).length} in all; ${progress(report.translated?.state)}` },
   machine: { check: checkMachine, line: ({ report, calls }) => `${progress(report.translated?.state)} in ${calls.filter((x) => x.type === "mt").length} requests` },
   limit: { check: checkLimit, line: ({ report, calls }) => `usage ${JSON.stringify(report.usage)}; ${online(calls).filter((x) => x.at >= report.againAt).length} requests after the limit, ${report.again?.shown?.length} translations of Google kept` },

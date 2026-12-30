@@ -31,6 +31,7 @@ const RUNS = [
   { name: "auto", eml: "html.eml", paragraphs: 7 },
   // Simplified Chinese except for one English line, which a started translation would request.
   { name: "auto-skip", eml: "zh.eml" },
+  { name: "auto-read", eml: "html.eml" },
   { name: "missing", eml: "html.eml", paragraphs: 7 },
   { name: "consent", eml: "html.eml", paragraphs: 7 },
   ...["deepl", "baidu", "youdao", "caiyun"].map((service) => ({ name: `machine-${service}`, kind: "machine", eml: "html.eml", paragraphs: 7, service })),

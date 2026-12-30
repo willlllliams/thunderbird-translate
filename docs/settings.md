@@ -18,6 +18,8 @@ This page describes every setting of Multi Translate for Thunderbird and how the
 - [Interface language](#interface-language)
 - [Prompts](#prompts)
 - [Prompt presets](#prompt-presets)
+- [Languages you read](#languages-you-read)
+- [AI tier on request](#ai-tier-on-request)
 - [Precise translation](#precise-translation)
 - [Summary and to-dos](#summary-and-to-dos)
 - [Image translation](#image-translation)
@@ -53,8 +55,8 @@ Resting the mouse on any control of the settings page, the popup or the setup gu
 
 | Section | Contents |
 | --- | --- |
-| General | Interface language, source language, target language, default display mode, the switch "Automatically translate messages not in the target language" |
-| Translation tiers | The service of each tier or "Not used", with the mark of an offline service that lacks data; precise translation with the image settings under it; the muted notices about missing offline data, with "Remind me again"; the online services allowed to receive message text, each with "Revoke" |
+| General | Interface language, source language, target language, default display mode, the switch "Automatically translate messages not in the target language", and under it the [other languages you read](#languages-you-read) |
+| Translation tiers | The service of each tier or "Not used", with the mark of an offline service that lacks data; the switch for the [AI tier on request](#ai-tier-on-request); precise translation with the image settings under it; the muted notices about missing offline data, with "Remind me again"; the online services allowed to receive message text, each with "Revoke" |
 | Translation services | Services in two groups, "Added" and "Available to add", filtered by tier; endpoint, API key, model, temperature and thinking mode of each service, the app ID and account edition of Baidu, the app ID of Youdao, formality and target variants of DeepL; "Test connection", "Read models", "Add", "Use this service" and "Remove" buttons |
 | Usage and limits | How much each online service was used, by period and model; its prices, the cost and the monthly limits; "Reset usage" |
 | Dictionaries | Every pack of the release with size, license and attribution, those of the recommended languages first; filter; "Download common languages"; download and delete; release tag of the packs (advanced) |
@@ -143,12 +145,13 @@ The "Translate message" button in the message header toolbar opens the popup.
 
 - "Translate this message" starts translating. While a translation is running or shown, the button reads "Show original" and restores the original when clicked.
 - "Retranslate" appears next to "Show original" while the message is translated, see [Retranslate and the cache](#retranslate-and-the-cache).
+- "Refine with AI" appears while a message is translated and the AI tier waits for it, see [AI tier on request](#ai-tier-on-request).
 - Display switches between bilingual and translation-only. The change applies to the current message immediately.
 - Source language and target language: after a change of either, a message being translated is translated again. A note appears when both are the same language.
 - Translation tiers: one list per tier (1 dictionary, 2 machine translation, 3 AI translation), each with "Not used", the added services of that tier and, as last entry, "+ Add translation service…". That entry opens the settings page at the translation services of the tier and leaves the list at its value. At least one tier needs a service; choosing "Not used" for the last one is refused with a note.
 - Precise translation is shown while the AI tier has a service.
 - "Image translation" always shows its three modes, Off, Ask under each image and On, with a warning when the vision model does not accept images, see [Image translation](#image-translation). While precise translation is off, the modes are greyed out and cannot be chosen, and the note "Requires precise translation." follows them with the button "Turn on precise translation", which turns precise translation on with one click. Without a service in the AI tier the note says that precise translation needs a service in the "AI translation" tier, and there is no button.
-- "Automatically translate messages not in the target language": when checked, a message whose body is not in the target language is translated as soon as it is opened.
+- "Automatically translate messages not in the target language": when checked, a message whose body is not in the target language is translated as soon as it is opened. A message in one of the [other languages you read](#languages-you-read) is not, and the status line says so.
 - "Summary and to-dos" shows the summary of the message above it, see [Summary and to-dos](#summary-and-to-dos). It is disabled without an AI service for the summary.
 - A service in use that has used 80 % of a monthly limit or more is named in a line under the status, with the share it has used and a link to [Usage and limits](#usage-and-limits).
 - "Setup guide" opens the setup guide in a new tab.
@@ -292,6 +295,25 @@ A preset adds a block of English rules to the end of the prompt, after a blank l
 The presets keep one translation per paragraph. The explanations of difficult words stay inside the translation of their paragraph, and the block forbids returning them as a separate paragraph or array element. A batch therefore still comes back as a JSON array (or numbered segments) with exactly one entry per paragraph.
 
 The presets are instructions to the model. How closely a dialect or style is followed depends on the model; small models mix regional varieties more often.
+
+## Languages you read
+
+"Other languages you read", under the switch of automatic translation on the settings page, names languages whose messages stay as they are when they are opened. The target language needs no entry. The list is empty by default.
+
+- It decides about automatic translation only. "Translate this message" and Alt+A translate such a message as any other.
+- A message counts as one in the language that Thunderbird's language detection finds for the first 4000 characters of its text. A message whose language cannot be told is translated.
+- A message in another language is translated as a whole, with its paragraphs in the languages you read. Only paragraphs already in the target language are skipped.
+- The popup says why the message was not translated: "Not translated automatically: the message is in German (Deutsch), a language you read".
+
+## AI tier on request
+
+By default every tier in use gets each paragraph at the same time, so every translated message costs a request to the AI service. With "AI tier only on request" in the "Translation tiers" section, the dictionary and machine translation translate the message, and their result is shown as final. "Refine with AI" in the popup then asks the AI tier for the message.
+
+- The switch needs a service in the AI tier and one in a lower tier. With the AI tier alone it has no effect.
+- A refined message stays refined while it is displayed: "Show original" and back shows the AI translation again without a request, and "Retranslate" asks every tier. Opened again later, a message you left translated shows the AI translation when the cache has it, else the one of the lower tier.
+- The consent for the AI service is asked at the first "Refine with AI", not when the message is translated.
+- With [precise translation](#precise-translation), the analysis of the message is made when you refine it. A summary asked for before that gets a request of its own, without the analysis.
+- The summary and image translation have settings of their own. They still ask an AI service when they are set to start by themselves.
 
 ## Precise translation
 

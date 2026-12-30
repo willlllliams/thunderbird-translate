@@ -119,6 +119,34 @@ describe("general settings", () => {
     expect(page.stored().precise.enabled).toBe(true)
   })
 
+  it("keeps the languages the user reads, and names them under the list", async () => {
+    const page = await options()
+    const box = (code: string) => document.querySelector<HTMLInputElement>(`#readLanguages input[value="${code}"]`)!
+    box("fr").click()
+    box("en").click()
+    expect($("readLanguagesList").textContent).toBe(ENGLISH.list(["English", "French (Français)"]))
+    await flushSave()
+    expect(page.stored().readLanguages).toEqual(["en", "fr"])
+    box("en").click()
+    await flushSave()
+    expect(page.stored().readLanguages).toEqual(["fr"])
+    page.external((s) => (s.readLanguages = ["de"]))
+    expect([box("fr").checked, box("de").checked]).toEqual([false, true])
+  })
+
+  it("lets the AI tier wait for the user only beside a lower tier", async () => {
+    const page = await options()
+    const box = $<HTMLInputElement>("aiOnDemand")
+    expect(box.disabled).toBe(true)
+    page.external((s) => (s.tiers.ai = "openai"))
+    expect(box.disabled).toBe(false)
+    box.click()
+    await flushSave()
+    expect(page.stored().aiOnDemand).toBe(true)
+    page.external((s) => (s.tiers = { dictionary: null, machine: null, ai: "openai" }))
+    expect(box.disabled).toBe(true)
+  })
+
   it("shows that the settings were saved", async () => {
     await options()
     $<HTMLInputElement>("autoTranslate").click()

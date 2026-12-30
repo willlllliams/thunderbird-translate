@@ -879,3 +879,114 @@ describe("a translation shown again by itself", () => {
     expect(document.querySelectorAll(".tt-translation")).toHaveLength(2)
   })
 })
+
+describe("languages the user reads", () => {
+  const detect = async (text: string) => (/[äöü]|der/.test(text) ? "de" : "en")
+  const auto = (over: Partial<PublicSettings> = {}) => publicSettings({ autoTranslate: true, readLanguages: ["ja", "en"], ...over })
+
+  it("leaves a message in one of them alone and names the language, until the user translates it", async () => {
+    const translate = answering(() => ok("MT"))
+    const { c, reports } = await mount("<p>Good morning, see you on Friday</p>", auto(), { translate, detect })
+    expect(await c.maybeAutoStart()).toBe(false)
+    expect([translate.mock.calls, reports]).toEqual([[], [{ active: false, total: 0, done: 0, provisional: 0, failed: 0, readable: "en" }]])
+    await c.toggle()
+    expect(shown()).toEqual({ kind: "done", text: "MT" })
+    await until(() => expect(reports.at(-1)).toEqual({ active: true, total: 1, done: 1, provisional: 0, failed: 0 }))
+  })
+
+  it("translates a message in another language, with its paragraphs in them, and one whose language nothing tells", async () => {
+    const translate = answering(() => ok("MT"))
+    const { c } = await mount("<p>Schöne Grüße aus der Schweiz</p><p>Good morning</p>", auto(), { translate, detect })
+    expect(await c.maybeAutoStart()).toBe(true)
+    expect(translate).toHaveBeenCalledTimes(2)
+    const { c: unknown } = await mount("<p>Lorem ipsum dolor</p>", auto({ sourceLang: "en" }), { translate })
+    expect(await unknown.maybeAutoStart()).toBe(true)
+  })
+})
+
+describe("the AI tier on request", () => {
+  const waiting = (over: Partial<PublicSettings> = {}) => tieredSettings(["machine", "ai"], { aiOnDemand: true, ...over })
+  const asked = (translate: { mock: { calls: [TranslateRequest, OnTier][] } }) => translate.mock.calls.map(([req]) => req.tiers)
+  const HTML = "<p>Good morning</p>"
+
+  it("translates with the lower tiers, asks the AI tier alone on refine(), and keeps it for the message", async () => {
+    const pending = manualTranslate()
+    const { c, reports } = await mount(HTML, waiting(), { translate: pending.translate })
+    void c.start()
+    await until(() => expect(pending.translate).toHaveBeenCalledTimes(1))
+    pending.answer("Good morning", "machine", ok("MT"))
+    expect(shown()).toEqual({ kind: "done", text: "MT" })
+    await until(() => expect(reports.at(-1)).toEqual({ active: true, total: 1, done: 1, provisional: 0, failed: 0, refinable: true }))
+    void c.refine()
+    expect(shown()).toMatchObject({ kind: "provisional", text: "MT" })
+    pending.answer("Good morning", "ai", ok("AI"))
+    expect(shown()).toEqual({ kind: "done", text: "AI" })
+    await until(() => expect(reports.at(-1)).toEqual({ active: true, total: 1, done: 1, provisional: 0, failed: 0 }))
+    await c.refine()
+    expect(asked(pending.translate)).toEqual([["machine"], ["ai"]])
+    // The original and back: the AI translation again, from memory.
+    c.stop()
+    await c.toggle()
+    expect(shown()).toEqual({ kind: "done", text: "AI" })
+    expect(pending.translate).toHaveBeenCalledTimes(2)
+    void c.retranslate()
+    await until(() => expect(asked(pending.translate).at(-1)).toEqual(["machine", "ai"]))
+  })
+
+  it("does nothing on refine() while the message is not translated or the tier does not wait", async () => {
+    const translate = answering((_text, tier) => ok(tier))
+    const { c } = await mount(HTML, waiting(), { translate })
+    await c.refine()
+    expect(translate).not.toHaveBeenCalled()
+    const { c: always } = await mount(HTML, tieredSettings(["machine", "ai"]), { translate })
+    await always.start()
+    await always.refine()
+    // Switched on meanwhile, the message keeps the AI translation it has.
+    await always.updateSettings(waiting())
+    expect([asked(translate), shown()]).toEqual([[["machine", "ai"]], { kind: "done", text: "ai" }])
+  })
+
+  it("asks the AI tier once it waits no longer", async () => {
+    const translate = answering((_text, tier) => ok(tier))
+    const { c } = await mount(HTML, waiting(), { translate })
+    await c.start()
+    await c.updateSettings(tieredSettings(["machine", "ai"]))
+    expect([asked(translate), shown()]).toEqual([[["machine"], ["ai"]], { kind: "done", text: "ai" }])
+  })
+
+  it("asks for the consent of the AI service only on refine(), and asks nothing without it", async () => {
+    const translate = answering((_text, tier) => ok(tier))
+    const need = { id: "openai", host: "api.openai.com" }
+    const consent = { ask: vi.fn(async () => false), clear: vi.fn() }
+    const { c } = await mount(HTML, waiting({ consent: [need], precise: true }), { translate, consent })
+    await c.start()
+    expect(consent.ask).not.toHaveBeenCalled()
+    await c.refine()
+    expect(consent.ask.mock.calls).toEqual([[[need], "message", true]])
+    expect(asked(translate)).toEqual([["machine"]])
+    consent.ask.mockResolvedValue(true)
+    await c.refine()
+    expect([asked(translate), shown()]).toEqual([[["machine"], ["ai"]], { kind: "done", text: "ai" }])
+  })
+
+  it("names the paragraphs, not the whole message, while the AI tier waits", async () => {
+    const need = { id: "google-free", host: "translate.googleapis.com" }
+    const consent = { ask: vi.fn(async () => false), clear: vi.fn() }
+    const { c } = await mount(HTML, waiting({ consent: [need], precise: true }), { translate: answering(() => ok("MT")), consent })
+    await c.start()
+    expect(consent.ask.mock.calls).toEqual([[[need], "paragraphs", false]])
+  })
+
+  it.each<[string, Tier[], Tier[][], boolean]>([
+    ["the AI translation when the message was refined", ["machine", "ai"], [["ai"]], false],
+    ["else the one of the lower tier", ["machine"], [["ai"], ["machine"]], true],
+  ])("shown again by itself: %s", async (_name, cached, requests, refinable) => {
+    const translate = vi.fn(async (req: TranslateRequest, onTier: OnTier) => {
+      for (const tier of req.tiers) if (cached.includes(tier)) onTier(tier, ok(tier))
+    })
+    const { c, reports } = await mount(HTML, waiting(), { translate })
+    await c.restore()
+    expect([asked(translate), shown(), c.restored]).toEqual([requests, { kind: "done", text: cached.at(-1) }, true])
+    await until(() => expect(reports.at(-1)!.refinable === true).toBe(refinable))
+  })
+})

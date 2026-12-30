@@ -155,6 +155,17 @@ describe("controls", () => {
     expect($("retranslate").hidden).toBe(false)
   })
 
+  it("offers to refine a message whose AI tier waits, and names the language that kept a message from being translated", async () => {
+    let state = tabState({ active: true, total: 3, done: 3, refinable: true })
+    const page = await popup(() => state)
+    expect([$("refine").hidden, $("refine").textContent]).toEqual([false, ENGLISH.t("popupRefine")])
+    $("refine").click()
+    expect(page.sendMessage).toHaveBeenCalledWith({ type: "refineTab", tabId: 3 })
+    state = tabState({ readable: "de" })
+    await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS)
+    expect([$("refine").hidden, $("status").textContent]).toEqual([true, ENGLISH.t("popupReadable", ["German (Deutsch)"])])
+  })
+
   it("hides the retranslate button once the original is shown again", async () => {
     let state = tabState({ active: true, total: 3, done: 3 })
     const page = await popup(() => state)

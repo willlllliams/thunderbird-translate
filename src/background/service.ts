@@ -40,7 +40,7 @@ import type { ModelInfo, TranslateRequest, TranslateResponse } from "../shared/m
 import { promptText } from "../shared/prompts"
 import { outputLimit } from "../shared/thinking"
 import { getPreset, providerDisplayName, type Tier, TIERS } from "../shared/providers"
-import { allowsRequest, isOnlineService, preciseApplies, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, resultInputs, type Settings } from "../shared/settings"
+import { aiWaits, allowsRequest, isOnlineService, preciseApplies, type ProviderConfig, type ResolvedProvider, resolveProviderConfig, resultInputs, type Settings } from "../shared/settings"
 import type { SummaryResponse } from "../shared/summary"
 import { cacheKey, LruCache, type PersistentCache } from "./cache"
 import { Dictionary } from "../offline/dictionary"
@@ -513,7 +513,8 @@ export class TranslationService {
   /**
    * The analysis that precise translation made of the message `text`: finished, running or cached; null without one.
    * With `summary`, for a summary asked for: when the registered message on screen needs an analysis not made yet,
-   * and the summary uses the service and model of the AI tier, one request makes both.
+   * and the summary uses the service and model of the AI tier, one request makes both;
+   * not while the AI tier waits for the user, who may never ask for it.
    */
   private async preciseAnalysis(text: string, settings: Settings, summary?: { inputs: SummaryInputs; header: MailHeader | null; signal?: AbortSignal }): Promise<MailAnalysis | null> {
     if (!preciseApplies(settings) || !settings.tiers.ai) return null
@@ -523,7 +524,7 @@ export class TranslationService {
     if (known) return known
     const cached = await this.deps.cache.get(key)
     if (cached !== undefined) return parseAnalysis(cached)
-    const context = summary && this.contexts.entries().find(([, c]) => c.text === text)?.[1]
+    const context = summary && !aiWaits(settings) && this.contexts.entries().find(([, c]) => c.text === text)?.[1]
     if (!context || !this.needsAnalysis(context, provider) || !this.writesSummary(settings, summary.inputs, provider)) return null
     return this.shareAnalysis(key, false, [{ signal: summary.signal }], () => this.analysisWithSummary(text, provider, summary.inputs, async () => summary.header))
   }

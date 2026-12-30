@@ -45,6 +45,11 @@
           <input type="checkbox" id="autoTranslate" />
           <span data-i18n="labelAutoTranslate"></span>
         </label>
+        <details>
+          <summary data-i18n="labelReadLanguages" data-i18n-title="tipReadLanguages"></summary>
+          <div id="readLanguages" class="grid"></div>
+        </details>
+        <p id="readLanguagesList" class="hint"></p>
       </section>
 
       <section id="tiers">
@@ -57,6 +62,10 @@
         </div>
         <p id="tiersEmpty" class="field-warning" data-i18n="tiersEmpty" hidden></p>
         <p id="offlineMissing" class="offline-hint" role="status" hidden></p>
+        <label class="check" data-i18n-title="tipAiOnDemand">
+          <input type="checkbox" id="aiOnDemand" />
+          <span data-i18n="labelAiOnDemand"></span>
+        </label>
         <label class="check" data-i18n-title="tipPrecise">
           <input type="checkbox" id="preciseEnabled" />
           <span data-i18n="labelPrecise"></span>

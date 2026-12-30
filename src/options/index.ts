@@ -3,13 +3,14 @@ import { consentParts } from "../shared/consent"
 import { ext } from "../shared/ext"
 import { getI18n, t } from "../shared/i18n"
 import { type OfflineStatus, type OptionsPlace, type PageNotice, send } from "../shared/messages"
+import { type LanguageInfo, LANGUAGES } from "../shared/languages"
 import type { OfflineService } from "../shared/offline-needs"
 import { $, fillAiServiceSelect, fillSelect, fillTierSelects, showSameLanguage, offlineName, offlineStatus, onTierChange, showOfflineHint } from "../shared/page"
 import { getPreset, PROVIDER_PRESETS, providerDisplayName, type ProviderPreset, type Tier, TIER_NAME_KEYS, TIERS, tierOf } from "../shared/providers"
 import { addedProviders, addProvidersInUse, type DisplayMode, enabledTiers, removalBlocker, type Settings, SUMMARY_AUTO, SUMMARY_PARTS, summaryProvider } from "../shared/settings"
 import type { BergamotSection } from "./bergamot"
 import type { DictionarySection } from "./dictionaries"
-import { button, h } from "../shared/dom"
+import { button, h, setTitle } from "../shared/dom"
 import { ImageSettingsSection } from "./image-settings"
 import { modelField } from "./model-field"
 import type { PromptEditor } from "./prompt-editor"
@@ -74,6 +75,26 @@ function renderMuted(): void {
   $<HTMLButtonElement>("clearMuted").disabled = entries.length === 0
 }
 
+/** The languages the user reads, each with its switch, and the chosen ones under the closed list. */
+function renderReadLanguages(): void {
+  const name = ({ code, native }: LanguageInfo) => getI18n().languageName(code, native)
+  $("readLanguages").replaceChildren(
+    ...LANGUAGES.map((language) => {
+      const input = h("input", { type: "checkbox", value: language.code, checked: settings.readLanguages.includes(language.code) })
+      input.addEventListener("change", () => {
+        settings.readLanguages = LANGUAGES.map((l) => l.code).filter((code) => (code === language.code ? input.checked : settings.readLanguages.includes(code)))
+        showChosen()
+        session.save()
+      })
+      const label = h("label", { className: "check" }, input, h("span", { text: name(language) }))
+      setTitle(label, t("tipReadLanguages"))
+      return label
+    }),
+  )
+  const showChosen = () => void ($("readLanguagesList").textContent = getI18n().list(LANGUAGES.filter((l) => settings.readLanguages.includes(l.code)).map(name)))
+  showChosen()
+}
+
 /** The online services allowed to receive the text of messages and those allowed to receive their images, each with a button that takes the consent back. */
 function renderConsent(): void {
   const list = (listId: string, key: "onlineConsent" | "imageConsent") => {
@@ -112,6 +133,7 @@ function remoteChanged(before: Settings): void {
   const providerState = (s: Settings) => JSON.stringify([s.providers, s.tiers])
   applyPreview()
   renderMuted()
+  renderReadLanguages()
   renderConsent()
   images.refresh()
   const languages = (s: Settings) => JSON.stringify([s.sourceLang, s.targetLang, s.tiers])
@@ -160,9 +182,10 @@ function providersChanged(): void {
   void refreshOffline()
 }
 
-/** Precise translation needs the AI tier; a warning when the source and the target language are the same. */
+/** Precise translation needs the AI tier, and the AI tier on request a lower one beside it; a warning when the source and the target language are the same. */
 function showTierControls(): void {
   $<HTMLInputElement>("preciseEnabled").disabled = !settings.tiers.ai
+  $<HTMLInputElement>("aiOnDemand").disabled = !settings.tiers.ai || enabledTiers(settings.tiers).length < 2
   showSameLanguage(settings)
 }
 
@@ -242,6 +265,7 @@ function applyLanguage(): void {
   fillSelect($<HTMLSelectElement>("providerTierFilter"), [new Option(t("providerFilterAll"), ""), ...TIERS.map((tier) => new Option(t(TIER_NAME_KEYS[tier]), tier))], providerTier)
   fillTiers()
   renderMuted()
+  renderReadLanguages()
   renderConsent()
   renderProviderList()
   renderProviderPanel()
@@ -312,6 +336,7 @@ async function main(): Promise<void> {
     renderMuted()
     session.save()
   })
+  session.bindCheck("aiOnDemand", () => settings.aiOnDemand, (v) => (settings.aiOnDemand = v))
   session.bindCheck("preciseEnabled", () => settings.precise.enabled, (v) => {
     settings.precise.enabled = v
     images.refresh()

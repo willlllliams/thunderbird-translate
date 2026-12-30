@@ -375,7 +375,7 @@ export function createContentProbe(): ContentProbe {
     report.translated = { state: last, active: parts!.controller.active, shown: snapshot(root()!) }
   }
 
-  /** The "auto-skip" scenario: a message in the target language, which automatic translation leaves alone. */
+  /** The "auto-skip" and "auto-read" scenarios: a message in the target language, or in another one the user reads, which automatic translation leaves alone. */
   async function autoSkip(report: Report): Promise<void> {
     const waited = performance.now()
     await sleep(SKIP_WAIT_MS)
@@ -434,6 +434,7 @@ export function createContentProbe(): ContentProbe {
     message,
     auto,
     "auto-skip": autoSkip,
+    "auto-read": autoSkip,
     missing,
     consent,
     limit,

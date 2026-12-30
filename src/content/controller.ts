@@ -34,6 +34,8 @@
  * Markdown switch is on (shared/markdown.ts). Every other result, the
  * provisional ones included, is shown as text. The results keep the text as
  * the service returned it, so a change of the switch only renders again.
+ * While the AI tier waits for the user (PublicSettings.aiOnDemand), a message
+ * is translated with the lower tiers alone until refine() adds the AI tier.
  * The images of the message (images.ts) start with the translation and stop
  * with it. A new display mode or Markdown switch leaves them alone, a change
  * of their own settings draws them again: a result the new settings still
@@ -47,7 +49,7 @@ import { t } from "../shared/i18n"
 import { isInTargetLanguage, type LanguageDetector } from "../shared/lang-detect"
 import { createMailContext, type MailContext } from "../shared/mail-context"
 import type { TabState, TranslateRequest, TranslateResponse } from "../shared/messages"
-import { type Tier, TIER_NAME_KEYS, TIERS } from "../shared/providers"
+import { getPreset, type Tier, TIER_NAME_KEYS, tierOf, TIERS } from "../shared/providers"
 import type { PublicSettings } from "../shared/settings"
 import { MessageConsent } from "./consent"
 import type { ImageTranslator } from "./images"
@@ -131,6 +133,10 @@ export class TranslationController {
   /** Counts the starts and stops. */
   private session = 0
   private settings: PublicSettings | null = null
+  /** The AI tier was asked for this message, by refine() or because it did not wait; it stays so while the message is displayed. */
+  private refined = false
+  /** The language the user reads that kept the message from being translated automatically. */
+  private readable = ""
   /** Results already received, keyed by tier signature + languages + text. */
   private memo = new Map<string, string>()
   /** Online services allowed in the consent panel of this message, before the settings that record them arrive. */
@@ -151,6 +157,12 @@ export class TranslationController {
   /** The translation on screen came back by itself (restore()): its images and the automatic summary ask no service. */
   get restored(): boolean {
     return this.run?.origin === "restored"
+  }
+
+  /** The tiers that translate the message, lowest first. */
+  private tiers(): Tier[] {
+    const s = this.settings
+    return s?.aiOnDemand && !this.refined ? s.tiers.filter((tier) => tier !== "ai") : (s?.tiers ?? [])
   }
 
   /** Send the state now, or once the interval since the last report has passed. */
@@ -183,6 +195,8 @@ export class TranslationController {
       total: run?.units.length ?? 0,
       ...count,
       ...(count.failed > 0 && run?.lastError ? { lastError: run.lastError } : {}),
+      ...(run?.units.length && this.settings?.aiOnDemand && !this.refined ? { refinable: true } : {}),
+      ...(!run && this.readable ? { readable: this.readable } : {}),
     })
   }
 
@@ -196,6 +210,8 @@ export class TranslationController {
     const { run } = this
     if (!run || !prev) return
     if (prev.targetLang !== next.targetLang || prev.sourceLang !== next.sourceLang || prev.precise !== next.precise) return this.restart()
+    // The AI tier waits no longer.
+    if (prev.aiOnDemand && !next.aiOnDemand && !this.refined) return this.restart()
     const changed = TIERS.filter((tier) => prev.signatures[tier] !== next.signatures[tier])
     // A tier now uses an online service the user has not allowed yet: translate again from the start, which asks first.
     if (changed.length > 0 && this.consentNeeds(next).length > 0) return this.restart()
@@ -253,6 +269,13 @@ export class TranslationController {
     const sample = extractText(root).slice(0, 4000)
     if (!hasTranslatableText(sample)) return false
     if (await isInTargetLanguage(sample, s.targetLang, this.deps.detect, s.sourceLang)) return false
+    for (const lang of s.readLanguages) {
+      // Without the source language of the settings: a text the detector cannot place is translated.
+      if (!(await isInTargetLanguage(sample, lang, this.deps.detect))) continue
+      this.readable = lang
+      this.report()
+      return false
+    }
     await this.start()
     return true
   }
@@ -262,6 +285,18 @@ export class TranslationController {
     if (!this.active) return
     this.memo.clear()
     await this.restart(true)
+  }
+
+  /** Ask the AI tier for the message as well, which waited for it (PublicSettings.aiOnDemand). */
+  async refine(): Promise<void> {
+    const { run, settings: s } = this
+    if (!run || !s?.aiOnDemand || this.refined) return
+    const needs = this.consentNeeds(s, true)
+    if (needs.length > 0 && !(await this.consented(s, needs, true, true))) return
+    // Stopped or refined while the panel was open.
+    if (run !== this.run || this.refined) return
+    this.refined = true
+    await Promise.all(run.units.map((unit) => this.translateUnit(unit, run)))
   }
 
   /** Translate again from the start; `again`: a retranslation. The badge and the popup hear of the stop in between only when a consent panel asks first. */
@@ -277,18 +312,19 @@ export class TranslationController {
     else await this.start({ byUser: true })
   }
 
-  /** The online services of `s` that still need the user's consent. */
-  private consentNeeds(s: PublicSettings): ConsentNeed[] {
-    return this.deps.consent ? s.consent.filter((need) => !this.allowed.allows(need)) : []
+  /** The online services of `s` that still need the user's consent; the one of the AI tier once the tier translates (`refined`). */
+  private consentNeeds(s: PublicSettings, refined = this.refined): ConsentNeed[] {
+    const waits = (need: ConsentNeed) => s.aiOnDemand && !refined && tierOf(getPreset(need.id)!) === "ai"
+    return this.deps.consent ? s.consent.filter((need) => !this.allowed.allows(need) && !waits(need)) : []
   }
 
   /** The settings to translate with once the user allowed the online services `needs`; null when the user declined or the settings changed meanwhile. */
-  private async consented(s: PublicSettings, needs: ConsentNeed[], byUser: boolean): Promise<PublicSettings | null> {
-    if (!(await this.deps.consent!.ask(needs, s.precise ? "message" : "paragraphs", byUser))) return null
+  private async consented(s: PublicSettings, needs: ConsentNeed[], byUser: boolean, refined = this.refined): Promise<PublicSettings | null> {
+    if (!(await this.deps.consent!.ask(needs, s.precise && (refined || !s.aiOnDemand) ? "message" : "paragraphs", byUser))) return null
     for (const need of needs) this.allowed.allow(need)
     // The settings may have changed while the panel was open.
     const now = this.settings!
-    return this.consentNeeds(now).length > 0 ? null : now
+    return this.consentNeeds(now, refined).length > 0 ? null : now
   }
 
   /** `byUser`: a command of the user, not automatic translation or new settings; a consent panel then takes the focus. */
@@ -302,6 +338,8 @@ export class TranslationController {
     const root = this.deps.root()
     if (!root) return
     this.session++
+    this.readable = ""
+    if (s.tiers.includes("ai") && !s.aiOnDemand) this.refined = true
     const collected = collectParagraphs(root)
     const all = collected.units
     const run: Run = {
@@ -358,19 +396,23 @@ export class TranslationController {
     const targets = await this.toTranslate(units, s)
     if (targets.length === 0) return
     const context = s.precise ? this.register(units, targets, false) : null
-    const top = s.tiers.at(-1)!
-    const found = new Map<string, string>()
-    await Promise.all(
-      targets.map((index) => {
-        const { text } = units[index]
-        const request = { text, sourceLang: s.sourceLang, targetLang: s.targetLang, tiers: [top], ...(context ? { context: { id: context.id, index } } : {}), cachedOnly: true }
-        return this.deps.translate(request, (_, result) => void (result.ok && found.set(text, result.text)))
-      }),
-    )
-    // Something is missing, or the user or new settings came first.
-    if (targets.some((i) => !found.has(units[i].text)) || session !== this.session || s !== this.settings) return
-    for (const [text, translation] of found) this.memo.set(this.memoKey(top, text), translation)
-    await this.start({ origin: "restored" })
+    // An AI tier that waits for the user has its results when the message was refined; else the lower tiers have theirs.
+    for (const top of new Set([s.tiers.at(-1)!, this.tiers().at(-1)!])) {
+      const found = new Map<string, string>()
+      await Promise.all(
+        targets.map((index) => {
+          const { text } = units[index]
+          const request = { text, sourceLang: s.sourceLang, targetLang: s.targetLang, tiers: [top], ...(context ? { context: { id: context.id, index } } : {}), cachedOnly: true }
+          return this.deps.translate(request, (_, result) => void (result.ok && found.set(text, result.text)))
+        }),
+      )
+      // The user or new settings came first.
+      if (session !== this.session || s !== this.settings) return
+      if (targets.some((i) => !found.has(units[i].text))) continue
+      for (const [text, translation] of found) this.memo.set(this.memoKey(top, text), translation)
+      if (top === "ai") this.refined = true
+      return this.start({ origin: "restored" })
+    }
   }
 
   stop(): void {
@@ -416,12 +458,13 @@ export class TranslationController {
     const s = this.settings!
     let state = run.results.get(unit)
     if (!state) run.results.set(unit, (state = {}))
-    const missing = s.tiers.filter((tier) => !state[tier])
+    const tiers = this.tiers()
+    const missing = tiers.filter((tier) => !state[tier])
     for (const tier of missing) {
       const known = this.memo.get(this.memoKey(tier, unit.text))
       if (known !== undefined) state[tier] = { status: "ok", text: known }
     }
-    const wanted = state[s.tiers.at(-1)!]?.status === "ok" ? [] : missing.filter((tier) => !state[tier])
+    const wanted = state[tiers.at(-1)!]?.status === "ok" ? [] : missing.filter((tier) => !state[tier])
     for (const tier of wanted) state[tier] = { status: "pending" }
     this.renderResult(unit)
     this.report()
@@ -439,7 +482,7 @@ export class TranslationController {
         this.memo.set(this.memoKey(tier, unit.text), res.text)
       } else {
         state[tier] = { status: "error", error: res.error }
-        if (tier === this.settings!.tiers.at(-1)) run.lastError = res.error
+        if (tier === this.tiers().at(-1)) run.lastError = res.error
         if (res.missing) this.deps.notice?.add(res.missing)
       }
       this.renderResult(unit)
@@ -454,9 +497,9 @@ export class TranslationController {
     for (const tier of wanted) if (current(tier) && state[tier]?.status === "pending") delete state[tier]
     // No tier answered at all (the background could not read its settings, or newer ones left the tier out): the paragraph fails and can be retried.
     const top = wanted.at(-1)!
-    if (current(top) && !s.tiers.some((tier) => state[tier])) {
+    if (current(top) && !this.tiers().some((tier) => state[tier])) {
       state[top] = { status: "error", error: failure() }
-      if (top === s.tiers.at(-1)) run.lastError = state[top].error
+      if (top === this.tiers().at(-1)) run.lastError = state[top].error
     }
     if (run === this.run) {
       this.renderResult(unit)
@@ -466,7 +509,7 @@ export class TranslationController {
 
   /** The highest tier with a translation wins; the highest enabled tier makes it final. */
   private view(unit: Unit): View {
-    const tiers = this.settings?.tiers ?? []
+    const tiers = this.tiers()
     const state = this.run?.results.get(unit) ?? {}
     const top = state[tiers.at(-1)!]
     const best = [...tiers].reverse().find((tier) => state[tier]?.status === "ok")
@@ -497,7 +540,7 @@ export class TranslationController {
     if (!renderer || !s) return
     const view = this.view(unit)
     const retry = () => this.retry(unit)
-    const topName = t(TIER_NAME_KEYS[s.tiers.at(-1)!])
+    const topName = t(TIER_NAME_KEYS[this.tiers().at(-1)!])
     let mark: TranslationMark | undefined
     switch (view.kind) {
       case "loading":

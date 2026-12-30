@@ -421,6 +421,7 @@ describe("one request for the analysis of precise translation and the summary", 
     }],
     ["the message fits into one request", (s) => (s.batch.maxCharsPerBatch = 3000)],
     ["precise translation is off", (s) => (s.precise.enabled = false)],
+    ["the AI tier waits for the user", (s) => (s.aiOnDemand = true)],
   ])("two requests, or the summary alone, when %s", async (_name, over) => {
     const { service, llm, context, translate, settings } = setup(undefined, over)
     service.setContext(context)

@@ -105,6 +105,9 @@ describe("normalization of each field", () => {
   const at = (path: string, value: unknown) => path.split(".").reduceRight<unknown>((inner, k) => ({ [k]: inner }), value) as object
 
   it.each([
+    ["readLanguages", ["en", "xx", 3, "zh-CN", "en"], ["zh-CN", "en"]],
+    ["readLanguages", "en", []],
+    ["aiOnDemand", "yes", false],
     ["batch.batchDelayMs", -5, 0],
     ["batch.batchDelayMs", 99999, 2000],
     ["batch.batchDelayMs", "120", 120],
